@@ -30,12 +30,14 @@ This document outlines the development tasks, sprint planning, and timeline for 
 
 #### Subtasks
 - [ ] Set up Git repository with MIT license
-- [ ] Initialize React + TypeScript + Vite project
-- [ ] Configure Tailwind CSS
+- [x] Initialize React + TypeScript + Vite project
+- [x] Configure Tailwind CSS
 - [ ] Set up ESLint and Prettier
 - [ ] Configure development Chrome with AI flags
 - [ ] Join Chrome Built-in AI Early Preview Program
-- [ ] Create project structure and folders
+- [x] Create project structure and folders
+
+> **Status (Feb 15, 2025):** React/Vite scaffold, Tailwind theme tokens, routing shell, origin trial wiring, error boundaries, and local storage namespaces are in place. Prettier + Chrome flag documentation remain outstanding.
 
 **Definition of Done:** Dev environment running, AI APIs accessible in Chrome
 
@@ -47,13 +49,15 @@ This document outlines the development tasks, sprint planning, and timeline for 
 **Dependencies:** TASK-001
 
 #### Subtasks
-- [ ] Create base Layout component
-- [ ] Build Header with navigation
+- [x] Create base Layout component
+- [x] Build Header with navigation
 - [ ] Design responsive grid system
 - [ ] Implement theme provider (light/dark)
 - [ ] Create Button, Input, Select components
 - [ ] Add loading states and skeletons
 - [ ] Set up component storybook
+
+> **Status (Feb 15, 2025):** Layout shell and header navigation landed with Tailwind tokens. Component primitives, theming, and Storybook remain queued.
 
 **Definition of Done:** Reusable component library with examples
 

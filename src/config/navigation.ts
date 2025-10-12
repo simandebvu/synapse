@@ -6,8 +6,12 @@ export type NavItem = {
 
 export const primaryNavigation: NavItem[] = [
   {
-    label: 'Workspace',
+    label: 'Home',
     to: '/',
+  },
+  {
+    label: 'Workspace',
+    to: '/workspace',
   },
   {
     label: 'Preferences',

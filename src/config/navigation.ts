@@ -10,6 +10,10 @@ export const primaryNavigation: NavItem[] = [
     to: '/',
   },
   {
+    label: 'Demos',
+    to: '/demos',
+  },
+  {
     label: 'Preferences',
     to: '/preferences',
   },

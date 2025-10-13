@@ -1,14 +1,13 @@
 import { useState, useEffect } from 'react'
 import { detectChromeAiCapabilities } from '@/lib/chrome-ai/capabilities'
+import { detectBrowser, formatBrowserInfo, type BrowserInfo } from '@/lib/chrome-ai'
 
 /**
  * Diagnostic component to help debug Chrome AI availability issues
  */
 export const ChromeAiDiagnostics = () => {
   const [diagnostics, setDiagnostics] = useState<{
-    userAgent: string
-    chromeVersion: string | null
-    chromeChannel: string
+    browser: BrowserInfo
     hasRewriterApi: boolean
     rewriterAvailability: string | null
     capabilities: ReturnType<typeof detectChromeAiCapabilities>
@@ -21,16 +20,8 @@ export const ChromeAiDiagnostics = () => {
 
   const runDiagnostics = async () => {
     try {
-      // Get Chrome version and channel
-      const userAgent = navigator.userAgent
-      const chromeMatch = userAgent.match(/Chrome\/(\d+)/)
-      const chromeVersion = chromeMatch ? chromeMatch[1] : null
-
-      // Detect Chrome channel (canary, dev, beta, stable)
-      const isCanary = userAgent.includes('Chrome/') && userAgent.includes('(canary)')
-      const isDev = userAgent.includes('Chrome/') && userAgent.includes('(dev)')
-      const isBeta = userAgent.includes('Chrome/') && userAgent.includes('(beta)')
-      const chromeChannel = isCanary ? 'canary' : isDev ? 'dev' : isBeta ? 'beta' : 'stable'
+      // Detect browser using new utility
+      const browser = detectBrowser()
 
       // Check for Rewriter API (global Rewriter object, NOT window.ai.rewriter)
       const hasRewriterApi =
@@ -50,9 +41,7 @@ export const ChromeAiDiagnostics = () => {
       const capabilities = detectChromeAiCapabilities()
 
       setDiagnostics({
-        userAgent,
-        chromeVersion,
-        chromeChannel,
+        browser,
         hasRewriterApi,
         rewriterAvailability,
         capabilities,
@@ -60,9 +49,7 @@ export const ChromeAiDiagnostics = () => {
       })
     } catch (error) {
       setDiagnostics({
-        userAgent: navigator.userAgent,
-        chromeVersion: null,
-        chromeChannel: 'unknown',
+        browser: detectBrowser(),
         hasRewriterApi: false,
         rewriterAvailability: null,
         capabilities: detectChromeAiCapabilities(),
@@ -75,13 +62,12 @@ export const ChromeAiDiagnostics = () => {
     return <div className="p-4 text-sm text-neutral-600">Running diagnostics...</div>
   }
 
-  const chromeVersionNum = diagnostics.chromeVersion ? parseInt(diagnostics.chromeVersion) : 0
-  const isChrome = chromeVersionNum > 0
-  const isChromeVersionOk = chromeVersionNum >= 137
-  const isCanaryOrDev = diagnostics.chromeChannel === 'canary' || diagnostics.chromeChannel === 'dev'
+  const { browser } = diagnostics
+  const isCanaryOrDev = browser.channel === 'canary' || browser.channel === 'dev'
 
   // Detect the "flags enabled but not restarted" scenario
-  const flagsEnabledButNotRestarted = isChrome && isChromeVersionOk && !diagnostics.hasRewriterApi
+  const flagsEnabledButNotRestarted =
+    browser.isChrome && browser.meetsMinimumVersion && !diagnostics.hasRewriterApi
 
   return (
     <div className="space-y-4">
@@ -101,24 +87,24 @@ export const ChromeAiDiagnostics = () => {
         <h3 className="text-sm font-semibold text-neutral-800">Browser</h3>
         <div className="space-y-1 text-sm">
           <DiagnosticRow
-            label="Chrome Detected"
-            status={isChrome ? 'pass' : 'fail'}
-            value={isChrome ? 'Yes' : 'No - Chrome required'}
+            label="Browser Detected"
+            status={browser.isSupported ? 'pass' : 'fail'}
+            value={formatBrowserInfo(browser)}
           />
-          {isChrome && (
-            <>
-              <DiagnosticRow
-                label="Chrome Version"
-                status={isChromeVersionOk ? 'pass' : 'fail'}
-                value={`${diagnostics.chromeVersion} ${isChromeVersionOk ? '(OK)' : '(Need 137+)'}`}
-              />
-              <DiagnosticRow
-                label="Chrome Channel"
-                status={isCanaryOrDev ? 'pass' : 'warn'}
-                value={diagnostics.chromeChannel.charAt(0).toUpperCase() + diagnostics.chromeChannel.slice(1)}
-              />
-            </>
-          )}
+          <DiagnosticRow
+            label="Chrome Version"
+            status={browser.meetsMinimumVersion ? 'pass' : 'fail'}
+            value={
+              browser.version
+                ? `${browser.version} ${browser.meetsMinimumVersion ? '(OK)' : '(Need 137+)'}`
+                : 'Unknown'
+            }
+          />
+          <DiagnosticRow
+            label="Chrome Channel"
+            status={isCanaryOrDev ? 'pass' : 'warn'}
+            value={browser.channel.charAt(0).toUpperCase() + browser.channel.slice(1)}
+          />
         </div>
       </div>
 
@@ -196,7 +182,7 @@ export const ChromeAiDiagnostics = () => {
               ]}
             />
           )}
-          {!isChrome && (
+          {!browser.isChrome && (
             <Recommendation
               icon="⚠️"
               text="Use Google Chrome browser (Canary or Dev channel recommended)"
@@ -204,15 +190,15 @@ export const ChromeAiDiagnostics = () => {
               linkText="Download Chrome Canary"
             />
           )}
-          {isChrome && !isChromeVersionOk && (
+          {browser.isChrome && !browser.meetsMinimumVersion && (
             <Recommendation
               icon="⚠️"
-              text={`Chrome ${diagnostics.chromeVersion} detected. Upgrade to Chrome 137+ (Canary/Dev channel)`}
+              text={`Chrome ${browser.version} detected. Upgrade to Chrome 137+ (Canary/Dev channel)`}
               link="https://www.google.com/chrome/canary/"
               linkText="Download Chrome Canary"
             />
           )}
-          {isChrome && !isCanaryOrDev && diagnostics.chromeChannel === 'stable' && (
+          {browser.isChrome && !isCanaryOrDev && browser.channel === 'stable' && (
             <Recommendation
               icon="⚠️"
               text="You are using regular Chrome (stable). Chrome AI requires Canary or Dev channel."
@@ -226,7 +212,9 @@ export const ChromeAiDiagnostics = () => {
               ]}
             />
           )}
-          {!flagsEnabledButNotRestarted && !diagnostics.hasRewriterApi && isChromeVersionOk && (
+          {!flagsEnabledButNotRestarted &&
+            !diagnostics.hasRewriterApi &&
+            browser.meetsMinimumVersion && (
             <Recommendation
               icon="🔧"
               text="Enable Chrome AI flags in chrome://flags (if not already done)"

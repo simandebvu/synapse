@@ -1,9 +1,15 @@
-// Chrome AI Built-in APIs - Rewriter Module
-// Export all rewriter functionality
+// Chrome AI Built-in APIs - Rewriter and Translator Modules
+// Export all rewriter and translator functionality
 
 // Service Layer (Main API)
 export { RewriterService } from './services/RewriterService'
 export type { RewriterServiceConfig, SimplifyOptions } from './services/RewriterService'
+
+export { TranslatorService } from './services/TranslatorService'
+export type { TranslatorServiceConfig, TranslateOptions } from './services/TranslatorService'
+
+export { PromptService } from './services/PromptService'
+export type { PromptServiceConfig, PromptInput } from './services/PromptService'
 
 // Core rewriter functions (Low-level API)
 export {
@@ -15,6 +21,33 @@ export {
   destroyRewriter,
   rewriteWithAutoCleanup,
 } from './rewriter'
+
+// Core translator functions (Low-level API)
+export {
+  checkTranslatorAvailability,
+  checkLanguageDetectorAvailability,
+  isTranslatorReady,
+  isLanguageDetectorReady,
+  createTranslator,
+  createLanguageDetector,
+  translateText,
+  translateTextStreaming,
+  detectLanguage,
+  destroyTranslator,
+  destroyLanguageDetector,
+} from './translator'
+
+// Core prompt functions (Low-level API)
+export {
+  checkPromptAvailability,
+  isPromptReady,
+  getModelParams,
+  createSession,
+  sendPrompt,
+  sendPromptStreaming,
+  cloneSession,
+  destroySession,
+} from './prompt'
 
 // Utilities
 export type { ValidationResult, TextChunk, ChunkerOptions, RetryOptions } from './utils'
@@ -45,6 +78,26 @@ export type {
   ReadingLevel,
   ReadingLevelConfig,
   RewriterErrorCode,
+  AITranslatorLanguage,
+  AITranslatorCreateOptions,
+  AITranslator,
+  AITranslatorFactory,
+  AILanguageDetectionResult,
+  AILanguageDetector,
+  AILanguageDetectorFactory,
+  AILanguageDetectorCreateOptions,
+  TranslatorErrorCode,
+  AIPromptRole,
+  AIPromptMessage,
+  AIPromptMultimodalContent,
+  AIExpectedInput,
+  AIExpectedOutput,
+  AILanguageModelCreateOptions,
+  AIPromptOptions,
+  AILanguageModelSession,
+  AILanguageModelParams,
+  AILanguageModelFactory,
+  PromptErrorCode,
 } from './types'
 
 // Errors
@@ -56,6 +109,14 @@ export {
   isAbortError,
   getErrorMessage,
   toRewriterError,
+  TranslatorError,
+  isTranslatorError as isTranslatorErrorCheck,
+  isRetryableTranslatorError,
+  isTranslatorAbortError,
+  PromptError,
+  isPromptError,
+  isRetryablePromptError,
+  isPromptAbortError,
 } from './errors'
 
 // Constants and configurations
@@ -71,7 +132,30 @@ export {
   getErrorMessage as getErrorMessageByCode,
 } from './constants'
 
-// Existing exports
-export { detectChromeAiCapabilities, isChromeAiAvailable } from './capabilities'
-export type { ChromeAiCapabilities } from './capabilities'
+// Capabilities detection
+export {
+  detectChromeAiCapabilities,
+  isChromeAiAvailable,
+  detectChromeAiAvailabilityStatus,
+  getChromeAiAvailabilityReport,
+  isApiReady,
+  hasAnyChromeAiApiAvailable,
+} from './capabilities'
+export type {
+  ChromeAiCapabilities,
+  ChromeAiAvailabilityStatus,
+  ChromeAiAvailabilityReport,
+} from './capabilities'
+
+// Browser compatibility
+export {
+  detectBrowser,
+  isBrowserSupported,
+  getCompatibilityIssues,
+  getCompatibilityRecommendations,
+  formatBrowserInfo,
+  CHROME_AI_REQUIREMENTS,
+} from './browserCompatibility'
+export type { BrowserInfo, CompatibilityRequirements } from './browserCompatibility'
+
 export { injectChromeAiOriginTrial } from './origin-trial'

@@ -1,6 +1,13 @@
-import { useState, useRef, useEffect } from 'react'
-import { RewriterService, type ReadingLevel } from '@/lib/chrome-ai'
+import { useState, useRef, useEffect, useCallback } from 'react'
+import { RewriterService, type ReadingLevel, type AIModelDownloadProgress } from '@/lib/chrome-ai'
 import { ChromeAiDiagnostics } from './ChromeAiDiagnostics'
+import {
+  InlineSpinner,
+  ProgressBar,
+  PulsingDot,
+  ModelDownloadProgress,
+  DownloadStatus,
+} from '@/components/ui'
 
 /**
  * Test component for Chrome Rewriter API wrapper
@@ -16,6 +23,8 @@ export const RewriterTest = () => {
   const [error, setError] = useState<string | null>(null)
   const [logs, setLogs] = useState<string[]>([])
   const [progress, setProgress] = useState<{ current: number; total: number } | null>(null)
+  const [downloadProgress, setDownloadProgress] = useState<AIModelDownloadProgress | null>(null)
+  const [downloadStatus, setDownloadStatus] = useState<string>(DownloadStatus.CHECKING)
 
   const serviceRef = useRef<RewriterService | null>(null)
 
@@ -28,6 +37,8 @@ export const RewriterTest = () => {
     try {
       setServiceStatus('initializing')
       setError(null)
+      setDownloadProgress(null)
+      setDownloadStatus(DownloadStatus.CHECKING)
       addLog('Initializing RewriterService...')
 
       const service = new RewriterService({
@@ -37,14 +48,25 @@ export const RewriterTest = () => {
         language: 'en', // Specify English output
       })
 
-      await service.initialize()
+      await service.initialize({
+        monitor: (progress: AIModelDownloadProgress) => {
+          setDownloadProgress(progress)
+          setDownloadStatus(DownloadStatus.DOWNLOADING)
+          const percentage = ((progress.loaded / progress.total) * 100).toFixed(1)
+          addLog(`Downloading model: ${percentage}% (${progress.loaded}/${progress.total} bytes)`)
+        },
+      })
       serviceRef.current = service
 
+      setDownloadStatus(DownloadStatus.READY)
+      setDownloadProgress(null)
       setServiceStatus('ready')
       addLog('✓ RewriterService initialized successfully')
     } catch (err) {
       const errorMsg = err instanceof Error ? err.message : 'Unknown error'
       setServiceStatus('error')
+      setDownloadStatus(DownloadStatus.FAILED)
+      setDownloadProgress(null)
       setError(errorMsg)
       addLog(`✗ Initialization failed: ${errorMsg}`)
     }
@@ -114,21 +136,21 @@ export const RewriterTest = () => {
     }
   }
 
-  const handleDestroy = () => {
+  const handleDestroy = useCallback(() => {
     if (serviceRef.current) {
       serviceRef.current.destroy()
       serviceRef.current = null
       setServiceStatus('idle')
       addLog('Service destroyed')
     }
-  }
+  }, [])
 
   // Cleanup on unmount
   useEffect(() => {
     return () => {
       handleDestroy()
     }
-  }, [])
+  }, [handleDestroy])
 
   return (
     <div className="mx-auto max-w-7xl space-y-6 p-6">
@@ -169,8 +191,11 @@ export const RewriterTest = () => {
             <button
               onClick={handleInitialize}
               disabled={serviceStatus === 'ready' || serviceStatus === 'initializing'}
-              className="rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-50"
+              className="flex items-center gap-2 rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
+              {serviceStatus === 'initializing' && !downloadProgress && (
+                <InlineSpinner size="sm" variant="white" />
+              )}
               {serviceStatus === 'initializing' ? 'Initializing...' : 'Initialize Service'}
             </button>
             <button
@@ -182,6 +207,27 @@ export const RewriterTest = () => {
             </button>
           </div>
         </div>
+
+        {/* Download Progress */}
+        {serviceStatus === 'initializing' && downloadProgress && (
+          <div className="mt-4">
+            <ModelDownloadProgress
+              loaded={downloadProgress.loaded}
+              total={downloadProgress.total}
+              status={downloadStatus}
+              variant="primary"
+              animated={true}
+            />
+          </div>
+        )}
+
+        {/* Initialization Status (no download) */}
+        {serviceStatus === 'initializing' && !downloadProgress && (
+          <div className="mt-4 flex items-center gap-2 text-sm text-neutral-700">
+            <InlineSpinner size="sm" variant="primary" />
+            <span>{downloadStatus}</span>
+          </div>
+        )}
 
         {error && (
           <div className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
@@ -231,22 +277,38 @@ export const RewriterTest = () => {
             <button
               onClick={handleSimplify}
               disabled={serviceStatus !== 'ready' || isProcessing}
-              className="rounded-lg bg-primary-600 px-6 py-2 text-sm font-semibold text-white hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-50"
+              className="flex items-center gap-2 rounded-lg bg-primary-600 px-6 py-2 text-sm font-semibold text-white hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
+              {isProcessing && !progress && <InlineSpinner size="sm" variant="white" />}
               {isProcessing && progress
                 ? `Simplifying (${progress.current}/${progress.total})`
                 : 'Test Simplify'}
             </button>
           </div>
 
+          {/* Progress indicator for chunked processing */}
+          {isProcessing && progress && progress.total > 1 && (
+            <div className="mt-3">
+              <ProgressBar
+                value={progress.current}
+                max={progress.total}
+                size="md"
+                showLabel
+                label={`Processing chunk ${progress.current} of ${progress.total}`}
+                variant="primary"
+              />
+            </div>
+          )}
+
           {/* Stream Test */}
           <div>
             <button
               onClick={handleStreamRewrite}
               disabled={serviceStatus !== 'ready' || isProcessing}
-              className="rounded-lg border border-primary-600 bg-white px-6 py-2 text-sm font-semibold text-primary-600 hover:bg-primary-50 disabled:cursor-not-allowed disabled:opacity-50"
+              className="flex items-center gap-2 rounded-lg border border-primary-600 bg-white px-6 py-2 text-sm font-semibold text-primary-600 hover:bg-primary-50 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              Test Streaming Rewrite
+              {isProcessing && <InlineSpinner size="sm" variant="primary" />}
+              {isProcessing ? 'Streaming...' : 'Test Streaming Rewrite'}
             </button>
           </div>
         </div>
@@ -266,9 +328,20 @@ export const RewriterTest = () => {
       {/* Stream Output Section */}
       {streamOutput && (
         <div className="rounded-lg border border-neutral-200 bg-white p-6 shadow-sm">
-          <h2 className="text-lg font-semibold text-neutral-900">Streaming Output</h2>
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-semibold text-neutral-900">Streaming Output</h2>
+            {isProcessing && (
+              <div className="flex items-center gap-2 text-sm text-neutral-600">
+                <span>Streaming</span>
+                <PulsingDot />
+              </div>
+            )}
+          </div>
           <div className="mt-3 rounded-lg border border-neutral-200 bg-neutral-50 p-4 text-sm">
             <pre className="whitespace-pre-wrap font-mono">{streamOutput}</pre>
+            {isProcessing && (
+              <span className="ml-1 inline-block h-4 w-1 animate-pulse bg-primary-600" />
+            )}
           </div>
         </div>
       )}

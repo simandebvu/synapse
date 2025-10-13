@@ -3,7 +3,10 @@ import { AppLayout } from '@/components/layout/AppLayout'
 import { HomePage } from '@/pages/home/HomePage'
 import { NotFoundPage } from '@/pages/not-found/NotFoundPage'
 import { PreferencesPage } from '@/pages/preferences/PreferencesPage'
+import { DemosPage } from '@/pages/DemosPage'
 import { RewriterTestPage } from '@/pages/test/RewriterTestPage'
+import { TranslatorTestPage } from '@/pages/test/TranslatorTestPage'
+import { PromptTestPage } from '@/pages/test/PromptTestPage'
 import { RouteErrorBoundary } from '@/routes/route-error-boundary'
 
 export const appRouter = createBrowserRouter(
@@ -11,6 +14,12 @@ export const appRouter = createBrowserRouter(
     <Route path="/" element={<AppLayout />} errorElement={<RouteErrorBoundary />}>
       <Route index element={<HomePage />} />
       <Route path="preferences" element={<PreferencesPage />} />
+      {/* Demos */}
+      <Route path="demos" element={<DemosPage />} />
+      <Route path="demos/rewriter" element={<RewriterTestPage />} />
+      <Route path="demos/translator" element={<TranslatorTestPage />} />
+      <Route path="demos/prompt" element={<PromptTestPage />} />
+      {/* Legacy test routes (redirect to demos) */}
       <Route path="test/rewriter" element={<RewriterTestPage />} />
       <Route path="*" element={<NotFoundPage />} />
     </Route>,

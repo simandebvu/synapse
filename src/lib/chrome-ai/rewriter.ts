@@ -1,5 +1,6 @@
 import { reportError } from '@/lib/errors/report-error'
 import { RewriterError, isRewriterError, isAbortError } from './errors'
+import { ErrorMessages } from './errors/errorMessages'
 import type {
   AICapabilityAvailability,
   AIRewriter,
@@ -60,31 +61,19 @@ export const createRewriter = async (
   try {
     // Check if browser environment
     if (typeof self === 'undefined') {
-      throw new RewriterError(
-        'Rewriter API is only available in browser environment',
-        'NOT_SUPPORTED'
-      )
+      throw new RewriterError(ErrorMessages.Rewriter.browserOnly(), 'NOT_SUPPORTED')
     }
 
     // Check if Rewriter API exists (global Rewriter object)
     if (!('Rewriter' in self) || typeof Rewriter === 'undefined') {
-      throw new RewriterError(
-        'Rewriter API is not available in this browser. ' +
-          'Ensure you are using Chrome 137+ with the appropriate flags enabled. ' +
-          'Check chrome://flags for "rewriter-api" and related flags.',
-        'NOT_AVAILABLE'
-      )
+      throw new RewriterError(ErrorMessages.Rewriter.notAvailable(), 'NOT_AVAILABLE')
     }
 
     // Check availability
     const availability = await Rewriter.availability()
 
     if (availability === 'unavailable') {
-      throw new RewriterError(
-        'Rewriter API is not supported on this device. ' +
-          'Make sure you meet the system requirements (Chrome 137+, sufficient RAM/VRAM).',
-        'NOT_SUPPORTED'
-      )
+      throw new RewriterError(ErrorMessages.Rewriter.notSupported(), 'NOT_SUPPORTED')
     }
 
     // Create the rewriter instance using global Rewriter
@@ -105,7 +94,7 @@ export const createRewriter = async (
 
     // Handle AbortError
     if (isAbortError(error)) {
-      const abortError = new RewriterError('Rewriter creation was aborted', 'ABORTED', error)
+      const abortError = new RewriterError(ErrorMessages.Rewriter.aborted(), 'ABORTED', error)
       reportError({
         error: abortError,
         context: { operation: 'createRewriter', options },
@@ -117,7 +106,7 @@ export const createRewriter = async (
 
     // Handle other errors
     const wrappedError = new RewriterError(
-      'Failed to create rewriter instance',
+      ErrorMessages.Rewriter.initFailed('create'),
       'INITIALIZATION_FAILED',
       error
     )
@@ -146,7 +135,7 @@ export const rewriteText = async (
 ): Promise<string> => {
   try {
     if (!input || input.trim().length === 0) {
-      throw new RewriterError('Input text cannot be empty', 'INVALID_INPUT')
+      throw new RewriterError(ErrorMessages.Rewriter.emptyInput(), 'INVALID_INPUT')
     }
 
     const result = await rewriter.rewrite(input, options)
@@ -165,7 +154,7 @@ export const rewriteText = async (
 
     // Handle AbortError
     if (isAbortError(error)) {
-      const abortError = new RewriterError('Rewrite operation was aborted', 'ABORTED', error)
+      const abortError = new RewriterError(ErrorMessages.Rewriter.aborted(), 'ABORTED', error)
       reportError({
         error: abortError,
         context: { operation: 'rewriteText', inputLength: input.length, options },
@@ -176,7 +165,11 @@ export const rewriteText = async (
     }
 
     // Handle other errors
-    const wrappedError = new RewriterError('Failed to rewrite text', 'REWRITE_FAILED', error)
+    const wrappedError = new RewriterError(
+      ErrorMessages.Rewriter.rewriteFailed(),
+      'REWRITE_FAILED',
+      error
+    )
     reportError({
       error: wrappedError,
       context: { operation: 'rewriteText', inputLength: input.length, options },
@@ -201,7 +194,7 @@ export const rewriteTextStreaming = async function* (
 ): AsyncIterable<string> {
   try {
     if (!input || input.trim().length === 0) {
-      throw new RewriterError('Input text cannot be empty', 'INVALID_INPUT')
+      throw new RewriterError(ErrorMessages.Rewriter.emptyInput(), 'INVALID_INPUT')
     }
 
     const stream = rewriter.rewriteStreaming(input, options)
@@ -223,11 +216,7 @@ export const rewriteTextStreaming = async function* (
 
     // Handle AbortError
     if (isAbortError(error)) {
-      const abortError = new RewriterError(
-        'Streaming rewrite operation was aborted',
-        'ABORTED',
-        error
-      )
+      const abortError = new RewriterError(ErrorMessages.Rewriter.aborted(), 'ABORTED', error)
       reportError({
         error: abortError,
         context: { operation: 'rewriteTextStreaming', inputLength: input.length, options },
@@ -239,7 +228,7 @@ export const rewriteTextStreaming = async function* (
 
     // Handle other errors
     const wrappedError = new RewriterError(
-      'Failed to stream rewrite text',
+      ErrorMessages.Rewriter.rewriteFailed('streaming'),
       'REWRITE_FAILED',
       error
     )

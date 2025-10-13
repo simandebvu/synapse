@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { useChromeAiCapabilities } from '@/hooks/useChromeAiCapabilities'
 
 export const HomePage = () => {
@@ -19,18 +20,20 @@ export const HomePage = () => {
           </p>
         </div>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
-          <button
-            type="button"
-            className="w-full rounded-xl bg-primary-600 px-6 py-3 text-sm font-semibold text-white shadow-soft transition hover:bg-primary-700 sm:w-auto"
+          <Link
+            to="/workspace"
+            className="w-full rounded-xl bg-primary-600 px-6 py-3 text-center text-sm font-semibold text-white shadow-soft transition hover:bg-primary-700 sm:w-auto"
           >
             Start a new workspace
-          </button>
-          <button
-            type="button"
-            className="w-full rounded-xl border border-neutral-300 px-6 py-3 text-sm font-semibold text-neutral-700 transition hover:border-primary-200 hover:text-primary-700 sm:w-auto"
+          </Link>
+          <a
+            href="/spec/tasks.md"
+            target="_blank"
+            rel="noreferrer"
+            className="w-full rounded-xl border border-neutral-300 px-6 py-3 text-center text-sm font-semibold text-neutral-700 transition hover:border-primary-200 hover:text-primary-700 sm:w-auto"
           >
             Explore roadmap
-          </button>
+          </a>
         </div>
       </section>
 

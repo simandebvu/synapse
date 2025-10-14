@@ -10,9 +10,10 @@ import type { ExampleContent } from '@/constants/exampleContent'
 interface TextInputPanelProps {
   onProcessingComplete?: (result: string) => void
   onProcessingError?: (error: Error) => void
+  initialText?: string
 }
 
-export const TextInputPanel = ({ onProcessingComplete, onProcessingError }: TextInputPanelProps) => {
+export const TextInputPanel = ({ onProcessingComplete, onProcessingError, initialText = '' }: TextInputPanelProps) => {
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const [showClearConfirm, setShowClearConfirm] = useState(false)
 
@@ -32,7 +33,16 @@ export const TextInputPanel = ({ onProcessingComplete, onProcessingError }: Text
     resetProcessing,
   } = useTextInput({
     validateOnChange: true,
+    initialText,
   })
+
+  // Update text when initialText changes (from file extraction)
+  useEffect(() => {
+    if (initialText && initialText.length > 0) {
+      setText(initialText)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialText])
 
   // Rewriter hook - auto-initialize
   const rewriter = useRewriter(true, {

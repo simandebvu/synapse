@@ -27,15 +27,22 @@ Synapse is a Vite + React + TypeScript application that turns complex content in
 
 ### UI Components
 - **Text Input Panel**: Smart textarea with character counting, validation, paste handling, keyboard shortcuts (⌘↵ to submit, ⌘K to clear), and example content loader
-- **Workspace Page**: Interactive text processing interface with real-time status indicators
+- **File Upload System**: Drag-and-drop file upload with support for TXT, PDF, and DOCX formats
+  - Automatic text extraction with progress indicators
+  - File content validation (magic number verification)
+  - Duplicate file detection
+  - Retry logic for failed extractions
+  - Dynamic timeout scaling based on file size
+- **Workspace Page**: Interactive text processing interface with real-time status indicators and dual input modes (text/file)
 - **Demos Hub**: Centralized testing interface for all Chrome AI APIs with feature descriptions and browser compatibility checks
 - **Status Indicators**: Visual feedback for API availability, processing state, and elapsed time tracking
 
 ### Developer Experience
 - **Comprehensive Error Handling**: Type-safe error guards for Rewriter, Translator, and Prompt APIs
-- **React Hooks**: `useRewriter`, `useTranslator`, `usePrompt`, and `useTextInput` for state management
+- **React Hooks**: `useRewriter`, `useTranslator`, `usePrompt`, `useTextInput`, and `useFileUpload` for state management
 - **Browser Compatibility**: Automatic detection and user-friendly warnings for unsupported browsers
 - **Capability Detection**: Runtime checks for API availability with graceful degradation
+- **File Processing**: Secure local PDF.js worker, content validation, and robust extraction pipeline
 
 ## Tooling & Architecture
 
@@ -53,11 +60,15 @@ src/
   components/
     common/        # Shared UI primitives (Logo, BrowserCompatibilityBanner)
     errors/        # React error boundary implementation
-    input/         # Text input components (TextInputPanel, CharacterCounter, etc.)
+    input/         # Text input & file upload components
+                   # TextInputPanel, CharacterCounter, FileUploadDropzone,
+                   # FileList, FileExtractionProgress, etc.
     layout/        # Header, footer, and layout shell
+    ui/            # Reusable UI components (ProgressBar, LoadingSpinner, etc.)
   config/          # Navigation and global settings
   constants/       # Example content and shared constants
-  hooks/           # React hooks (useRewriter, useTranslator, usePrompt, useTextInput)
+  hooks/           # React hooks (useRewriter, useTranslator, usePrompt,
+                   # useTextInput, useFileUpload)
   lib/
     chrome-ai/     # Chrome AI service wrappers and utilities
       errors/      # Type-safe error definitions and guards
@@ -65,7 +76,7 @@ src/
       utils/       # Content chunking, validation, sanitization, retry logic
     errors/        # Reporting + global handlers
     storage/       # Local storage namespace utilities
-    utils/         # Text validation utilities
+    utils/         # File processing (extraction, validation) and text utilities
   pages/           # Route-level surfaces (home, workspace, demos, preferences, 404)
   routes/          # Router + error boundary composition
 ```
@@ -138,6 +149,29 @@ const response = await prompt.prompt({
 })
 ```
 
+### File Upload Hook
+```typescript
+import { useFileUpload } from '@/hooks/useFileUpload'
+
+const fileUpload = useFileUpload({
+  onExtractionComplete: (text, file) => {
+    console.log(`Extracted ${text.length} characters from ${file.file.name}`)
+  },
+  onExtractionError: (error, file) => {
+    console.error(`Failed to extract text from ${file.file.name}:`, error)
+  }
+})
+
+// Add files (supports TXT, PDF, DOCX)
+fileUpload.addFiles(files)
+
+// Process all pending files (with automatic retry)
+await fileUpload.processFiles()
+
+// Get all extracted text
+const allText = fileUpload.getAllExtractedText()
+```
+
 ## Browser Requirements
 
 - **Chrome Canary 137+** (or Dev channel)
@@ -147,6 +181,37 @@ const response = await prompt.prompt({
   - `#translation-api`
   - `#rewriter-api`
 - **AI model downloaded**: ~2GB download occurs automatically on first use
+
+## File Upload Configuration
+
+### Security Features
+- **Local PDF.js Worker**: Worker runs locally (no CDN) to prevent MITM attacks
+- **Content Validation**: Magic number verification for all file types
+  - PDF: Validates `%PDF-` header
+  - DOCX: Validates ZIP signature
+  - TXT: Validates UTF-8 encoding
+- **File Size Limits**: 10MB maximum per file
+- **Duplicate Detection**: Prevents uploading the same file twice
+
+### Configuration Options
+Set `VITE_PDFJS_WORKER_URL` in `.env` to customize the PDF.js worker location:
+```bash
+# Use local worker (default, most secure)
+VITE_PDFJS_WORKER_URL=
+
+# Or use custom CDN
+VITE_PDFJS_WORKER_URL=https://your-cdn.com/pdf.worker.min.mjs
+```
+
+### Supported File Formats
+- **TXT** (.txt) - Plain text files up to 10MB
+- **PDF** (.pdf) - PDF documents with text extraction
+- **DOCX** (.docx) - Microsoft Word documents
+
+### Performance
+- **Dynamic Timeouts**: Scales with file size (5s base + 2s per MB)
+- **Retry Logic**: Automatic retry (up to 2 times) for transient failures
+- **Progress Tracking**: Real-time progress indicators for large files
 
 ## Next Steps
 

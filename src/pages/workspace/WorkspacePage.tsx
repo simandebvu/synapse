@@ -1,9 +1,28 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { TextInputPanel } from '@/components/input/TextInputPanel'
+import { FileUploadDropzone } from '@/components/input/FileUploadDropzone'
+import { FileList } from '@/components/input/FileList'
+import { useFileUpload } from '@/hooks/useFileUpload'
+
+type InputMode = 'text' | 'file'
 
 export const WorkspacePage = () => {
+  const [inputMode, setInputMode] = useState<InputMode>('text')
   const [processedResult, setProcessedResult] = useState<string | null>(null)
   const [processingError, setProcessingError] = useState<Error | null>(null)
+  const [extractedText, setExtractedText] = useState<string>('')
+  const [textInputKey, setTextInputKey] = useState(0) // Key to force re-render
+
+  // File upload hook
+  const fileUpload = useFileUpload({
+    onExtractionComplete: () => {
+      // Combine extracted text from all files
+      setExtractedText(fileUpload.getAllExtractedText())
+    },
+    onExtractionError: (error) => {
+      console.error('File extraction error:', error)
+    },
+  })
 
   const handleProcessingComplete = (result: string) => {
     setProcessedResult(result)
@@ -14,6 +33,32 @@ export const WorkspacePage = () => {
     setProcessingError(error)
     setProcessedResult(null)
   }
+
+  const handleFilesSelected = (files: FileList) => {
+    fileUpload.addFiles(files)
+  }
+
+  const handleExtractText = async () => {
+    await fileUpload.processFiles()
+    // Update extracted text after processing
+    const allText = fileUpload.getAllExtractedText()
+    setExtractedText(allText)
+  }
+
+  const handleUseExtractedText = () => {
+    // Get the latest extracted text and switch to text mode
+    const allText = fileUpload.getAllExtractedText()
+    setExtractedText(allText)
+    setTextInputKey(prev => prev + 1) // Force TextInputPanel to re-render with new text
+    setInputMode('text')
+  }
+
+  // Clear extracted text when switching back to file mode
+  useEffect(() => {
+    if (inputMode === 'file') {
+      setExtractedText('')
+    }
+  }, [inputMode])
 
   return (
     <div className="grid gap-10">
@@ -49,10 +94,198 @@ export const WorkspacePage = () => {
       <div className="grid gap-8 lg:grid-cols-2">
         {/* Input panel */}
         <section className="rounded-3xl border border-neutral-200 bg-white p-8 shadow-soft">
-          <TextInputPanel
-            onProcessingComplete={handleProcessingComplete}
-            onProcessingError={handleProcessingError}
-          />
+          <div className="grid gap-6">
+            {/* Mode toggle */}
+            <div className="flex items-center gap-2 rounded-xl border border-neutral-200 bg-neutral-50 p-1">
+              <button
+                type="button"
+                onClick={() => setInputMode('text')}
+                className={`flex-1 rounded-lg px-4 py-2 text-sm font-semibold transition ${
+                  inputMode === 'text'
+                    ? 'bg-white text-primary-600 shadow-sm'
+                    : 'text-neutral-600 hover:text-neutral-900'
+                }`}
+              >
+                <span className="mr-2" aria-hidden="true">
+                  ✍️
+                </span>
+                Paste Text
+              </button>
+              <button
+                type="button"
+                onClick={() => setInputMode('file')}
+                className={`flex-1 rounded-lg px-4 py-2 text-sm font-semibold transition ${
+                  inputMode === 'file'
+                    ? 'bg-white text-primary-600 shadow-sm'
+                    : 'text-neutral-600 hover:text-neutral-900'
+                }`}
+              >
+                <span className="mr-2" aria-hidden="true">
+                  📁
+                </span>
+                Upload File
+              </button>
+            </div>
+
+            {/* Content based on mode */}
+            {inputMode === 'text' ? (
+              <TextInputPanel
+                key={textInputKey}
+                onProcessingComplete={handleProcessingComplete}
+                onProcessingError={handleProcessingError}
+                initialText={extractedText}
+              />
+            ) : (
+              <div className="grid gap-6">
+                {/* Header */}
+                <div>
+                  <h2 className="font-display text-2xl font-semibold text-neutral-900">
+                    Upload files
+                  </h2>
+                  <p className="mt-1 text-sm text-neutral-600">
+                    Upload TXT, PDF, or DOCX files to extract text content
+                  </p>
+                </div>
+
+                {/* File upload dropzone */}
+                <FileUploadDropzone
+                  onFilesSelected={handleFilesSelected}
+                  disabled={fileUpload.isProcessing}
+                  multiple={true}
+                />
+
+                {/* File list */}
+                {fileUpload.files.length > 0 && (
+                  <>
+                    <FileList
+                      files={fileUpload.files}
+                      onRemoveFile={fileUpload.removeFile}
+                      showProgress={true}
+                    />
+
+                    {/* Action buttons */}
+                    <div className="flex flex-wrap items-center gap-3">
+                      {/* Extract button */}
+                      <button
+                        type="button"
+                        onClick={handleExtractText}
+                        disabled={
+                          fileUpload.isProcessing ||
+                          fileUpload.files.every((f) => f.status !== 'pending')
+                        }
+                        className="flex items-center gap-2 rounded-xl bg-primary-600 px-6 py-3 text-sm font-semibold text-white shadow-soft transition hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-primary-600"
+                      >
+                        <svg
+                          className="h-5 w-5"
+                          fill="none"
+                          viewBox="0 0 24 24"
+                          stroke="currentColor"
+                          aria-hidden="true"
+                        >
+                          <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            strokeWidth={2}
+                            d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"
+                          />
+                        </svg>
+                        <span>Extract text</span>
+                      </button>
+
+                      {/* Use extracted text button */}
+                      {fileUpload.files.some((f) => f.status === 'complete') && (
+                        <button
+                          type="button"
+                          onClick={handleUseExtractedText}
+                          className="flex items-center gap-2 rounded-xl border border-primary-600 bg-white px-6 py-3 text-sm font-semibold text-primary-600 transition hover:bg-primary-50 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          <svg
+                            className="h-5 w-5"
+                            fill="none"
+                            viewBox="0 0 24 24"
+                            stroke="currentColor"
+                            aria-hidden="true"
+                          >
+                            <path
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              strokeWidth={2}
+                              d="M13 10V3L4 14h7v7l9-11h-7z"
+                            />
+                          </svg>
+                          <span>Use extracted text</span>
+                        </button>
+                      )}
+
+                      {/* Clear button */}
+                      <button
+                        type="button"
+                        onClick={fileUpload.clearFiles}
+                        disabled={fileUpload.isProcessing}
+                        className="flex items-center gap-2 rounded-xl border border-neutral-300 px-4 py-2.5 text-sm font-medium text-neutral-700 transition hover:border-neutral-400 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-neutral-300 disabled:hover:bg-white"
+                      >
+                        <svg
+                          className="h-5 w-5"
+                          fill="none"
+                          viewBox="0 0 24 24"
+                          stroke="currentColor"
+                          aria-hidden="true"
+                        >
+                          <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            strokeWidth={2}
+                            d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
+                          />
+                        </svg>
+                        <span>Clear all</span>
+                      </button>
+                    </div>
+
+                    {/* Extracted text summary */}
+                    {fileUpload.files.some((f) => f.status === 'complete') && (
+                      <div className="rounded-xl border border-green-200 bg-green-50 p-4">
+                        <div className="flex items-start gap-3">
+                          <svg
+                            className="mt-0.5 h-5 w-5 flex-shrink-0 text-green-600"
+                            fill="none"
+                            viewBox="0 0 24 24"
+                            stroke="currentColor"
+                            aria-hidden="true"
+                          >
+                            <path
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              strokeWidth={2}
+                              d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
+                            />
+                          </svg>
+                          <div className="flex-1">
+                            <p className="font-semibold text-green-900">
+                              Text extraction complete
+                            </p>
+                            <p className="mt-1 text-sm text-green-800">
+                              Extracted{' '}
+                              {fileUpload
+                                .getAllExtractedText()
+                                .length.toLocaleString()}{' '}
+                              characters from{' '}
+                              {
+                                fileUpload.files.filter(
+                                  (f) => f.status === 'complete',
+                                ).length
+                              }{' '}
+                              file(s). Click "Use extracted text" to process.
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
+          </div>
         </section>
 
         {/* Output panel */}

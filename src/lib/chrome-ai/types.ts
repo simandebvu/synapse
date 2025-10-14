@@ -83,6 +83,13 @@ export interface AIRewriteOptions {
   length?: AIRewriterLength
 
   /**
+   * Output language for this specific rewrite
+   * Required for optimal output quality and safety attestation
+   * Supported languages: en (English), es (Spanish), ja (Japanese)
+   */
+  language?: AIRewriterLanguage
+
+  /**
    * Signal to abort this specific rewrite operation
    */
   signal?: AbortSignal

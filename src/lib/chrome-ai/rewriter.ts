@@ -138,7 +138,14 @@ export const rewriteText = async (
       throw new RewriterError(ErrorMessages.Rewriter.emptyInput(), 'INVALID_INPUT')
     }
 
-    const result = await rewriter.rewrite(input, options)
+    // Ensure language is always specified (default to English)
+    const mergedOptions: AIRewriteOptions & { outputLanguage?: string } = {
+      ...options,
+      language: options?.language || 'en',
+      outputLanguage: options?.language || 'en', // Try outputLanguage parameter
+    }
+
+    const result = await rewriter.rewrite(input, mergedOptions as AIRewriteOptions)
     return result
   } catch (error) {
     // Handle known RewriterError
@@ -197,7 +204,14 @@ export const rewriteTextStreaming = async function* (
       throw new RewriterError(ErrorMessages.Rewriter.emptyInput(), 'INVALID_INPUT')
     }
 
-    const stream = rewriter.rewriteStreaming(input, options)
+    // Ensure language is always specified (default to English)
+    const mergedOptions: AIRewriteOptions & { outputLanguage?: string } = {
+      ...options,
+      language: options?.language || 'en',
+      outputLanguage: options?.language || 'en', // Try outputLanguage parameter
+    }
+
+    const stream = rewriter.rewriteStreaming(input, mergedOptions as AIRewriteOptions)
 
     for await (const chunk of stream) {
       yield chunk

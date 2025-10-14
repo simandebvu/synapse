@@ -138,28 +138,362 @@ export interface AIRewriterFactory {
   availability(): Promise<AICapabilityAvailability>
 }
 
+// Translator API Types
+export type AITranslatorLanguage = string // BCP 47 language codes (e.g., 'en', 'es', 'fr', 'ja')
+
+export interface AITranslatorCreateOptions {
+  /**
+   * Source language code (BCP 47 format)
+   * @example 'en' for English, 'es' for Spanish
+   */
+  sourceLanguage: AITranslatorLanguage
+
+  /**
+   * Target language code (BCP 47 format)
+   * @example 'fr' for French, 'ja' for Japanese
+   */
+  targetLanguage: AITranslatorLanguage
+
+  /**
+   * Signal to abort ongoing operations
+   */
+  signal?: AbortSignal
+
+  /**
+   * Monitor download progress when model needs to be downloaded
+   */
+  monitor?: (progress: AIModelDownloadProgress) => void
+}
+
+export interface AITranslator {
+  /**
+   * Translate text without streaming
+   * @param input - The text to translate
+   * @returns The translated text
+   */
+  translate(input: string): Promise<string>
+
+  /**
+   * Translate text with streaming output
+   * @param input - The text to translate
+   * @returns An async iterable that yields chunks of the translated text
+   */
+  translateStreaming(input: string): AsyncIterable<string>
+
+  /**
+   * Destroy the translator instance and free up resources
+   */
+  destroy(): void
+}
+
+export interface AITranslatorFactory {
+  /**
+   * Create a new translator instance
+   * @param options - Configuration options for the translator
+   * @returns A promise that resolves to a translator instance
+   */
+  create(options: AITranslatorCreateOptions): Promise<AITranslator>
+
+  /**
+   * Check if the translator API is available for a specific language pair
+   * @param options - Language pair to check (sourceLanguage and targetLanguage required)
+   * @returns A promise that resolves to the availability status
+   */
+  availability(options: {
+    sourceLanguage: AITranslatorLanguage
+    targetLanguage: AITranslatorLanguage
+  }): Promise<AICapabilityAvailability>
+}
+
+// Language Detector API Types
+export interface AILanguageDetectionResult {
+  /**
+   * Detected language code (BCP 47 format)
+   */
+  detectedLanguage: AITranslatorLanguage
+
+  /**
+   * Confidence score between 0.0 and 1.0
+   * Higher values indicate higher confidence
+   */
+  confidence: number
+}
+
+export interface AILanguageDetectorCreateOptions {
+  /**
+   * Signal to abort ongoing operations
+   */
+  signal?: AbortSignal
+
+  /**
+   * Monitor download progress when model needs to be downloaded
+   */
+  monitor?: (progress: AIModelDownloadProgress) => void
+}
+
+export interface AILanguageDetector {
+  /**
+   * Detect the language of the given text
+   * @param input - The text to analyze
+   * @returns Array of detected languages with confidence scores, sorted by confidence
+   */
+  detect(input: string): Promise<AILanguageDetectionResult[]>
+
+  /**
+   * Destroy the language detector instance and free up resources
+   */
+  destroy(): void
+}
+
+export interface AILanguageDetectorFactory {
+  /**
+   * Create a new language detector instance
+   * @param options - Configuration options for the language detector
+   * @returns A promise that resolves to a language detector instance
+   */
+  create(options?: AILanguageDetectorCreateOptions): Promise<AILanguageDetector>
+
+  /**
+   * Check if the language detector API is available
+   * @returns A promise that resolves to the availability status
+   */
+  availability(): Promise<AICapabilityAvailability>
+}
+
+// Prompt API (Language Model) Types
+export type AIPromptRole = 'system' | 'user' | 'assistant'
+
+export interface AIPromptMessage {
+  /**
+   * Role of the message sender
+   */
+  role: AIPromptRole
+
+  /**
+   * Content of the message (text or multimodal)
+   */
+  content: string | AIPromptMultimodalContent[]
+}
+
+export interface AIPromptMultimodalContent {
+  /**
+   * Type of content
+   */
+  type: 'text' | 'image' | 'audio'
+
+  /**
+   * Content data (text string or data URL for media)
+   */
+  data: string
+}
+
+export interface AIExpectedInput {
+  /**
+   * Type of expected input
+   */
+  type: 'text' | 'image' | 'audio'
+
+  /**
+   * Supported languages (BCP 47 codes)
+   */
+  languages?: string[]
+}
+
+export interface AIExpectedOutput {
+  /**
+   * Expected output languages (BCP 47 codes)
+   */
+  languages?: string[]
+
+  /**
+   * JSON Schema for structured output
+   */
+  schema?: Record<string, unknown>
+}
+
+export interface AILanguageModelCreateOptions {
+  /**
+   * Expected input modalities and languages
+   */
+  expectedInputs?: AIExpectedInput[]
+
+  /**
+   * Expected output configuration
+   */
+  expectedOutputs?: AIExpectedOutput
+
+  /**
+   * Initial conversation context (system prompts, examples)
+   */
+  initialPrompts?: AIPromptMessage[]
+
+  /**
+   * Temperature parameter (0.0 - 2.0, default: 1.0)
+   * Controls randomness in responses
+   * Higher = more creative, Lower = more deterministic
+   */
+  temperature?: number
+
+  /**
+   * Top-K parameter (1 - 128, default: 3)
+   * Controls diversity of token selection
+   * Higher = more diverse, Lower = more focused
+   */
+  topK?: number
+
+  /**
+   * Signal to abort ongoing operations
+   */
+  signal?: AbortSignal
+
+  /**
+   * Monitor download progress when model needs to be downloaded
+   */
+  monitor?: (progress: AIModelDownloadProgress) => void
+}
+
+export interface AIPromptOptions {
+  /**
+   * JSON Schema for structured output
+   */
+  responseConstraint?: Record<string, unknown>
+
+  /**
+   * Signal to abort this specific prompt
+   */
+  signal?: AbortSignal
+}
+
+export interface AILanguageModelSession {
+  /**
+   * Send a prompt and get a response (non-streaming)
+   * @param input - The prompt text or multimodal content
+   * @param options - Options for this specific prompt
+   * @returns The model's response
+   */
+  prompt(input: string | AIPromptMultimodalContent[], options?: AIPromptOptions): Promise<string>
+
+  /**
+   * Send a prompt and get a streaming response
+   * @param input - The prompt text or multimodal content
+   * @param options - Options for this specific prompt
+   * @returns An async iterable that yields chunks of the response
+   */
+  promptStreaming(
+    input: string | AIPromptMultimodalContent[],
+    options?: AIPromptOptions
+  ): AsyncIterable<string>
+
+  /**
+   * Append a message to the conversation context
+   * @param message - The message to append
+   */
+  append(message: AIPromptMessage): void
+
+  /**
+   * Clone this session with current context
+   * @returns A new session with the same context
+   */
+  clone(): Promise<AILanguageModelSession>
+
+  /**
+   * Destroy the session and free up resources
+   */
+  destroy(): void
+}
+
+export interface AILanguageModelParams {
+  /**
+   * Default temperature setting
+   */
+  defaultTemperature: number
+
+  /**
+   * Maximum temperature allowed
+   */
+  maxTemperature: number
+
+  /**
+   * Default top-K setting
+   */
+  defaultTopK: number
+
+  /**
+   * Maximum top-K allowed
+   */
+  maxTopK: number
+}
+
+export interface AILanguageModelFactory {
+  /**
+   * Create a new language model session
+   * @param options - Configuration options for the session
+   * @returns A promise that resolves to a session instance
+   */
+  create(options?: AILanguageModelCreateOptions): Promise<AILanguageModelSession>
+
+  /**
+   * Check if the language model API is available
+   * @returns A promise that resolves to the availability status
+   */
+  availability(): Promise<AICapabilityAvailability>
+
+  /**
+   * Get model parameters (temperature and topK limits)
+   * @returns A promise that resolves to parameter information
+   */
+  params(): Promise<AILanguageModelParams>
+}
+
 /**
- * Chrome Rewriter API - Global Rewriter object
- * @see https://developer.chrome.com/docs/ai/rewriter-api
+ * Chrome AI Built-in APIs - Global objects
+ * @see https://developer.chrome.com/docs/ai/built-in-apis
  *
- * Note: The Rewriter API uses a global `Rewriter` object, NOT window.ai.rewriter
- * This is different from other Chrome AI APIs (Prompt, Translation) which use window.ai.*
+ * Note: All Chrome AI APIs use global objects:
+ * - Rewriter API: global `Rewriter` object
+ * - Translator API: global `Translator` object
+ * - Language Detector API: global `LanguageDetector` object
+ * - Prompt API: global `LanguageModel` object
+ * - Summarizer API: global `Summarizer` object (future)
  */
 declare global {
   /**
    * The global Rewriter API factory
-   * Available as `self.Rewriter` or just `Rewriter` in browser context
+   * @see https://developer.chrome.com/docs/ai/rewriter-api
    */
   const Rewriter: AIRewriterFactory | undefined
 
+  /**
+   * The global Translator API factory
+   * @see https://developer.chrome.com/docs/ai/translator-api
+   */
+  const Translator: AITranslatorFactory | undefined
+
+  /**
+   * The global Language Detector API factory
+   * @see https://developer.chrome.com/docs/ai/language-detection
+   */
+  const LanguageDetector: AILanguageDetectorFactory | undefined
+
+  /**
+   * The global Language Model (Prompt) API factory
+   * @see https://developer.chrome.com/docs/ai/prompt-api
+   */
+  const LanguageModel: AILanguageModelFactory | undefined
+
+  /**
+   * The global Summarizer API factory (not yet available)
+   * @see https://developer.chrome.com/docs/ai/summarizer-api
+   */
+  const Summarizer: { availability: () => Promise<AICapabilityAvailability> } | undefined
+
   interface Window {
     /**
-     * Legacy window.ai namespace (used by Prompt API, Translation API, etc.)
-     * NOTE: Rewriter API does NOT use this - it uses global `Rewriter` instead
+     * Legacy window.ai namespace - may be deprecated in future versions
+     * Most Chrome AI APIs now use global objects instead
      */
     ai?: {
       languageModel?: unknown
-      translator?: unknown
       summarizer?: unknown
       writer?: unknown
     }
@@ -182,6 +516,21 @@ export interface ReadingLevelConfig {
 }
 
 // Error Types
+
+/**
+ * Error codes for Rewriter API operations
+ *
+ * @remarks
+ * Error code semantics:
+ * - **NOT_AVAILABLE**: API exists in browser but cannot be initialized (needs flags enabled or model download)
+ * - **NOT_SUPPORTED**: API doesn't exist in current browser/version (wrong browser or version too old)
+ * - **INITIALIZATION_FAILED**: API available but rewriter creation failed (runtime error, invalid options)
+ * - **REWRITE_FAILED**: Rewrite operation failed during execution (processing error, context issues)
+ * - **ABORTED**: Operation was cancelled by user via AbortSignal
+ * - **DOWNLOAD_FAILED**: Model download failed (network error, insufficient space)
+ * - **INVALID_INPUT**: User provided invalid input parameters (empty text, invalid options)
+ * - **UNKNOWN_ERROR**: Unexpected error not matching other categories
+ */
 export type RewriterErrorCode =
   | 'NOT_AVAILABLE'
   | 'NOT_SUPPORTED'
@@ -190,4 +539,58 @@ export type RewriterErrorCode =
   | 'ABORTED'
   | 'DOWNLOAD_FAILED'
   | 'INVALID_INPUT'
+  | 'UNKNOWN_ERROR'
+
+/**
+ * Error codes for Translator and Language Detector API operations
+ *
+ * @remarks
+ * Error code semantics:
+ * - **NOT_AVAILABLE**: API exists in browser but cannot be initialized (needs flags enabled or model download)
+ * - **NOT_SUPPORTED**: API doesn't exist in current browser/version (wrong browser or version too old)
+ * - **INITIALIZATION_FAILED**: API available but translator/detector creation failed (runtime error, invalid options)
+ * - **TRANSLATION_FAILED**: Translation operation failed during execution (processing error, unsupported language pair)
+ * - **LANGUAGE_DETECTION_FAILED**: Language detection failed (insufficient text, ambiguous input)
+ * - **UNSUPPORTED_LANGUAGE**: Requested language or language pair is not supported
+ * - **ABORTED**: Operation was cancelled by user via AbortSignal
+ * - **DOWNLOAD_FAILED**: Model download failed (network error, insufficient space)
+ * - **INVALID_INPUT**: User provided invalid input parameters (empty text, missing languages, invalid options)
+ * - **UNKNOWN_ERROR**: Unexpected error not matching other categories
+ */
+export type TranslatorErrorCode =
+  | 'NOT_AVAILABLE'
+  | 'NOT_SUPPORTED'
+  | 'INITIALIZATION_FAILED'
+  | 'TRANSLATION_FAILED'
+  | 'LANGUAGE_DETECTION_FAILED'
+  | 'UNSUPPORTED_LANGUAGE'
+  | 'ABORTED'
+  | 'DOWNLOAD_FAILED'
+  | 'INVALID_INPUT'
+  | 'UNKNOWN_ERROR'
+
+/**
+ * Error codes for Prompt API (Language Model) operations
+ *
+ * @remarks
+ * Error code semantics:
+ * - **NOT_AVAILABLE**: API exists in browser but cannot be initialized (needs flags enabled or model download)
+ * - **NOT_SUPPORTED**: API doesn't exist in current browser/version (wrong browser or version too old)
+ * - **INITIALIZATION_FAILED**: API available but session creation failed (runtime error, invalid options)
+ * - **PROMPT_FAILED**: Prompt operation failed during execution (processing error, context too long, safety filters)
+ * - **ABORTED**: Operation was cancelled by user via AbortSignal
+ * - **DOWNLOAD_FAILED**: Model download failed (network error, insufficient space)
+ * - **INVALID_INPUT**: User provided invalid input parameters (empty prompt, invalid options)
+ * - **RESPONSE_ERROR**: Model generated invalid or malformed response
+ * - **UNKNOWN_ERROR**: Unexpected error not matching other categories
+ */
+export type PromptErrorCode =
+  | 'NOT_AVAILABLE'
+  | 'NOT_SUPPORTED'
+  | 'INITIALIZATION_FAILED'
+  | 'PROMPT_FAILED'
+  | 'ABORTED'
+  | 'DOWNLOAD_FAILED'
+  | 'INVALID_INPUT'
+  | 'RESPONSE_ERROR'
   | 'UNKNOWN_ERROR'

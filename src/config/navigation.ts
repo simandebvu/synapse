@@ -14,6 +14,10 @@ export const primaryNavigation: NavItem[] = [
     to: '/workspace',
   },
   {
+    label: 'Demos',
+    to: '/demos',
+  },
+  {
     label: 'Preferences',
     to: '/preferences',
   },

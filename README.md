@@ -33,13 +33,19 @@ Synapse is a Vite + React + TypeScript application that turns complex content in
   - Duplicate file detection
   - Retry logic for failed extractions
   - Dynamic timeout scaling based on file size
-- **Workspace Page**: Interactive text processing interface with real-time status indicators and dual input modes (text/file)
+- **URL Content Extraction**: Extract and process article content from web pages
+  - Powered by Mozilla Readability for clean article extraction
+  - Removes ads, navigation, and clutter
+  - Extracts article metadata (title, author, reading time)
+  - Content sanitization with DOMPurify
+  - CORS-aware with helpful error messages
+- **Workspace Page**: Interactive text processing interface with real-time status indicators and three input modes (text/file/URL)
 - **Demos Hub**: Centralized testing interface for all Chrome AI APIs with feature descriptions and browser compatibility checks
 - **Status Indicators**: Visual feedback for API availability, processing state, and elapsed time tracking
 
 ### Developer Experience
 - **Comprehensive Error Handling**: Type-safe error guards for Rewriter, Translator, and Prompt APIs
-- **React Hooks**: `useRewriter`, `useTranslator`, `usePrompt`, `useTextInput`, and `useFileUpload` for state management
+- **React Hooks**: `useRewriter`, `useTranslator`, `usePrompt`, `useTextInput`, `useFileUpload`, and `useContentExtraction` for state management
 - **Browser Compatibility**: Automatic detection and user-friendly warnings for unsupported browsers
 - **Capability Detection**: Runtime checks for API availability with graceful degradation
 - **File Processing**: Secure local PDF.js worker, content validation, and robust extraction pipeline
@@ -68,7 +74,7 @@ src/
   config/          # Navigation and global settings
   constants/       # Example content and shared constants
   hooks/           # React hooks (useRewriter, useTranslator, usePrompt,
-                   # useTextInput, useFileUpload)
+                   # useTextInput, useFileUpload, useContentExtraction)
   lib/
     chrome-ai/     # Chrome AI service wrappers and utilities
       errors/      # Type-safe error definitions and guards
@@ -172,6 +178,27 @@ await fileUpload.processFiles()
 const allText = fileUpload.getAllExtractedText()
 ```
 
+### Content Extraction Hook
+```typescript
+import { useContentExtraction } from '@/hooks/useContentExtraction'
+
+const { extract, content, error, isLoading, clear } = useContentExtraction()
+
+// Extract content from a URL
+await extract('https://example.com/article')
+
+// Access extracted content
+if (content) {
+  console.log('Title:', content.title)
+  console.log('Author:', content.byline)
+  console.log('Content:', content.textContent)
+  console.log('Reading time:', content.readingTime)
+}
+
+// Clear extracted content
+clear()
+```
+
 ## Browser Requirements
 
 - **Chrome Canary 137+** (or Dev channel)
@@ -212,6 +239,17 @@ VITE_PDFJS_WORKER_URL=https://your-cdn.com/pdf.worker.min.mjs
 - **Dynamic Timeouts**: Scales with file size (5s base + 2s per MB)
 - **Retry Logic**: Automatic retry (up to 2 times) for transient failures
 - **Progress Tracking**: Real-time progress indicators for large files
+
+## URL Extraction Notes
+
+The URL extraction feature uses Mozilla Readability to extract clean article content from web pages. Note:
+
+- **CORS Limitations**: Some websites block cross-origin requests. For development, you can:
+  - Use a CORS proxy service
+  - Install a browser extension that enables CORS
+  - Run Chrome with `--disable-web-security` flag (development only)
+- **Supported Sites**: Works best with article-based content (blogs, news sites, documentation)
+- **Content Sanitization**: All extracted HTML is sanitized with DOMPurify to prevent XSS attacks
 
 ## Next Steps
 

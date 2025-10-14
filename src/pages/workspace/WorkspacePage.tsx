@@ -2,9 +2,12 @@ import { useState, useEffect } from 'react'
 import { TextInputPanel } from '@/components/input/TextInputPanel'
 import { FileUploadDropzone } from '@/components/input/FileUploadDropzone'
 import { FileList } from '@/components/input/FileList'
+import { URLInput } from '@/components/content/URLInput'
+import { ExtractedContent } from '@/components/content/ExtractedContent'
 import { useFileUpload } from '@/hooks/useFileUpload'
+import { useContentExtraction } from '@/hooks/useContentExtraction'
 
-type InputMode = 'text' | 'file'
+type InputMode = 'text' | 'file' | 'url'
 
 export const WorkspacePage = () => {
   const [inputMode, setInputMode] = useState<InputMode>('text')
@@ -23,6 +26,9 @@ export const WorkspacePage = () => {
       console.error('File extraction error:', error)
     },
   })
+
+  // URL extraction hook
+  const { extract, content, error: extractionError, isLoading, clear } = useContentExtraction()
 
   const handleProcessingComplete = (result: string) => {
     setProcessedResult(result)
@@ -51,6 +57,14 @@ export const WorkspacePage = () => {
     setExtractedText(allText)
     setTextInputKey(prev => prev + 1) // Force TextInputPanel to re-render with new text
     setInputMode('text')
+  }
+
+  const handleURLExtract = async (url: string) => {
+    await extract(url)
+  }
+
+  const handleClearExtraction = () => {
+    clear()
   }
 
   // Clear extracted text when switching back to file mode
@@ -88,204 +102,286 @@ export const WorkspacePage = () => {
             </p>
           </div>
         </div>
+
+        {/* Input mode tabs */}
+        <div className="flex gap-2 rounded-xl border border-neutral-200 bg-white p-1">
+          <button
+            type="button"
+            onClick={() => setInputMode('text')}
+            className={`flex-1 rounded-lg px-4 py-2 text-sm font-semibold transition ${
+              inputMode === 'text'
+                ? 'bg-primary-600 text-white shadow-sm'
+                : 'text-neutral-600 hover:bg-neutral-50 hover:text-neutral-900'
+            }`}
+          >
+            <span className="flex items-center justify-center gap-2">
+              <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"
+                />
+              </svg>
+              Direct Text Input
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setInputMode('file')}
+            className={`flex-1 rounded-lg px-4 py-2 text-sm font-semibold transition ${
+              inputMode === 'file'
+                ? 'bg-primary-600 text-white shadow-sm'
+                : 'text-neutral-600 hover:bg-neutral-50 hover:text-neutral-900'
+            }`}
+          >
+            <span className="flex items-center justify-center gap-2">
+              <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"
+                />
+              </svg>
+              Upload File
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setInputMode('url')}
+            className={`flex-1 rounded-lg px-4 py-2 text-sm font-semibold transition ${
+              inputMode === 'url'
+                ? 'bg-primary-600 text-white shadow-sm'
+                : 'text-neutral-600 hover:bg-neutral-50 hover:text-neutral-900'
+            }`}
+          >
+            <span className="flex items-center justify-center gap-2">
+              <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9"
+                />
+              </svg>
+              URL Extraction
+            </span>
+          </button>
+        </div>
       </section>
 
       {/* Main content grid */}
       <div className="grid gap-8 lg:grid-cols-2">
         {/* Input panel */}
         <section className="rounded-3xl border border-neutral-200 bg-white p-8 shadow-soft">
-          <div className="grid gap-6">
-            {/* Mode toggle */}
-            <div className="flex items-center gap-2 rounded-xl border border-neutral-200 bg-neutral-50 p-1">
-              <button
-                type="button"
-                onClick={() => setInputMode('text')}
-                className={`flex-1 rounded-lg px-4 py-2 text-sm font-semibold transition ${
-                  inputMode === 'text'
-                    ? 'bg-white text-primary-600 shadow-sm'
-                    : 'text-neutral-600 hover:text-neutral-900'
-                }`}
-              >
-                <span className="mr-2" aria-hidden="true">
-                  ✍️
-                </span>
-                Paste Text
-              </button>
-              <button
-                type="button"
-                onClick={() => setInputMode('file')}
-                className={`flex-1 rounded-lg px-4 py-2 text-sm font-semibold transition ${
-                  inputMode === 'file'
-                    ? 'bg-white text-primary-600 shadow-sm'
-                    : 'text-neutral-600 hover:text-neutral-900'
-                }`}
-              >
-                <span className="mr-2" aria-hidden="true">
-                  📁
-                </span>
-                Upload File
-              </button>
-            </div>
+          {inputMode === 'text' ? (
+            <TextInputPanel
+              key={textInputKey}
+              onProcessingComplete={handleProcessingComplete}
+              onProcessingError={handleProcessingError}
+              initialText={extractedText}
+            />
+          ) : inputMode === 'file' ? (
+            <div className="grid gap-6">
+              {/* Header */}
+              <div>
+                <h2 className="font-display text-2xl font-semibold text-neutral-900">
+                  Upload files
+                </h2>
+                <p className="mt-1 text-sm text-neutral-600">
+                  Upload TXT, PDF, or DOCX files to extract text content
+                </p>
+              </div>
 
-            {/* Content based on mode */}
-            {inputMode === 'text' ? (
-              <TextInputPanel
-                key={textInputKey}
-                onProcessingComplete={handleProcessingComplete}
-                onProcessingError={handleProcessingError}
-                initialText={extractedText}
+              {/* File upload dropzone */}
+              <FileUploadDropzone
+                onFilesSelected={handleFilesSelected}
+                disabled={fileUpload.isProcessing}
+                multiple={true}
               />
-            ) : (
-              <div className="grid gap-6">
-                {/* Header */}
-                <div>
-                  <h2 className="font-display text-2xl font-semibold text-neutral-900">
-                    Upload files
-                  </h2>
-                  <p className="mt-1 text-sm text-neutral-600">
-                    Upload TXT, PDF, or DOCX files to extract text content
-                  </p>
-                </div>
 
-                {/* File upload dropzone */}
-                <FileUploadDropzone
-                  onFilesSelected={handleFilesSelected}
-                  disabled={fileUpload.isProcessing}
-                  multiple={true}
-                />
+              {/* File list */}
+              {fileUpload.files.length > 0 && (
+                <>
+                  <FileList
+                    files={fileUpload.files}
+                    onRemoveFile={fileUpload.removeFile}
+                    showProgress={true}
+                  />
 
-                {/* File list */}
-                {fileUpload.files.length > 0 && (
-                  <>
-                    <FileList
-                      files={fileUpload.files}
-                      onRemoveFile={fileUpload.removeFile}
-                      showProgress={true}
-                    />
-
-                    {/* Action buttons */}
-                    <div className="flex flex-wrap items-center gap-3">
-                      {/* Extract button */}
-                      <button
-                        type="button"
-                        onClick={handleExtractText}
-                        disabled={
-                          fileUpload.isProcessing ||
-                          fileUpload.files.every((f) => f.status !== 'pending')
-                        }
-                        className="flex items-center gap-2 rounded-xl bg-primary-600 px-6 py-3 text-sm font-semibold text-white shadow-soft transition hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-primary-600"
+                  {/* Action buttons */}
+                  <div className="flex flex-wrap items-center gap-3">
+                    {/* Extract button */}
+                    <button
+                      type="button"
+                      onClick={handleExtractText}
+                      disabled={
+                        fileUpload.isProcessing ||
+                        fileUpload.files.every((f) => f.status !== 'pending')
+                      }
+                      className="flex items-center gap-2 rounded-xl bg-primary-600 px-6 py-3 text-sm font-semibold text-white shadow-soft transition hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-primary-600"
+                    >
+                      <svg
+                        className="h-5 w-5"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                        stroke="currentColor"
+                        aria-hidden="true"
                       >
-                        <svg
-                          className="h-5 w-5"
-                          fill="none"
-                          viewBox="0 0 24 24"
-                          stroke="currentColor"
-                          aria-hidden="true"
-                        >
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth={2}
-                            d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"
-                          />
-                        </svg>
-                        <span>Extract text</span>
-                      </button>
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth={2}
+                          d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"
+                        />
+                      </svg>
+                      <span>Extract text</span>
+                    </button>
 
-                      {/* Use extracted text button */}
-                      {fileUpload.files.some((f) => f.status === 'complete') && (
-                        <button
-                          type="button"
-                          onClick={handleUseExtractedText}
-                          className="flex items-center gap-2 rounded-xl border border-primary-600 bg-white px-6 py-3 text-sm font-semibold text-primary-600 transition hover:bg-primary-50 disabled:cursor-not-allowed disabled:opacity-50"
-                        >
-                          <svg
-                            className="h-5 w-5"
-                            fill="none"
-                            viewBox="0 0 24 24"
-                            stroke="currentColor"
-                            aria-hidden="true"
-                          >
-                            <path
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              strokeWidth={2}
-                              d="M13 10V3L4 14h7v7l9-11h-7z"
-                            />
-                          </svg>
-                          <span>Use extracted text</span>
-                        </button>
-                      )}
-
-                      {/* Clear button */}
-                      <button
-                        type="button"
-                        onClick={fileUpload.clearFiles}
-                        disabled={fileUpload.isProcessing}
-                        className="flex items-center gap-2 rounded-xl border border-neutral-300 px-4 py-2.5 text-sm font-medium text-neutral-700 transition hover:border-neutral-400 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-neutral-300 disabled:hover:bg-white"
-                      >
-                        <svg
-                          className="h-5 w-5"
-                          fill="none"
-                          viewBox="0 0 24 24"
-                          stroke="currentColor"
-                          aria-hidden="true"
-                        >
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth={2}
-                            d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
-                          />
-                        </svg>
-                        <span>Clear all</span>
-                      </button>
-                    </div>
-
-                    {/* Extracted text summary */}
+                    {/* Use extracted text button */}
                     {fileUpload.files.some((f) => f.status === 'complete') && (
-                      <div className="rounded-xl border border-green-200 bg-green-50 p-4">
-                        <div className="flex items-start gap-3">
-                          <svg
-                            className="mt-0.5 h-5 w-5 flex-shrink-0 text-green-600"
-                            fill="none"
-                            viewBox="0 0 24 24"
-                            stroke="currentColor"
-                            aria-hidden="true"
-                          >
-                            <path
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              strokeWidth={2}
-                              d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
-                            />
-                          </svg>
-                          <div className="flex-1">
-                            <p className="font-semibold text-green-900">
-                              Text extraction complete
-                            </p>
-                            <p className="mt-1 text-sm text-green-800">
-                              Extracted{' '}
-                              {fileUpload
-                                .getAllExtractedText()
-                                .length.toLocaleString()}{' '}
-                              characters from{' '}
-                              {
-                                fileUpload.files.filter(
-                                  (f) => f.status === 'complete',
-                                ).length
-                              }{' '}
-                              file(s). Click "Use extracted text" to process.
-                            </p>
-                          </div>
+                      <button
+                        type="button"
+                        onClick={handleUseExtractedText}
+                        className="flex items-center gap-2 rounded-xl border border-primary-600 bg-white px-6 py-3 text-sm font-semibold text-primary-600 transition hover:bg-primary-50 disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        <svg
+                          className="h-5 w-5"
+                          fill="none"
+                          viewBox="0 0 24 24"
+                          stroke="currentColor"
+                          aria-hidden="true"
+                        >
+                          <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            strokeWidth={2}
+                            d="M13 10V3L4 14h7v7l9-11h-7z"
+                          />
+                        </svg>
+                        <span>Use extracted text</span>
+                      </button>
+                    )}
+
+                    {/* Clear button */}
+                    <button
+                      type="button"
+                      onClick={fileUpload.clearFiles}
+                      disabled={fileUpload.isProcessing}
+                      className="flex items-center gap-2 rounded-xl border border-neutral-300 px-4 py-2.5 text-sm font-medium text-neutral-700 transition hover:border-neutral-400 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-neutral-300 disabled:hover:bg-white"
+                    >
+                      <svg
+                        className="h-5 w-5"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                        stroke="currentColor"
+                        aria-hidden="true"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth={2}
+                          d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
+                        />
+                      </svg>
+                      <span>Clear all</span>
+                    </button>
+                  </div>
+
+                  {/* Extracted text summary */}
+                  {fileUpload.files.some((f) => f.status === 'complete') && (
+                    <div className="rounded-xl border border-green-200 bg-green-50 p-4">
+                      <div className="flex items-start gap-3">
+                        <svg
+                          className="mt-0.5 h-5 w-5 flex-shrink-0 text-green-600"
+                          fill="none"
+                          viewBox="0 0 24 24"
+                          stroke="currentColor"
+                          aria-hidden="true"
+                        >
+                          <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            strokeWidth={2}
+                            d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
+                          />
+                        </svg>
+                        <div className="flex-1">
+                          <p className="font-semibold text-green-900">
+                            Text extraction complete
+                          </p>
+                          <p className="mt-1 text-sm text-green-800">
+                            Extracted{' '}
+                            {fileUpload
+                              .getAllExtractedText()
+                              .length.toLocaleString()}{' '}
+                            characters from{' '}
+                            {
+                              fileUpload.files.filter(
+                                (f) => f.status === 'complete',
+                              ).length
+                            }{' '}
+                            file(s). Click "Use extracted text" to process.
+                          </p>
                         </div>
                       </div>
-                    )}
-                  </>
-                )}
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          ) : (
+            <div className="grid gap-6">
+              <div>
+                <h2 className="font-display text-2xl font-semibold text-neutral-900">
+                  Extract from URL
+                </h2>
+                <p className="mt-1 text-sm text-neutral-600">
+                  Enter a URL to extract and process article content
+                </p>
               </div>
-            )}
-          </div>
+              <URLInput
+                onSubmit={handleURLExtract}
+                isLoading={isLoading}
+                error={extractionError?.message}
+              />
+
+              {/* Extracted content preview */}
+              {content && (
+                <div className="mt-4">
+                  <ExtractedContent content={content} onClear={handleClearExtraction} />
+                </div>
+              )}
+
+              {/* Features list */}
+              {!content && (
+                <div className="mt-4 grid gap-3 border-t border-neutral-200 pt-6">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-neutral-500">
+                    What we extract
+                  </p>
+                  <ul className="grid gap-2 text-sm text-neutral-700">
+                    <li className="flex items-start gap-2">
+                      <span className="mt-1 h-1.5 w-1.5 rounded-full bg-primary-500" aria-hidden />
+                      <span>Main article text without ads or navigation</span>
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <span className="mt-1 h-1.5 w-1.5 rounded-full bg-primary-500" aria-hidden />
+                      <span>Images with alt text and captions</span>
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <span className="mt-1 h-1.5 w-1.5 rounded-full bg-primary-500" aria-hidden />
+                      <span>Article metadata (author, reading time, word count)</span>
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <span className="mt-1 h-1.5 w-1.5 rounded-full bg-primary-500" aria-hidden />
+                      <span>Cleaned and sanitized HTML for security</span>
+                    </li>
+                  </ul>
+                </div>
+              )}
+            </div>
+          )}
         </section>
 
         {/* Output panel */}
@@ -297,7 +393,9 @@ export const WorkspacePage = () => {
                 Processed output
               </h2>
               <p className="mt-1 text-sm text-neutral-600">
-                Your transformed text will appear here after processing
+                {inputMode === 'text'
+                  ? 'Your transformed text will appear here after processing'
+                  : 'Process extracted content with Chrome AI to see results'}
               </p>
             </div>
 
@@ -403,7 +501,9 @@ export const WorkspacePage = () => {
                     No output yet
                   </p>
                   <p className="mt-1 text-xs text-neutral-500">
-                    Process some text to see results here
+                    {inputMode === 'text'
+                      ? 'Process some text to see results here'
+                      : 'Extract and process content to see results here'}
                   </p>
                 </div>
               </div>
@@ -432,21 +532,35 @@ export const WorkspacePage = () => {
             </svg>
           </div>
           <div className="flex-1">
-            <h3 className="font-semibold text-neutral-900">Keyboard shortcuts</h3>
-            <div className="mt-2 grid gap-2 text-sm text-neutral-700 sm:grid-cols-2">
-              <div className="flex items-center gap-2">
-                <kbd className="rounded bg-white px-2 py-1 font-mono text-xs shadow-sm">
-                  ⌘ + Enter
-                </kbd>
-                <span>Process text</span>
+            <h3 className="font-semibold text-neutral-900">
+              {inputMode === 'text' ? 'Keyboard shortcuts' : inputMode === 'file' ? 'Supported formats' : 'Note about CORS'}
+            </h3>
+            {inputMode === 'text' ? (
+              <div className="mt-2 grid gap-2 text-sm text-neutral-700 sm:grid-cols-2">
+                <div className="flex items-center gap-2">
+                  <kbd className="rounded bg-white px-2 py-1 font-mono text-xs shadow-sm">
+                    ⌘ + Enter
+                  </kbd>
+                  <span>Process text</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <kbd className="rounded bg-white px-2 py-1 font-mono text-xs shadow-sm">
+                    ⌘ + K
+                  </kbd>
+                  <span>Clear input</span>
+                </div>
               </div>
-              <div className="flex items-center gap-2">
-                <kbd className="rounded bg-white px-2 py-1 font-mono text-xs shadow-sm">
-                  ⌘ + K
-                </kbd>
-                <span>Clear input</span>
-              </div>
-            </div>
+            ) : inputMode === 'file' ? (
+              <p className="mt-2 text-sm text-neutral-700">
+                Supported: TXT, PDF, DOCX files up to 10MB. Files are processed securely with content validation and automatic retry for failed extractions.
+              </p>
+            ) : (
+              <p className="mt-2 text-sm text-neutral-700">
+                Some websites may block cross-origin requests due to CORS policies. If you
+                encounter errors, you can use a CORS proxy for development or install a browser
+                extension that enables CORS.
+              </p>
+            )}
           </div>
         </div>
       </section>

@@ -143,8 +143,13 @@ export const ChromeAiDiagnostics = () => {
             value={diagnostics.capabilities.available ? 'Yes' : 'No'}
           />
           <DiagnosticRow
+            label="Prompt API (LanguageModel)"
+            status={diagnostics.capabilities.prompt ? 'pass' : 'info'}
+            value={diagnostics.capabilities.prompt ? 'Available' : 'Not available'}
+          />
+          <DiagnosticRow
             label="Rewriter API"
-            status={diagnostics.capabilities.rewriter ? 'pass' : 'fail'}
+            status={diagnostics.capabilities.rewriter ? 'pass' : 'info'}
             value={diagnostics.capabilities.rewriter ? 'Available' : 'Not available'}
           />
           <DiagnosticRow

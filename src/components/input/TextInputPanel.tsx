@@ -39,6 +39,7 @@ export const TextInputPanel = ({ onProcessingComplete, onProcessingError }: Text
     tone: 'as-is',
     format: 'as-is',
     length: 'as-is',
+    language: 'en',
   })
 
   // Handle paste event

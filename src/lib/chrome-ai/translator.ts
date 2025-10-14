@@ -15,7 +15,10 @@ import type {
  * @returns Promise resolving to availability status
  * @see https://developer.chrome.com/docs/ai/translator-api
  */
-export const checkTranslatorAvailability = async (): Promise<AICapabilityAvailability> => {
+export const checkTranslatorAvailability = async (
+  sourceLanguage: string = 'en',
+  targetLanguage: string = 'es'
+): Promise<AICapabilityAvailability> => {
   try {
     if (typeof self === 'undefined') {
       return 'unavailable'
@@ -25,12 +28,16 @@ export const checkTranslatorAvailability = async (): Promise<AICapabilityAvailab
       return 'unavailable'
     }
 
-    const availability = await Translator.availability()
+    // Translator.availability() requires source and target language parameters
+    const availability = await Translator.availability({
+      sourceLanguage,
+      targetLanguage,
+    })
     return availability
   } catch (error) {
     reportError({
       error,
-      context: { operation: 'checkTranslatorAvailability' },
+      context: { operation: 'checkTranslatorAvailability', sourceLanguage, targetLanguage },
       severity: 'warning',
       source: 'chrome-ai:translator',
     })
@@ -108,11 +115,19 @@ export const createTranslator = async (
       throw new TranslatorError(ErrorMessages.Translator.missingLanguages(), 'INVALID_INPUT')
     }
 
-    const availability = await Translator.availability()
+    // Translator.availability() requires the language pair as an argument
+    const availability = await Translator.availability({
+      sourceLanguage: options.sourceLanguage,
+      targetLanguage: options.targetLanguage,
+    })
 
     if (availability === 'unavailable') {
       throw new TranslatorError(ErrorMessages.Translator.notSupported(), 'NOT_SUPPORTED')
     }
+
+    // Log the options being used for debugging
+    console.log('[Translator] Creating translator with options:', options)
+    console.log('[Translator] Availability status:', availability)
 
     const translator = await Translator.create(options)
 
@@ -143,8 +158,17 @@ export const createTranslator = async (
       throw abortError
     }
 
+    // Log the actual error for debugging
+    console.error('[Translator] Create failed with error:', error)
+    console.error('[Translator] Error details:', {
+      name: error instanceof Error ? error.name : 'Unknown',
+      message: error instanceof Error ? error.message : String(error),
+      stack: error instanceof Error ? error.stack : undefined,
+    })
+
     const wrappedError = new TranslatorError(
-      ErrorMessages.Translator.initFailed('create'),
+      ErrorMessages.Translator.initFailed('create') +
+        (error instanceof Error ? `: ${error.message}` : ''),
       'INITIALIZATION_FAILED',
       error
     )

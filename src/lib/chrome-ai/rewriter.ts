@@ -275,7 +275,12 @@ export const rewriteWithAutoCleanup = async (
   let rewriter: AIRewriter | null = null
 
   try {
-    rewriter = await createRewriter(createOptions)
+    // Ensure language is always set (default to English)
+    const mergedOptions: AIRewriterCreateOptions = {
+      ...createOptions,
+      language: createOptions?.language || 'en',
+    }
+    rewriter = await createRewriter(mergedOptions)
     const result = await rewriteText(rewriter, input, rewriteOptions)
     return result
   } finally {

@@ -195,10 +195,14 @@ export interface AITranslatorFactory {
   create(options: AITranslatorCreateOptions): Promise<AITranslator>
 
   /**
-   * Check if the translator API is available
+   * Check if the translator API is available for a specific language pair
+   * @param options - Language pair to check (sourceLanguage and targetLanguage required)
    * @returns A promise that resolves to the availability status
    */
-  availability(): Promise<AICapabilityAvailability>
+  availability(options: {
+    sourceLanguage: AITranslatorLanguage
+    targetLanguage: AITranslatorLanguage
+  }): Promise<AICapabilityAvailability>
 }
 
 // Language Detector API Types
@@ -445,11 +449,12 @@ export interface AILanguageModelFactory {
  * Chrome AI Built-in APIs - Global objects
  * @see https://developer.chrome.com/docs/ai/built-in-apis
  *
- * Note: Different APIs use different namespaces:
+ * Note: All Chrome AI APIs use global objects:
  * - Rewriter API: global `Rewriter` object
  * - Translator API: global `Translator` object
  * - Language Detector API: global `LanguageDetector` object
  * - Prompt API: global `LanguageModel` object
+ * - Summarizer API: global `Summarizer` object (future)
  */
 declare global {
   /**
@@ -476,10 +481,16 @@ declare global {
    */
   const LanguageModel: AILanguageModelFactory | undefined
 
+  /**
+   * The global Summarizer API factory (not yet available)
+   * @see https://developer.chrome.com/docs/ai/summarizer-api
+   */
+  const Summarizer: { availability: () => Promise<AICapabilityAvailability> } | undefined
+
   interface Window {
     /**
-     * Legacy window.ai namespace (used by some APIs)
-     * NOTE: Rewriter, Translator, and LanguageDetector use global objects instead
+     * Legacy window.ai namespace - may be deprecated in future versions
+     * Most Chrome AI APIs now use global objects instead
      */
     ai?: {
       languageModel?: unknown

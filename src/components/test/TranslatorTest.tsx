@@ -54,10 +54,17 @@ export const TranslatorTest = () => {
         enableValidation: true,
         minConfidence: 0.5,
         monitor: (progress: AIModelDownloadProgress) => {
-          setDownloadProgress(progress)
-          setDownloadStatus(DownloadStatus.DOWNLOADING)
-          const percentage = ((progress.loaded / progress.total) * 100).toFixed(1)
-          addLog(`Downloading model: ${percentage}% (${progress.loaded}/${progress.total} bytes)`)
+          // Handle cases where progress values might be undefined
+          if (progress.loaded !== undefined && progress.total !== undefined && progress.total > 0) {
+            setDownloadProgress(progress)
+            setDownloadStatus(DownloadStatus.DOWNLOADING)
+            const percentage = ((progress.loaded / progress.total) * 100).toFixed(1)
+            addLog(`Downloading model: ${percentage}% (${progress.loaded}/${progress.total} bytes)`)
+          } else {
+            // Progress info not available, just show that download is happening
+            setDownloadStatus(DownloadStatus.DOWNLOADING)
+            addLog('Downloading model...')
+          }
         },
       })
 
@@ -78,9 +85,13 @@ export const TranslatorTest = () => {
   }
 
   const handleDetectLanguage = async () => {
+    // Initialize service if not already done
     if (!serviceRef.current) {
-      setError('Service not initialized')
-      return
+      await handleInitialize()
+      if (!serviceRef.current) {
+        setError('Service initialization failed')
+        return
+      }
     }
 
     try {
@@ -105,9 +116,13 @@ export const TranslatorTest = () => {
   }
 
   const handleTranslate = async () => {
+    // Initialize service if not already done
     if (!serviceRef.current) {
-      setError('Service not initialized')
-      return
+      await handleInitialize()
+      if (!serviceRef.current) {
+        setError('Service initialization failed')
+        return
+      }
     }
 
     try {
@@ -133,9 +148,13 @@ export const TranslatorTest = () => {
   }
 
   const handleStreamTranslate = async () => {
+    // Initialize service if not already done
     if (!serviceRef.current) {
-      setError('Service not initialized')
-      return
+      await handleInitialize()
+      if (!serviceRef.current) {
+        setError('Service initialization failed')
+        return
+      }
     }
 
     try {
@@ -164,9 +183,13 @@ export const TranslatorTest = () => {
   }
 
   const handleAutoDetectAndTranslate = async () => {
+    // Initialize service if not already done
     if (!serviceRef.current) {
-      setError('Service not initialized')
-      return
+      await handleInitialize()
+      if (!serviceRef.current) {
+        setError('Service initialization failed')
+        return
+      }
     }
 
     try {
@@ -241,6 +264,11 @@ export const TranslatorTest = () => {
                 {serviceStatus}
               </span>
             </p>
+            {serviceStatus === 'idle' && (
+              <p className="mt-2 text-xs text-blue-600">
+                Note: The Translator API initializes lazily. Skip "Initialize" and click a translation button directly to start.
+              </p>
+            )}
           </div>
           <div className="flex gap-2">
             <button
@@ -322,7 +350,7 @@ export const TranslatorTest = () => {
         <div className="mt-4">
           <button
             onClick={handleDetectLanguage}
-            disabled={serviceStatus !== 'ready' || isProcessing}
+            disabled={isProcessing}
             className="flex items-center gap-2 rounded-lg bg-primary-600 px-6 py-2 text-sm font-semibold text-white hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {isProcessing && <InlineSpinner size="sm" variant="white" />}
@@ -394,7 +422,7 @@ export const TranslatorTest = () => {
           <div className="flex gap-3">
             <button
               onClick={handleTranslate}
-              disabled={serviceStatus !== 'ready' || isProcessing}
+              disabled={isProcessing}
               className="flex items-center gap-2 rounded-lg bg-primary-600 px-6 py-2 text-sm font-semibold text-white hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {isProcessing && !streamOutput && <InlineSpinner size="sm" variant="white" />}
@@ -403,7 +431,7 @@ export const TranslatorTest = () => {
 
             <button
               onClick={handleStreamTranslate}
-              disabled={serviceStatus !== 'ready' || isProcessing}
+              disabled={isProcessing}
               className="flex items-center gap-2 rounded-lg border border-primary-600 bg-white px-6 py-2 text-sm font-semibold text-primary-600 hover:bg-primary-50 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {isProcessing && streamOutput && <InlineSpinner size="sm" variant="primary" />}
@@ -473,7 +501,7 @@ export const TranslatorTest = () => {
           <div className="pt-5">
             <button
               onClick={handleAutoDetectAndTranslate}
-              disabled={serviceStatus !== 'ready' || isProcessing}
+              disabled={isProcessing}
               className="flex items-center gap-2 rounded-lg bg-green-600 px-6 py-2 text-sm font-semibold text-white hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {isProcessing && <InlineSpinner size="sm" variant="white" />}

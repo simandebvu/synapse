@@ -46,28 +46,30 @@ const defaultCapabilities: ChromeAiCapabilities = {
 /**
  * Detect which Chrome AI APIs are available in the current environment
  *
- * Note: Different APIs use different namespaces:
+ * Note: All Chrome AI APIs use global objects:
+ * - Prompt API: global `LanguageModel` object (self.LanguageModel)
  * - Rewriter API: global `Rewriter` object (self.Rewriter)
- * - Other APIs: window.ai.* (prompt, translator, summarizer, etc.)
+ * - Translator API: global `Translator` object (self.Translator)
+ * - Language Detector API: global `LanguageDetector` object (self.LanguageDetector)
+ * - Summarizer API: global `Summarizer` object (self.Summarizer) [future]
  *
  * @returns Object indicating which APIs are available
  */
 export const detectChromeAiCapabilities = (): ChromeAiCapabilities => {
   if (typeof self === 'undefined') return defaultCapabilities
 
-  // Check for Rewriter API (uses global Rewriter, not window.ai)
+  // Check for each API using global objects
+  const hasPrompt = 'LanguageModel' in self && typeof LanguageModel !== 'undefined'
   const hasRewriter = 'Rewriter' in self && typeof Rewriter !== 'undefined'
-
-  // Check for other APIs under window.ai
-  const ai = (window as typeof window & { ai?: Record<string, unknown> }).ai
-  const hasWindowAi = ai !== undefined
+  const hasTranslator = 'Translator' in self && typeof Translator !== 'undefined'
+  const hasSummarizer = 'Summarizer' in self && typeof Summarizer !== 'undefined'
 
   return {
-    available: hasRewriter || hasWindowAi,
-    prompt: hasWindowAi && typeof (ai as Record<string, unknown>).languageModel === 'object',
-    rewriter: hasRewriter, // Global Rewriter object
-    translator: hasWindowAi && typeof (ai as Record<string, unknown>).translator === 'object',
-    summarizer: hasWindowAi && typeof (ai as Record<string, unknown>).summarizer === 'object',
+    available: hasPrompt || hasRewriter || hasTranslator || hasSummarizer,
+    prompt: hasPrompt,
+    rewriter: hasRewriter,
+    translator: hasTranslator,
+    summarizer: hasSummarizer,
     proofreader: false, // Not yet available
   }
 }

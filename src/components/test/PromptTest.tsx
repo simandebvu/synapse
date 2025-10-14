@@ -60,10 +60,17 @@ export const PromptTest = () => {
         topK,
         initialPrompts,
         monitor: (progress: AIModelDownloadProgress) => {
-          setDownloadProgress(progress)
-          setDownloadStatus(DownloadStatus.DOWNLOADING)
-          const percentage = ((progress.loaded / progress.total) * 100).toFixed(1)
-          addLog(`Downloading model: ${percentage}% (${progress.loaded}/${progress.total} bytes)`)
+          // Handle cases where progress values might be undefined
+          if (progress.loaded !== undefined && progress.total !== undefined && progress.total > 0) {
+            setDownloadProgress(progress)
+            setDownloadStatus(DownloadStatus.DOWNLOADING)
+            const percentage = ((progress.loaded / progress.total) * 100).toFixed(1)
+            addLog(`Downloading model: ${percentage}% (${progress.loaded}/${progress.total} bytes)`)
+          } else {
+            // Progress info not available, just show that download is happening
+            setDownloadStatus(DownloadStatus.DOWNLOADING)
+            addLog('Downloading model...')
+          }
         },
       })
 

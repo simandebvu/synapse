@@ -23,12 +23,15 @@ export const PreferencesPage = () => {
     return new Map<ReadingLevel, string>(entries)
   }, [])
 
-  const normalizeReadingLevel = useCallback((value: string | undefined): ReadingLevel => {
-    if (value && levelSet.has(value as ReadingLevel)) {
-      return value as ReadingLevel
-    }
-    return ADULT_LEVEL as ReadingLevel
-  }, [levelSet])
+  const normalizeReadingLevel = useCallback(
+    (value: string | null | undefined): ReadingLevel => {
+      if (value && levelSet.has(value as ReadingLevel)) {
+        return value as ReadingLevel
+      }
+      return ADULT_LEVEL as ReadingLevel
+    },
+    [levelSet]
+  )
 
   const [savedReadingLevel, setSavedReadingLevel] = useState<ReadingLevel>(ADULT_LEVEL as ReadingLevel)
   const [targetReadingLevel, setTargetReadingLevel] = useState<ReadingLevel>(ADULT_LEVEL as ReadingLevel)

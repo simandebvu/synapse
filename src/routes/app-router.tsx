@@ -3,11 +3,12 @@ import { AppLayout } from '@/components/layout/AppLayout'
 import { HomePage } from '@/pages/home/HomePage'
 import { NotFoundPage } from '@/pages/not-found/NotFoundPage'
 import { PreferencesPage } from '@/pages/preferences/PreferencesPage'
+import { WorkspacePage } from '@/pages/workspace/WorkspacePage'
 import { DemosPage } from '@/pages/DemosPage'
 import { RewriterTestPage } from '@/pages/test/RewriterTestPage'
 import { TranslatorTestPage } from '@/pages/test/TranslatorTestPage'
 import { PromptTestPage } from '@/pages/test/PromptTestPage'
-import { WorkspacePage } from '@/pages/workspace/WorkspacePage'
+import { ContentExtractionTest } from '@/pages/test/ContentExtractionTest'
 import { RouteErrorBoundary } from '@/routes/route-error-boundary'
 
 export const appRouter = createBrowserRouter(
@@ -23,6 +24,7 @@ export const appRouter = createBrowserRouter(
       <Route path="demos/prompt" element={<PromptTestPage />} />
       {/* Legacy test routes (redirect to demos) */}
       <Route path="test/rewriter" element={<RewriterTestPage />} />
+      <Route path="test/content-extraction" element={<ContentExtractionTest />} />
       <Route path="*" element={<NotFoundPage />} />
     </Route>,
   ),

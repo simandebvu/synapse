@@ -10,6 +10,7 @@ import type {
   AIRewriter,
   AIRewriterCreateOptions,
   AIRewriteOptions,
+  AIModelDownloadProgress,
   ReadingLevel,
 } from '../types'
 
@@ -48,6 +49,12 @@ export interface RewriterServiceConfig {
    * @default 'en'
    */
   language?: 'en' | 'es' | 'ja'
+
+  /**
+   * Monitor download progress when model needs to be downloaded
+   * Callback receives download progress updates
+   */
+  monitor?: (progress: AIModelDownloadProgress) => void
 }
 
 export interface SimplifyOptions {
@@ -100,7 +107,9 @@ export interface SimplifyOptions {
  * ```
  */
 export class RewriterService {
-  private config: Required<RewriterServiceConfig>
+  private config: Omit<Required<RewriterServiceConfig>, 'monitor'> & {
+    monitor?: (progress: AIModelDownloadProgress) => void
+  }
   private rewriter: AIRewriter | null = null
   private isInitialized = false
 
@@ -112,6 +121,7 @@ export class RewriterService {
       enableValidation: config.enableValidation ?? true,
       sharedContext: config.sharedContext ?? '',
       language: config.language ?? 'en', // Default to English
+      monitor: config.monitor,
     }
   }
 
@@ -130,6 +140,11 @@ export class RewriterService {
         ...options,
         sharedContext: options?.sharedContext || this.config.sharedContext,
         language: options?.language || this.config.language, // Always include language
+      }
+
+      // Add monitor if provided
+      if (options?.monitor || this.config.monitor) {
+        createOptions.monitor = options?.monitor || this.config.monitor
       }
 
       // Create rewriter with retry if enabled

@@ -1,0 +1,519 @@
+import { useState, useRef, useEffect, useCallback } from 'react'
+import {
+  PromptService,
+  type AIPromptMessage,
+  type AIModelDownloadProgress,
+} from '@/lib/chrome-ai'
+import { ChromeAiDiagnostics } from './ChromeAiDiagnostics'
+import { InlineSpinner, PulsingDot, ModelDownloadProgress, DownloadStatus } from '@/components/ui'
+
+/**
+ * Test component for Chrome Prompt API (Language Model) wrapper
+ * This component allows manual testing of conversational AI features
+ */
+export const PromptTest = () => {
+  const [serviceStatus, setServiceStatus] = useState<'idle' | 'initializing' | 'ready' | 'error'>(
+    'idle'
+  )
+  const [isProcessing, setIsProcessing] = useState(false)
+  const [inputText, setInputText] = useState('')
+  const [conversation, setConversation] = useState<AIPromptMessage[]>([])
+  const [streamOutput, setStreamOutput] = useState('')
+  const [isStreaming, setIsStreaming] = useState(false)
+  const [temperature, setTemperature] = useState(1.0)
+  const [topK, setTopK] = useState(3)
+  const [systemPrompt, setSystemPrompt] = useState(DEFAULT_SYSTEM_PROMPT)
+  const [error, setError] = useState<string | null>(null)
+  const [logs, setLogs] = useState<string[]>([])
+  const [downloadProgress, setDownloadProgress] = useState<AIModelDownloadProgress | null>(null)
+  const [downloadStatus, setDownloadStatus] = useState<string>(DownloadStatus.CHECKING)
+
+  const serviceRef = useRef<PromptService | null>(null)
+  const conversationEndRef = useRef<HTMLDivElement>(null)
+
+  const addLog = (message: string) => {
+    const timestamp = new Date().toLocaleTimeString()
+    setLogs((prev) => [`[${timestamp}] ${message}`, ...prev].slice(0, 30))
+  }
+
+  // Auto-scroll to bottom of conversation
+  useEffect(() => {
+    conversationEndRef.current?.scrollIntoView({ behavior: 'smooth' })
+  }, [conversation, streamOutput])
+
+  const handleInitialize = async () => {
+    try {
+      setServiceStatus('initializing')
+      setError(null)
+      setDownloadProgress(null)
+      setDownloadStatus(DownloadStatus.CHECKING)
+      addLog('Initializing PromptService...')
+
+      const initialPrompts: AIPromptMessage[] = systemPrompt.trim()
+        ? [{ role: 'system', content: systemPrompt }]
+        : []
+
+      const service = new PromptService({
+        enableRetry: true,
+        enableValidation: true,
+        temperature,
+        topK,
+        initialPrompts,
+        monitor: (progress: AIModelDownloadProgress) => {
+          // Handle cases where progress values might be undefined
+          if (progress.loaded !== undefined && progress.total !== undefined && progress.total > 0) {
+            setDownloadProgress(progress)
+            setDownloadStatus(DownloadStatus.DOWNLOADING)
+            const percentage = ((progress.loaded / progress.total) * 100).toFixed(1)
+            addLog(`Downloading model: ${percentage}% (${progress.loaded}/${progress.total} bytes)`)
+          } else {
+            // Progress info not available, just show that download is happening
+            setDownloadStatus(DownloadStatus.DOWNLOADING)
+            addLog('Downloading model...')
+          }
+        },
+      })
+
+      await service.initialize()
+      serviceRef.current = service
+
+      setDownloadStatus(DownloadStatus.READY)
+      setDownloadProgress(null)
+      setServiceStatus('ready')
+      addLog(
+        `✓ PromptService initialized (temperature: ${temperature}, topK: ${topK}${systemPrompt.trim() ? ', with system prompt' : ''})`
+      )
+
+      // Add system prompt to conversation display
+      if (systemPrompt.trim()) {
+        setConversation([{ role: 'system', content: systemPrompt }])
+      }
+    } catch (err) {
+      const errorMsg = err instanceof Error ? err.message : 'Unknown error'
+      setServiceStatus('error')
+      setDownloadStatus(DownloadStatus.FAILED)
+      setDownloadProgress(null)
+      setError(errorMsg)
+      addLog(`✗ Initialization failed: ${errorMsg}`)
+    }
+  }
+
+  const handleSendPrompt = async () => {
+    if (!serviceRef.current || !inputText.trim()) {
+      setError('Service not initialized or input is empty')
+      return
+    }
+
+    const userMessage = inputText.trim()
+    setInputText('')
+
+    try {
+      setIsProcessing(true)
+      setError(null)
+
+      // Add user message to conversation
+      setConversation((prev) => [...prev, { role: 'user', content: userMessage }])
+      addLog(`Sending prompt: "${userMessage.substring(0, 50)}${userMessage.length > 50 ? '...' : ''}"`)
+
+      const response = await serviceRef.current.prompt(userMessage)
+
+      // Add assistant response to conversation
+      setConversation((prev) => [...prev, { role: 'assistant', content: response }])
+      addLog(`✓ Received response (${response.length} characters)`)
+    } catch (err) {
+      const errorMsg = err instanceof Error ? err.message : 'Unknown error'
+      setError(errorMsg)
+      addLog(`✗ Prompt failed: ${errorMsg}`)
+    } finally {
+      setIsProcessing(false)
+    }
+  }
+
+  const handleStreamPrompt = async () => {
+    if (!serviceRef.current || !inputText.trim()) {
+      setError('Service not initialized or input is empty')
+      return
+    }
+
+    const userMessage = inputText.trim()
+    setInputText('')
+
+    try {
+      setIsStreaming(true)
+      setIsProcessing(true)
+      setError(null)
+      setStreamOutput('')
+
+      // Add user message to conversation
+      setConversation((prev) => [...prev, { role: 'user', content: userMessage }])
+      addLog(`Starting streaming prompt: "${userMessage.substring(0, 50)}${userMessage.length > 50 ? '...' : ''}"`)
+
+      let chunks = 0
+      let fullResponse = ''
+
+      for await (const chunk of serviceRef.current.promptStream(userMessage)) {
+        fullResponse += chunk
+        setStreamOutput(fullResponse)
+        chunks++
+      }
+
+      // Add complete assistant response to conversation
+      setConversation((prev) => [...prev, { role: 'assistant', content: fullResponse }])
+      addLog(`✓ Streaming complete (${chunks} chunks, ${fullResponse.length} characters)`)
+
+      // Clear stream output after brief delay
+      setTimeout(() => setStreamOutput(''), 500)
+    } catch (err) {
+      const errorMsg = err instanceof Error ? err.message : 'Unknown error'
+      setError(errorMsg)
+      addLog(`✗ Streaming failed: ${errorMsg}`)
+    } finally {
+      setIsStreaming(false)
+      setIsProcessing(false)
+    }
+  }
+
+  const handleClearConversation = () => {
+    setConversation([])
+    if (serviceRef.current) {
+      serviceRef.current.clearHistory()
+    }
+    addLog('Conversation cleared')
+  }
+
+  const handleDestroy = useCallback(() => {
+    if (serviceRef.current) {
+      serviceRef.current.destroy()
+      serviceRef.current = null
+      setServiceStatus('idle')
+      setConversation([])
+      addLog('Service destroyed')
+    }
+  }, [])
+
+  // Cleanup on unmount
+  useEffect(() => {
+    return () => {
+      handleDestroy()
+    }
+  }, [handleDestroy])
+
+  // Handle Enter key to send
+  const handleKeyPress = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault()
+      handleSendPrompt()
+    }
+  }
+
+  return (
+    <div className="mx-auto max-w-7xl space-y-6 p-6">
+      {/* Header */}
+      <div className="rounded-lg border border-neutral-200 bg-white p-6 shadow-sm">
+        <h1 className="text-2xl font-bold text-neutral-900">Prompt API Test Suite</h1>
+        <p className="mt-2 text-sm text-neutral-600">
+          Test the Chrome Language Model (Prompt) API with conversational AI, temperature control,
+          and streaming responses
+        </p>
+      </div>
+
+      {/* Diagnostics */}
+      <div className="rounded-lg border border-neutral-200 bg-white p-6 shadow-sm">
+        <ChromeAiDiagnostics />
+      </div>
+
+      {/* Configuration */}
+      <div className="rounded-lg border border-neutral-200 bg-white p-6 shadow-sm">
+        <h2 className="text-lg font-semibold text-neutral-900">Configuration</h2>
+        <p className="mt-1 text-sm text-neutral-600">
+          Set parameters before initializing the service
+        </p>
+
+        <div className="mt-4 space-y-4">
+          {/* System Prompt */}
+          <div>
+            <label className="block text-sm font-medium text-neutral-700">
+              System Prompt (optional)
+            </label>
+            <textarea
+              value={systemPrompt}
+              onChange={(e) => setSystemPrompt(e.target.value)}
+              disabled={serviceStatus === 'ready'}
+              className="mt-1 w-full rounded-lg border border-neutral-300 p-3 text-sm disabled:bg-neutral-100 disabled:text-neutral-500"
+              rows={3}
+              placeholder="Enter a system prompt to guide the AI's behavior..."
+            />
+          </div>
+
+          {/* Temperature and TopK */}
+          <div className="grid gap-4 md:grid-cols-2">
+            <div>
+              <label className="block text-sm font-medium text-neutral-700">
+                Temperature: {temperature.toFixed(1)}
+              </label>
+              <p className="mb-2 text-xs text-neutral-500">
+                Controls randomness (0.0 = deterministic, 2.0 = creative)
+              </p>
+              <input
+                type="range"
+                min="0"
+                max="2"
+                step="0.1"
+                value={temperature}
+                onChange={(e) => setTemperature(parseFloat(e.target.value))}
+                disabled={serviceStatus === 'ready'}
+                className="w-full disabled:opacity-50"
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-neutral-700">Top-K: {topK}</label>
+              <p className="mb-2 text-xs text-neutral-500">
+                Controls diversity (1 = focused, 128 = diverse)
+              </p>
+              <input
+                type="range"
+                min="1"
+                max="128"
+                step="1"
+                value={topK}
+                onChange={(e) => setTopK(parseInt(e.target.value))}
+                disabled={serviceStatus === 'ready'}
+                className="w-full disabled:opacity-50"
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Service Status */}
+      <div className="rounded-lg border border-neutral-200 bg-white p-6 shadow-sm">
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="text-lg font-semibold text-neutral-900">Service Status</h2>
+            <p className="mt-1 text-sm text-neutral-600">
+              Status:{' '}
+              <span
+                className={`font-semibold ${
+                  serviceStatus === 'ready'
+                    ? 'text-green-600'
+                    : serviceStatus === 'error'
+                      ? 'text-red-600'
+                      : 'text-neutral-600'
+                }`}
+              >
+                {serviceStatus}
+              </span>
+            </p>
+          </div>
+          <div className="flex gap-2">
+            <button
+              onClick={handleInitialize}
+              disabled={serviceStatus === 'ready' || serviceStatus === 'initializing'}
+              className="flex items-center gap-2 rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {serviceStatus === 'initializing' && !downloadProgress && (
+                <InlineSpinner size="sm" variant="white" />
+              )}
+              {serviceStatus === 'initializing' ? 'Initializing...' : 'Initialize Service'}
+            </button>
+            <button
+              onClick={handleDestroy}
+              disabled={serviceStatus !== 'ready'}
+              className="rounded-lg border border-neutral-300 px-4 py-2 text-sm font-semibold text-neutral-700 hover:border-neutral-400 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Destroy
+            </button>
+          </div>
+        </div>
+
+        {/* Download Progress */}
+        {serviceStatus === 'initializing' && downloadProgress && (
+          <div className="mt-4">
+            <ModelDownloadProgress
+              loaded={downloadProgress.loaded}
+              total={downloadProgress.total}
+              status={downloadStatus}
+              variant="primary"
+              animated={true}
+            />
+          </div>
+        )}
+
+        {/* Initialization Status (no download) */}
+        {serviceStatus === 'initializing' && !downloadProgress && (
+          <div className="mt-4 flex items-center gap-2 text-sm text-neutral-700">
+            <InlineSpinner size="sm" variant="primary" />
+            <span>{downloadStatus}</span>
+          </div>
+        )}
+
+        {error && (
+          <div className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+            <strong>Error:</strong> {error}
+          </div>
+        )}
+      </div>
+
+      {/* Conversation */}
+      <div className="rounded-lg border border-neutral-200 bg-white p-6 shadow-sm">
+        <div className="mb-4 flex items-center justify-between">
+          <h2 className="text-lg font-semibold text-neutral-900">Conversation</h2>
+          <button
+            onClick={handleClearConversation}
+            disabled={conversation.length === 0}
+            className="text-sm text-neutral-600 hover:text-neutral-900 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            Clear History
+          </button>
+        </div>
+
+        {/* Messages */}
+        <div className="mb-4 max-h-96 space-y-3 overflow-y-auto rounded-lg border border-neutral-200 bg-neutral-50 p-4">
+          {conversation.length === 0 && !streamOutput ? (
+            <p className="text-center text-sm text-neutral-500">
+              No messages yet. Start a conversation below.
+            </p>
+          ) : (
+            <>
+              {conversation.map((message, i) => (
+                <div
+                  key={i}
+                  className={`rounded-lg p-3 ${
+                    message.role === 'system'
+                      ? 'border border-blue-200 bg-blue-50'
+                      : message.role === 'user'
+                        ? 'border border-green-200 bg-green-50'
+                        : 'border border-neutral-300 bg-white'
+                  }`}
+                >
+                  <div className="mb-1 flex items-center gap-2">
+                    <span
+                      className={`text-xs font-semibold uppercase ${
+                        message.role === 'system'
+                          ? 'text-blue-700'
+                          : message.role === 'user'
+                            ? 'text-green-700'
+                            : 'text-neutral-700'
+                      }`}
+                    >
+                      {message.role}
+                    </span>
+                  </div>
+                  <div className="whitespace-pre-wrap text-sm text-neutral-800">
+                    {typeof message.content === 'string'
+                      ? message.content
+                      : '[Multimodal content]'}
+                  </div>
+                </div>
+              ))}
+
+              {/* Streaming output */}
+              {streamOutput && (
+                <div className="rounded-lg border border-purple-200 bg-purple-50 p-3">
+                  <div className="mb-1 flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold uppercase text-purple-700">
+                      Assistant
+                    </span>
+                    {isStreaming && (
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-xs text-purple-600">Streaming</span>
+                        <PulsingDot variant="primary" />
+                      </div>
+                    )}
+                  </div>
+                  <div className="whitespace-pre-wrap text-sm text-neutral-800">
+                    {streamOutput}
+                    {isStreaming && (
+                      <span className="ml-1 inline-block h-4 w-1 animate-pulse bg-purple-600" />
+                    )}
+                  </div>
+                </div>
+              )}
+              <div ref={conversationEndRef} />
+            </>
+          )}
+        </div>
+
+        {/* Input */}
+        <div className="space-y-2">
+          <textarea
+            value={inputText}
+            onChange={(e) => setInputText(e.target.value)}
+            onKeyPress={handleKeyPress}
+            disabled={serviceStatus !== 'ready' || isProcessing}
+            className="w-full rounded-lg border border-neutral-300 p-3 text-sm disabled:bg-neutral-100 disabled:text-neutral-500"
+            rows={3}
+            placeholder="Type your message... (Press Enter to send, Shift+Enter for new line)"
+          />
+
+          <div className="flex gap-2">
+            <button
+              onClick={handleSendPrompt}
+              disabled={serviceStatus !== 'ready' || isProcessing || !inputText.trim()}
+              className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-primary-600 px-6 py-2 text-sm font-semibold text-white hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {isProcessing && !isStreaming && <InlineSpinner size="sm" variant="white" />}
+              {isProcessing && !isStreaming ? 'Sending...' : 'Send Prompt'}
+            </button>
+
+            <button
+              onClick={handleStreamPrompt}
+              disabled={serviceStatus !== 'ready' || isProcessing || !inputText.trim()}
+              className="flex flex-1 items-center justify-center gap-2 rounded-lg border border-primary-600 bg-white px-6 py-2 text-sm font-semibold text-primary-600 hover:bg-primary-50 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {isStreaming && <InlineSpinner size="sm" variant="primary" />}
+              {isStreaming ? 'Streaming...' : 'Stream Prompt'}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Quick Prompts */}
+      <div className="rounded-lg border border-neutral-200 bg-white p-6 shadow-sm">
+        <h2 className="mb-4 text-lg font-semibold text-neutral-900">Quick Prompts</h2>
+        <div className="grid gap-2 md:grid-cols-2">
+          {QUICK_PROMPTS.map((prompt, i) => (
+            <button
+              key={i}
+              onClick={() => setInputText(prompt)}
+              disabled={serviceStatus !== 'ready'}
+              className="rounded-lg border border-neutral-300 bg-white px-4 py-2 text-left text-sm text-neutral-700 hover:border-primary-300 hover:bg-primary-50 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {prompt}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Logs */}
+      <div className="rounded-lg border border-neutral-200 bg-white p-6 shadow-sm">
+        <h2 className="text-lg font-semibold text-neutral-900">Event Log</h2>
+        <div className="mt-3 max-h-64 overflow-y-auto rounded-lg border border-neutral-200 bg-neutral-50 p-3">
+          {logs.length === 0 ? (
+            <p className="text-sm text-neutral-500">No events yet</p>
+          ) : (
+            <ul className="space-y-1 text-xs font-mono">
+              {logs.map((log, i) => (
+                <li key={i} className="text-neutral-700">
+                  {log}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+const DEFAULT_SYSTEM_PROMPT = 'You are a helpful AI assistant. Provide clear, accurate, and concise responses.'
+
+const QUICK_PROMPTS = [
+  'Explain quantum computing in simple terms',
+  'Write a haiku about programming',
+  'What is the difference between TypeScript and JavaScript?',
+  'Suggest 3 healthy breakfast ideas',
+  'Explain the concept of recursion with an example',
+  'What are the benefits of regular exercise?',
+]

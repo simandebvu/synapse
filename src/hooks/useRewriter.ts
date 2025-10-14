@@ -164,6 +164,7 @@ export const useRewriter = (
       try {
         const mergedOptions: AIRewriterCreateOptions = {
           ...options,
+          language: options?.language || 'en', // Always provide a language (default to English)
           signal: abortController.signal,
           monitor: (progress) => {
             setState((prev) => ({
@@ -313,7 +314,12 @@ export const useSimpleRewriter = () => {
       let rewriter: AIRewriter | null = null
 
       try {
-        rewriter = await createRewriter(createOptions)
+        // Ensure language is always set (default to English)
+        const mergedCreateOptions: AIRewriterCreateOptions = {
+          ...createOptions,
+          language: createOptions?.language || 'en',
+        }
+        rewriter = await createRewriter(mergedCreateOptions)
         const result = await rewriteText(rewriter, input, rewriteOptions)
         setIsRewriting(false)
         return result

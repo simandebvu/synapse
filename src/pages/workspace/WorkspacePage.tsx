@@ -1,9 +1,18 @@
 import { useState } from 'react'
 import { TextInputPanel } from '@/components/input/TextInputPanel'
+import { URLInput } from '@/components/content/URLInput'
+import { ExtractedContent } from '@/components/content/ExtractedContent'
+import { useContentExtraction } from '@/hooks/useContentExtraction'
+
+type InputMode = 'text' | 'url'
 
 export const WorkspacePage = () => {
+  const [inputMode, setInputMode] = useState<InputMode>('text')
   const [processedResult, setProcessedResult] = useState<string | null>(null)
   const [processingError, setProcessingError] = useState<Error | null>(null)
+
+  // URL extraction hook
+  const { extract, content, error: extractionError, isLoading, clear } = useContentExtraction()
 
   const handleProcessingComplete = (result: string) => {
     setProcessedResult(result)
@@ -13,6 +22,14 @@ export const WorkspacePage = () => {
   const handleProcessingError = (error: Error) => {
     setProcessingError(error)
     setProcessedResult(null)
+  }
+
+  const handleURLExtract = async (url: string) => {
+    await extract(url)
+  }
+
+  const handleClearExtraction = () => {
+    clear()
   }
 
   return (
@@ -43,16 +60,114 @@ export const WorkspacePage = () => {
             </p>
           </div>
         </div>
+
+        {/* Input mode tabs */}
+        <div className="flex gap-2 rounded-xl border border-neutral-200 bg-white p-1">
+          <button
+            type="button"
+            onClick={() => setInputMode('text')}
+            className={`flex-1 rounded-lg px-4 py-2 text-sm font-semibold transition ${
+              inputMode === 'text'
+                ? 'bg-primary-600 text-white shadow-sm'
+                : 'text-neutral-600 hover:bg-neutral-50 hover:text-neutral-900'
+            }`}
+          >
+            <span className="flex items-center justify-center gap-2">
+              <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"
+                />
+              </svg>
+              Direct Text Input
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setInputMode('url')}
+            className={`flex-1 rounded-lg px-4 py-2 text-sm font-semibold transition ${
+              inputMode === 'url'
+                ? 'bg-primary-600 text-white shadow-sm'
+                : 'text-neutral-600 hover:bg-neutral-50 hover:text-neutral-900'
+            }`}
+          >
+            <span className="flex items-center justify-center gap-2">
+              <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9"
+                />
+              </svg>
+              URL Extraction
+            </span>
+          </button>
+        </div>
       </section>
 
       {/* Main content grid */}
       <div className="grid gap-8 lg:grid-cols-2">
         {/* Input panel */}
         <section className="rounded-3xl border border-neutral-200 bg-white p-8 shadow-soft">
-          <TextInputPanel
-            onProcessingComplete={handleProcessingComplete}
-            onProcessingError={handleProcessingError}
-          />
+          {inputMode === 'text' ? (
+            <TextInputPanel
+              onProcessingComplete={handleProcessingComplete}
+              onProcessingError={handleProcessingError}
+            />
+          ) : (
+            <div className="grid gap-6">
+              <div>
+                <h2 className="font-display text-2xl font-semibold text-neutral-900">
+                  Extract from URL
+                </h2>
+                <p className="mt-1 text-sm text-neutral-600">
+                  Enter a URL to extract and process article content
+                </p>
+              </div>
+              <URLInput
+                onSubmit={handleURLExtract}
+                isLoading={isLoading}
+                error={extractionError?.message}
+              />
+
+              {/* Extracted content preview */}
+              {content && (
+                <div className="mt-4">
+                  <ExtractedContent content={content} onClear={handleClearExtraction} />
+                </div>
+              )}
+
+              {/* Features list */}
+              {!content && (
+                <div className="mt-4 grid gap-3 border-t border-neutral-200 pt-6">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-neutral-500">
+                    What we extract
+                  </p>
+                  <ul className="grid gap-2 text-sm text-neutral-700">
+                    <li className="flex items-start gap-2">
+                      <span className="mt-1 h-1.5 w-1.5 rounded-full bg-primary-500" aria-hidden />
+                      <span>Main article text without ads or navigation</span>
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <span className="mt-1 h-1.5 w-1.5 rounded-full bg-primary-500" aria-hidden />
+                      <span>Images with alt text and captions</span>
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <span className="mt-1 h-1.5 w-1.5 rounded-full bg-primary-500" aria-hidden />
+                      <span>Article metadata (author, reading time, word count)</span>
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <span className="mt-1 h-1.5 w-1.5 rounded-full bg-primary-500" aria-hidden />
+                      <span>Cleaned and sanitized HTML for security</span>
+                    </li>
+                  </ul>
+                </div>
+              )}
+            </div>
+          )}
         </section>
 
         {/* Output panel */}
@@ -64,7 +179,9 @@ export const WorkspacePage = () => {
                 Processed output
               </h2>
               <p className="mt-1 text-sm text-neutral-600">
-                Your transformed text will appear here after processing
+                {inputMode === 'text'
+                  ? 'Your transformed text will appear here after processing'
+                  : 'Process extracted content with Chrome AI to see results'}
               </p>
             </div>
 
@@ -170,7 +287,9 @@ export const WorkspacePage = () => {
                     No output yet
                   </p>
                   <p className="mt-1 text-xs text-neutral-500">
-                    Process some text to see results here
+                    {inputMode === 'text'
+                      ? 'Process some text to see results here'
+                      : 'Extract and process content to see results here'}
                   </p>
                 </div>
               </div>
@@ -199,21 +318,31 @@ export const WorkspacePage = () => {
             </svg>
           </div>
           <div className="flex-1">
-            <h3 className="font-semibold text-neutral-900">Keyboard shortcuts</h3>
-            <div className="mt-2 grid gap-2 text-sm text-neutral-700 sm:grid-cols-2">
-              <div className="flex items-center gap-2">
-                <kbd className="rounded bg-white px-2 py-1 font-mono text-xs shadow-sm">
-                  ⌘ + Enter
-                </kbd>
-                <span>Process text</span>
+            <h3 className="font-semibold text-neutral-900">
+              {inputMode === 'text' ? 'Keyboard shortcuts' : 'Note about CORS'}
+            </h3>
+            {inputMode === 'text' ? (
+              <div className="mt-2 grid gap-2 text-sm text-neutral-700 sm:grid-cols-2">
+                <div className="flex items-center gap-2">
+                  <kbd className="rounded bg-white px-2 py-1 font-mono text-xs shadow-sm">
+                    ⌘ + Enter
+                  </kbd>
+                  <span>Process text</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <kbd className="rounded bg-white px-2 py-1 font-mono text-xs shadow-sm">
+                    ⌘ + K
+                  </kbd>
+                  <span>Clear input</span>
+                </div>
               </div>
-              <div className="flex items-center gap-2">
-                <kbd className="rounded bg-white px-2 py-1 font-mono text-xs shadow-sm">
-                  ⌘ + K
-                </kbd>
-                <span>Clear input</span>
-              </div>
-            </div>
+            ) : (
+              <p className="mt-2 text-sm text-neutral-700">
+                Some websites may block cross-origin requests due to CORS policies. If you
+                encounter errors, you can use a CORS proxy for development or install a browser
+                extension that enables CORS.
+              </p>
+            )}
           </div>
         </div>
       </section>

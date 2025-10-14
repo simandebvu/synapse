@@ -115,9 +115,13 @@ export const detectChromeAiAvailabilityStatus = async (): Promise<ChromeAiAvaila
   }
 
   // Check Translator API
+  // Note: Translator.availability() requires language pair, so we check a common pair (en-es)
   try {
     if ('Translator' in self && typeof Translator !== 'undefined') {
-      status.translator = await Translator.availability()
+      status.translator = await Translator.availability({
+        sourceLanguage: 'en',
+        targetLanguage: 'es',
+      })
     }
   } catch {
     // Keep default 'unavailable' status on error

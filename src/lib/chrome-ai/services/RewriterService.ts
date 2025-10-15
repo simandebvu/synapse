@@ -199,6 +199,7 @@ export class RewriterService {
       length: levelConfig.length,
       context: options.context,
       signal: options.signal,
+      language: this.config.language, // Include language from config
     }
 
     return this.rewrite(content, rewriteOptions, options.onProgress)
@@ -237,13 +238,19 @@ export class RewriterService {
         }
       }
 
+      // Ensure language is always included in options
+      const mergedOptions: AIRewriteOptions = {
+        ...options,
+        language: options?.language || this.config.language, // Default to config language
+      }
+
       // Check if chunking is needed
       if (this.config.enableChunking && needsChunking(content, CONTENT_LIMITS.chunkSize)) {
-        return this.rewriteChunked(content, options, onProgress)
+        return this.rewriteChunked(content, mergedOptions, onProgress)
       }
 
       // Single rewrite operation
-      return this.rewriteSingle(content, options)
+      return this.rewriteSingle(content, mergedOptions)
     } catch (error) {
       this.handleError('rewrite', error, { contentLength: content.length, options })
       throw error
@@ -272,8 +279,14 @@ export class RewriterService {
         content = sanitizeText(content)
       }
 
+      // Ensure language is always included in options
+      const mergedOptions: AIRewriteOptions = {
+        ...options,
+        language: options?.language || this.config.language, // Default to config language
+      }
+
       // Stream from rewriter
-      const stream = rewriteTextStreaming(this.rewriter!, content, options)
+      const stream = rewriteTextStreaming(this.rewriter!, content, mergedOptions)
       for await (const chunk of stream) {
         yield chunk
       }

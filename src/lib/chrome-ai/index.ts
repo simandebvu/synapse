@@ -6,7 +6,13 @@ export { RewriterService } from './services/RewriterService'
 export type { RewriterServiceConfig, SimplifyOptions } from './services/RewriterService'
 
 export { TranslatorService } from './services/TranslatorService'
-export type { TranslatorServiceConfig, TranslateOptions } from './services/TranslatorService'
+export type {
+  TranslatorServiceConfig,
+  TranslateOptions,
+  TranslateRequestOptions,
+  TranslationResult,
+  TranslationChunkEvent,
+} from './services/TranslatorService'
 
 export { PromptService } from './services/PromptService'
 export type { PromptServiceConfig, PromptInput } from './services/PromptService'
@@ -51,6 +57,7 @@ export {
 
 // Utilities
 export type { ValidationResult, TextChunk, ChunkerOptions, RetryOptions } from './utils'
+export type { ReadingLevelAnalysis, IdiomNote } from './utils'
 export {
   validateTextInput,
   validateContext,
@@ -62,6 +69,10 @@ export {
   chunkText,
   reassembleChunks,
   needsChunking,
+  analyzeReadingLevel,
+  detectIdioms,
+  splitIntoSentences,
+  calculateReadingLevelDelta,
 } from './utils'
 
 // Types

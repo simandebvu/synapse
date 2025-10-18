@@ -4,6 +4,7 @@ import { createRewriter, destroyRewriter, rewriteText, rewriteTextStreaming } fr
 import { validateTextInput, validateContext } from '../utils/validator'
 import { sanitizeText, escapeContext } from '../utils/sanitizer'
 import { chunkText, reassembleChunks, needsChunking, type TextChunk } from '../utils/contentChunker'
+import { extractTechnicalTerms } from '../utils/technicalTerms'
 import { withRetry, type RetryOptions } from '../utils/retryHandler'
 import { READING_LEVELS, CONTENT_LIMITS } from '../constants'
 import type {
@@ -12,6 +13,7 @@ import type {
   AIRewriteOptions,
   AIModelDownloadProgress,
   ReadingLevel,
+  ReadingLevelConfig,
 } from '../types'
 
 export interface RewriterServiceConfig {
@@ -64,9 +66,28 @@ export interface SimplifyOptions {
   readingLevel: ReadingLevel
 
   /**
-   * Additional context for this operation
+   * Additional context provided by the caller.
+   * This text is appended to the generated simplification prompt.
    */
   context?: string
+
+  /**
+   * Specific technical terms that must be preserved verbatim.
+   * Each term will be highlighted to the Rewriter with a request for a short explanation.
+   */
+  technicalTerms?: string[]
+
+  /**
+   * Additional custom instructions that augment the generated prompt.
+   * Accepts either a single string or an array of bullet-point strings.
+   */
+  customInstructions?: string | string[]
+
+  /**
+   * Automatically detect likely technical terms from the input content.
+   * @default true
+   */
+  autoDetectTechnicalTerms?: boolean
 
   /**
    * Abort signal
@@ -77,6 +98,46 @@ export interface SimplifyOptions {
    * Progress callback for chunked processing
    */
   onProgress?: (current: number, total: number) => void
+}
+
+export interface ProgressiveSimplifyResult {
+  readingLevel: ReadingLevel
+  text: string
+}
+
+export interface ProgressiveSimplifyOptions
+  extends Omit<SimplifyOptions, 'readingLevel' | 'onProgress'> {
+  /**
+   * Ordered reading levels to iterate through.
+   * Defaults to progressively simpler levels.
+   */
+  levels?: ReadingLevel[]
+
+  /**
+   * Feed the output of each stage into the next stage (progressive simplification).
+   * @default true
+   */
+  chainResults?: boolean
+
+  /**
+   * Progress callback invoked for each chunk in each stage.
+   * Provides stage index/level in addition to chunk progress.
+   */
+  onStageProgress?: (
+    stageIndex: number,
+    stageLevel: ReadingLevel,
+    currentChunk: number,
+    totalChunks: number
+  ) => void
+
+  /**
+   * Callback invoked when a stage completes.
+   */
+  onStageComplete?: (
+    result: ProgressiveSimplifyResult,
+    stageIndex: number,
+    totalStages: number
+  ) => void
 }
 
 /**
@@ -193,16 +254,103 @@ export class RewriterService {
       )
     }
 
+    const technicalTerms = this.determineTechnicalTerms(
+      content,
+      options.technicalTerms,
+      options.autoDetectTechnicalTerms
+    )
+    const customInstructions = this.normaliseInstructions(options.customInstructions)
+
+    const basePrompt = this.buildPromptInstructions(levelConfig, technicalTerms, customInstructions)
+    const userContext = options.context ? this.formatUserContext(options.context) : undefined
+    const combinedContext = this.mergeContextSegments(basePrompt, userContext)
+
     // Build rewrite options from reading level
     const rewriteOptions: AIRewriteOptions = {
       tone: levelConfig.tone,
       length: levelConfig.length,
-      context: options.context,
+      context: combinedContext,
       signal: options.signal,
       language: this.config.language, // Include language from config
     }
 
     return this.rewrite(content, rewriteOptions, options.onProgress)
+  }
+
+  /**
+   * Generate multiple simplifications that progressively reduce reading complexity.
+   * Each stage can optionally feed into the next one to provide incremental simplification.
+   * @param content - Text to simplify
+   * @param options - Progressive simplification options
+   * @returns Array of simplification results ordered by requested levels
+   */
+  async simplifyProgressively(
+    content: string,
+    options: ProgressiveSimplifyOptions = {}
+  ): Promise<ProgressiveSimplifyResult[]> {
+    this.ensureInitialized()
+
+    const {
+      levels = ['adult', 'high-school', 'middle-school', 'elementary'],
+      chainResults = true,
+      onStageProgress,
+      onStageComplete,
+      ...restOptions
+    } = options
+
+    const uniqueLevels = levels.filter(
+      (level, index, arr): level is ReadingLevel =>
+        level in READING_LEVELS && arr.indexOf(level) === index
+    )
+
+    if (uniqueLevels.length === 0) {
+      throw new RewriterError('No valid reading levels provided', 'INVALID_INPUT')
+    }
+
+    const totalStages = uniqueLevels.length
+    const seededTerms =
+      restOptions.autoDetectTechnicalTerms === false
+        ? this.normaliseTermList(restOptions.technicalTerms)
+        : this.determineTechnicalTerms(
+            content,
+            restOptions.technicalTerms,
+            restOptions.autoDetectTechnicalTerms
+          )
+
+    const baseSimplifyOptions: Omit<SimplifyOptions, 'readingLevel'> = {
+      ...restOptions,
+      technicalTerms: seededTerms.length > 0 ? seededTerms : restOptions.technicalTerms,
+    }
+
+    const results: ProgressiveSimplifyResult[] = []
+    let workingInput = content
+
+    for (let index = 0; index < uniqueLevels.length; index++) {
+      const level = uniqueLevels[index]
+
+      const stageInput = chainResults ? workingInput : content
+      const stageText = await this.simplify(stageInput, {
+        ...baseSimplifyOptions,
+        readingLevel: level,
+        onProgress: onStageProgress
+          ? (current, total) => onStageProgress(index, level, current, total)
+          : undefined,
+      })
+
+      const result: ProgressiveSimplifyResult = {
+        readingLevel: level,
+        text: stageText,
+      }
+
+      results.push(result)
+      onStageComplete?.(result, index, totalStages)
+
+      if (chainResults) {
+        workingInput = stageText
+      }
+    }
+
+    return results
   }
 
   /**
@@ -325,6 +473,176 @@ export class RewriterService {
     }
   }
 
+  private buildPromptInstructions(
+    levelConfig: ReadingLevelConfig,
+    technicalTerms: string[],
+    customInstructions: string[]
+  ): string | undefined {
+    const { prompt, maxSentenceLength } = levelConfig
+
+    const sections: string[] = []
+
+    sections.push(this.ensureSentence(prompt.overview))
+    sections.push(this.ensureSentence(`Audience: ${prompt.audience}`))
+
+    if (typeof maxSentenceLength === 'number' && maxSentenceLength > 0) {
+      sections.push(
+        this.ensureSentence(
+          `Aim for sentences with ${maxSentenceLength} words or fewer when possible without losing meaning.`
+        )
+      )
+    }
+
+    const styleGuidelines = this.joinGuidelines('Style guidelines', prompt.style)
+    if (styleGuidelines) {
+      sections.push(styleGuidelines)
+    }
+
+    const structureGuidelines = this.joinGuidelines('Structure', prompt.structure)
+    if (structureGuidelines) {
+      sections.push(structureGuidelines)
+    }
+
+    const comprehensionGuidelines = this.joinGuidelines('Comprehension', prompt.comprehension)
+    if (comprehensionGuidelines) {
+      sections.push(comprehensionGuidelines)
+    }
+
+    let terminologyGuidance = this.ensureSentence(prompt.terminology)
+    if (technicalTerms.length > 0) {
+      const formattedTerms = this.formatTermList(technicalTerms)
+      terminologyGuidance = this.ensureSentence(
+        `${prompt.terminology} Terms to preserve: ${formattedTerms}.`
+      )
+    }
+    sections.push(terminologyGuidance)
+
+    const additionalGuidelines = this.joinGuidelines('Additional instructions', customInstructions)
+    if (additionalGuidelines) {
+      sections.push(additionalGuidelines)
+    }
+
+    return sections.length > 0 ? sections.join('\n\n') : undefined
+  }
+
+  private determineTechnicalTerms(
+    content: string,
+    providedTerms?: string[],
+    autoDetect?: boolean
+  ): string[] {
+    const manualTerms = this.normaliseTermList(providedTerms)
+
+    if (autoDetect === false) {
+      return manualTerms
+    }
+
+    const detectedTerms = extractTechnicalTerms(content, {
+      additionalTerms: manualTerms,
+    })
+
+    return this.normaliseTermList([...manualTerms, ...detectedTerms])
+  }
+
+  private normaliseTermList(terms?: string[]): string[] {
+    if (!terms || terms.length === 0) {
+      return []
+    }
+
+    const unique: string[] = []
+    const seen = new Set<string>()
+
+    for (const raw of terms) {
+      if (!raw) {
+        continue
+      }
+      const trimmed = raw.trim()
+      if (!trimmed) {
+        continue
+      }
+      const key = trimmed.toLowerCase()
+      if (seen.has(key)) {
+        continue
+      }
+      seen.add(key)
+      unique.push(trimmed)
+    }
+
+    return unique
+  }
+
+  private normaliseInstructions(input?: string | string[]): string[] {
+    if (!input) {
+      return []
+    }
+
+    const list = Array.isArray(input) ? input : [input]
+
+    return list
+      .map((value) => value.trim())
+      .filter((value) => value.length > 0)
+  }
+
+  private formatUserContext(context: string): string | undefined {
+    const trimmed = context.trim()
+    if (!trimmed) {
+      return undefined
+    }
+    return trimmed.startsWith('Additional context:') ? trimmed : `Additional context: ${trimmed}`
+  }
+
+  private mergeContextSegments(...segments: Array<string | undefined>): string | undefined {
+    const cleaned = segments
+      .map((segment) => segment?.trim())
+      .filter((segment): segment is string => Boolean(segment))
+
+    if (cleaned.length === 0) {
+      return undefined
+    }
+
+    let result = ''
+
+    for (const segment of cleaned) {
+      const candidate = result ? `${result}\n\n${segment}` : segment
+      if (candidate.length > 1000) {
+        if (!result) {
+          return candidate.slice(0, 1000)
+        }
+        break
+      }
+      result = candidate
+    }
+
+    return result
+  }
+
+  private joinGuidelines(label: string, items: string[]): string | undefined {
+    const normalised = items
+      .map((item) => this.stripTrailingPeriod(item.trim()))
+      .filter((item) => item.length > 0)
+
+    if (normalised.length === 0) {
+      return undefined
+    }
+
+    return `${label}: ${normalised.join('; ')}.`
+  }
+
+  private ensureSentence(text: string): string {
+    const trimmed = text.trim()
+    if (!trimmed) {
+      return ''
+    }
+    return /[.?!]$/.test(trimmed) ? trimmed : `${trimmed}.`
+  }
+
+  private stripTrailingPeriod(text: string): string {
+    return text.replace(/[.;]+$/g, '')
+  }
+
+  private formatTermList(terms: string[]): string {
+    return terms.map((term) => this.stripTrailingPeriod(term)).join('; ')
+  }
+
   private async rewriteSingle(content: string, options?: AIRewriteOptions): Promise<string> {
     if (this.config.enableRetry) {
       return withRetry(
@@ -351,9 +669,10 @@ export class RewriterService {
       // Build options with chunk context
       const chunkOptions: AIRewriteOptions = {
         ...options,
-        context: chunk.context
-          ? `${chunk.context}${options?.context ? ` | ${options.context}` : ''}`
-          : options?.context,
+        context: this.mergeContextSegments(
+          options?.context,
+          chunk.context ? `Previous section context: ${chunk.context}` : undefined
+        ),
       }
 
       // Rewrite chunk

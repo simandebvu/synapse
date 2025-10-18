@@ -15,3 +15,6 @@ export {
   type TextChunk,
   type ChunkerOptions,
 } from './contentChunker'
+
+// Technical terminology helpers
+export { extractTechnicalTerms, type TechnicalTermExtractionOptions } from './technicalTerms'

@@ -11,6 +11,9 @@ export type { TranslatorServiceConfig, TranslateOptions } from './services/Trans
 export { PromptService } from './services/PromptService'
 export type { PromptServiceConfig, PromptInput } from './services/PromptService'
 
+export { FormatTransformService } from './services/FormatTransformService'
+export type { FormatTransformConfig, TransformOptions } from './services/FormatTransformService'
+
 // Core rewriter functions (Low-level API)
 export {
   checkRewriterAvailability,
@@ -98,6 +101,10 @@ export type {
   AILanguageModelParams,
   AILanguageModelFactory,
   PromptErrorCode,
+  FormatType,
+  FormatConfig,
+  FormatPreset,
+  FormatCombination,
 } from './types'
 
 // Errors

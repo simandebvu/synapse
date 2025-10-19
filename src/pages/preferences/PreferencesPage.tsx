@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import type { ReadingLevel } from '@/lib/chrome-ai'
+import type { FormatType, ReadingLevel } from '@/lib/chrome-ai'
 import { getAllReadingLevels } from '@/lib/chrome-ai'
-import { ReadingLevelSelector } from '@/components/preferences'
+import { ReadingLevelSelector, FormatSelector } from '@/components/preferences'
 import {
   PreferenceKey,
   loadPreferences,
@@ -37,22 +37,45 @@ export const PreferencesPage = () => {
   const [targetReadingLevel, setTargetReadingLevel] = useState<ReadingLevel>(ADULT_LEVEL as ReadingLevel)
   const [showComparison, setShowComparison] = useState<boolean>(false)
 
+  // Format selection state
+  const [savedFormats, setSavedFormats] = useState<FormatType[]>(['paragraphs'])
+  const [selectedFormats, setSelectedFormats] = useState<FormatType[]>(['paragraphs'])
+  const [savedPreset, setSavedPreset] = useState<string | null>(null)
+  const [selectedPreset, setSelectedPreset] = useState<string | null>(null)
+
   useEffect(() => {
     const preferences = loadPreferences()
     const normalized = normalizeReadingLevel(preferences.readingLevel)
     setSavedReadingLevel(normalized)
     setTargetReadingLevel(normalized)
+
+    // Load format preferences
+    setSavedFormats(preferences.formatSelection || ['paragraphs'])
+    setSelectedFormats(preferences.formatSelection || ['paragraphs'])
+    setSavedPreset(preferences.formatPreset || null)
+    setSelectedPreset(preferences.formatPreset || null)
   }, [normalizeReadingLevel])
 
-  const hasPendingChanges = targetReadingLevel !== savedReadingLevel
+  const hasPendingChanges =
+    targetReadingLevel !== savedReadingLevel ||
+    JSON.stringify(selectedFormats) !== JSON.stringify(savedFormats) ||
+    selectedPreset !== savedPreset
 
   const handleSave = () => {
-    persistPreferences({ [PreferenceKey.ReadingLevel]: targetReadingLevel })
+    persistPreferences({
+      [PreferenceKey.ReadingLevel]: targetReadingLevel,
+      [PreferenceKey.FormatSelection]: selectedFormats,
+      [PreferenceKey.FormatPreset]: selectedPreset,
+    })
     setSavedReadingLevel(targetReadingLevel)
+    setSavedFormats(selectedFormats)
+    setSavedPreset(selectedPreset)
   }
 
   const handleReset = () => {
     setTargetReadingLevel(savedReadingLevel)
+    setSelectedFormats(savedFormats)
+    setSelectedPreset(savedPreset)
   }
 
   return (
@@ -117,6 +140,25 @@ export const PreferencesPage = () => {
             </button>
           </div>
         </div>
+      </section>
+
+      <section className="grid gap-6 rounded-3xl border border-neutral-200 bg-white p-8 shadow-soft sm:p-12">
+        <div className="grid gap-2">
+          <h2 className="text-xl font-semibold text-neutral-900">
+            Content restructuring formats
+          </h2>
+          <p className="text-sm text-neutral-600">
+            Choose how you want content to be restructured. You can select multiple formats or use
+            quick presets for common combinations.
+          </p>
+        </div>
+
+        <FormatSelector
+          selectedFormats={selectedFormats}
+          onChangeFormats={setSelectedFormats}
+          selectedPreset={selectedPreset}
+          onChangePreset={setSelectedPreset}
+        />
       </section>
     </div>
   )

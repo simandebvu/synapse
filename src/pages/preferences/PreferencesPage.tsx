@@ -7,6 +7,7 @@ import {
   loadPreferences,
   persistPreferences,
 } from '@/lib/storage/preferences'
+import { isValidFormatCombination } from '@/constants/formats'
 
 const readingLevels = getAllReadingLevels()
 const ADULT_LEVEL =
@@ -61,7 +62,15 @@ export const PreferencesPage = () => {
     JSON.stringify(selectedFormats) !== JSON.stringify(savedFormats) ||
     selectedPreset !== savedPreset
 
+  const canSave = hasPendingChanges && isValidFormatCombination(selectedFormats)
+
   const handleSave = () => {
+    // Validate format combination before saving
+    if (!isValidFormatCombination(selectedFormats)) {
+      console.error('Invalid format combination, cannot save')
+      return
+    }
+
     persistPreferences({
       [PreferenceKey.ReadingLevel]: targetReadingLevel,
       [PreferenceKey.FormatSelection]: selectedFormats,
@@ -133,7 +142,7 @@ export const PreferencesPage = () => {
             <button
               type="button"
               onClick={handleSave}
-              disabled={!hasPendingChanges}
+              disabled={!canSave}
               className="rounded-lg bg-primary-600 px-5 py-2 text-sm font-semibold text-white shadow hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-60"
             >
               Save changes

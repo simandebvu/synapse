@@ -1,5 +1,9 @@
 import type { FormatPreset, FormatType } from '@/lib/chrome-ai/types'
-import { getAllFormats, getFormatLabels } from '@/constants/formats'
+import {
+  getAllFormats,
+  getFormatLabels,
+  isValidFormatCombination,
+} from '@/constants/formats'
 import { FormatPreviewCard } from './FormatPreviewCard'
 import { FormatPresetSelector } from './FormatPresetSelector'
 
@@ -33,8 +37,12 @@ export const FormatSelector = ({
     } else {
       // Toggling a non-summary format
       if (isSelected) {
-        // Deselecting this format
-        onChangeFormats(selectedFormats.filter((f) => f !== type))
+        // Deselecting this format - prevent empty selection
+        const newFormats = selectedFormats.filter((f) => f !== type)
+        if (newFormats.length > 0) {
+          onChangeFormats(newFormats)
+        }
+        // If this would result in empty selection, do nothing (keep at least one format)
       } else {
         // Selecting this format - remove summary if present
         const newFormats = selectedFormats.filter((f) => f !== 'summary')
@@ -88,7 +96,7 @@ export const FormatSelector = ({
       </div>
 
       {/* Selected formats summary */}
-      {selectedFormats.length > 0 && (
+      {selectedFormats.length > 0 && isValidFormatCombination(selectedFormats) && (
         <div className="mt-6 rounded-xl border border-primary-200 bg-primary-50 p-4">
           <div className="flex items-start gap-3">
             <svg
@@ -117,8 +125,8 @@ export const FormatSelector = ({
         </div>
       )}
 
-      {/* Warning when summary is selected with others (shouldn't happen due to logic above, but defensive) */}
-      {selectedFormats.includes('summary') && selectedFormats.length > 1 && (
+      {/* Warning for invalid combinations */}
+      {!isValidFormatCombination(selectedFormats) && (
         <div className="mt-4 rounded-xl border border-orange-200 bg-orange-50 p-4">
           <div className="flex items-start gap-3">
             <svg
@@ -136,11 +144,11 @@ export const FormatSelector = ({
               />
             </svg>
             <div>
-              <p className="text-sm font-semibold text-orange-900">
-                Summary cannot be combined with other formats
-              </p>
+              <p className="text-sm font-semibold text-orange-900">Invalid format combination</p>
               <p className="mt-1 text-xs text-orange-700">
-                Please select either Summary alone or other formats without Summary.
+                {selectedFormats.length === 0
+                  ? 'Please select at least one format.'
+                  : 'Summary cannot be combined with other formats. Please select either Summary alone or other formats without Summary.'}
               </p>
             </div>
           </div>

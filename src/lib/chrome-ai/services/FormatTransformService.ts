@@ -1,6 +1,8 @@
 import type { FormatType } from '../types'
 import { PromptService, type PromptServiceConfig } from './PromptService'
-import { getFormatConfig } from '@/constants/formats'
+import { getFormatConfig, isValidFormatCombination } from '@/constants/formats'
+import { validateTextInput, sanitizeText } from '../utils'
+import { PromptError } from '../errors'
 
 export interface FormatTransformConfig extends Omit<PromptServiceConfig, 'initialPrompts'> {
   /**
@@ -55,13 +57,25 @@ export class FormatTransformService {
     format: FormatType,
     options?: TransformOptions
   ): Promise<string> {
+    // Validate input
+    const validation = validateTextInput(content)
+    if (!validation.valid) {
+      throw new PromptError(
+        `Invalid input content: ${validation.error?.message || 'Validation failed'}`,
+        'INVALID_INPUT'
+      )
+    }
+
+    // Sanitize content
+    const sanitizedContent = sanitizeText(content)
+
     const formatConfig = getFormatConfig(format)
     if (!formatConfig) {
-      throw new Error(`Unknown format type: ${format}`)
+      throw new PromptError(`Unknown format type: ${format}`, 'INVALID_INPUT')
     }
 
     const readingLevel = options?.readingLevel || this.config.readingLevel
-    const prompt = this.buildFormatPrompt(content, format, readingLevel)
+    const prompt = this.buildFormatPrompt(sanitizedContent, format, readingLevel)
 
     const result = await this.promptService.prompt(prompt, {
       signal: options?.signal,
@@ -78,13 +92,25 @@ export class FormatTransformService {
     format: FormatType,
     options?: TransformOptions
   ): AsyncIterable<string> {
+    // Validate input
+    const validation = validateTextInput(content)
+    if (!validation.valid) {
+      throw new PromptError(
+        `Invalid input content: ${validation.error?.message || 'Validation failed'}`,
+        'INVALID_INPUT'
+      )
+    }
+
+    // Sanitize content
+    const sanitizedContent = sanitizeText(content)
+
     const formatConfig = getFormatConfig(format)
     if (!formatConfig) {
-      throw new Error(`Unknown format type: ${format}`)
+      throw new PromptError(`Unknown format type: ${format}`, 'INVALID_INPUT')
     }
 
     const readingLevel = options?.readingLevel || this.config.readingLevel
-    const prompt = this.buildFormatPrompt(content, format, readingLevel)
+    const prompt = this.buildFormatPrompt(sanitizedContent, format, readingLevel)
 
     yield* this.promptService.promptStream(prompt, {
       signal: options?.signal,
@@ -100,11 +126,19 @@ export class FormatTransformService {
     formats: FormatType[],
     options?: TransformOptions
   ): Promise<Record<FormatType, string>> {
+    // Validate format combination
+    if (!isValidFormatCombination(formats)) {
+      throw new PromptError(
+        'Invalid format combination. Summary cannot be combined with other formats, and at least one format must be selected.',
+        'INVALID_INPUT'
+      )
+    }
+
     const results: Partial<Record<FormatType, string>> = {}
 
     for (const format of formats) {
       if (options?.signal?.aborted) {
-        throw new Error('Transformation aborted')
+        throw new PromptError('Content transformation was cancelled by user', 'ABORTED')
       }
 
       results[format] = await this.transformToFormat(content, format, options)
@@ -122,9 +156,17 @@ export class FormatTransformService {
     formats: FormatType[],
     options?: TransformOptions
   ): AsyncIterable<{ format: FormatType; content: string; isComplete: boolean }> {
+    // Validate format combination
+    if (!isValidFormatCombination(formats)) {
+      throw new PromptError(
+        'Invalid format combination. Summary cannot be combined with other formats, and at least one format must be selected.',
+        'INVALID_INPUT'
+      )
+    }
+
     for (const format of formats) {
       if (options?.signal?.aborted) {
-        throw new Error('Transformation aborted')
+        throw new PromptError('Content transformation was cancelled by user', 'ABORTED')
       }
 
       let fullContent = ''

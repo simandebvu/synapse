@@ -127,15 +127,6 @@ export const ComparisonView = ({
     <div className="grid gap-6" role="region" aria-label="Text comparison view">
       {/* Header with statistics */}
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex-1">
-          <h2 className="font-display text-2xl font-semibold text-neutral-900">
-            Comparison View
-          </h2>
-          <p className="mt-1 text-sm text-neutral-600">
-            Side-by-side comparison with synchronized scrolling
-          </p>
-        </div>
-
         {/* Statistics */}
         <div className="flex flex-wrap gap-4 text-sm">
           <div className="rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2">
@@ -168,11 +159,10 @@ export const ComparisonView = ({
           onClick={() => setShowDiff(!showDiff)}
           aria-pressed={showDiff}
           aria-label={showDiff ? 'Hide differences' : 'Show differences'}
-          className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${
-            showDiff
+          className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${showDiff
               ? 'bg-primary-600 text-white hover:bg-primary-700'
               : 'border border-neutral-300 text-neutral-700 hover:border-neutral-400 hover:bg-neutral-50'
-          }`}
+            }`}
         >
           {showDiff ? 'Hide' : 'Show'} Differences
         </button>

@@ -3,11 +3,28 @@ import {
   TranslatorService,
   type AITranslatorLanguage,
   type AIModelDownloadProgress,
+  type AILanguageDetectionResult,
   type TranslationResult,
   type ReadingLevelAnalysis,
 } from '@/lib/chrome-ai'
 import { ChromeAiDiagnostics } from './ChromeAiDiagnostics'
 import { InlineSpinner, PulsingDot, ModelDownloadProgress, DownloadStatus } from '@/components/ui'
+import { LanguageSelector, type LanguageSelectorValue } from '@/components/input/LanguageSelector'
+import { StatusIndicator, type ProcessingStatus } from '@/components/input/StatusIndicator'
+import {
+  LANGUAGE_OPTIONS,
+  DEFAULT_FAVORITE_LANGUAGE_CODES,
+  findLanguageByCode,
+} from '@/constants/languages'
+
+const FAVORITES_STORAGE_KEY = 'translator:favorites'
+
+const getDefaultFavoriteLanguages = (): AITranslatorLanguage[] => {
+  const availableCodes = new Set(LANGUAGE_OPTIONS.map((language) => language.code))
+  return DEFAULT_FAVORITE_LANGUAGE_CODES.filter((code) =>
+    availableCodes.has(code)
+  ) as AITranslatorLanguage[]
+}
 
 /**
  * Test component for Chrome Translator API wrapper
@@ -21,20 +38,65 @@ export const TranslatorTest = () => {
   const [inputText, setInputText] = useState(DEFAULT_TEST_TEXT)
   const [translationResult, setTranslationResult] = useState<TranslationResult | null>(null)
   const [streamOutput, setStreamOutput] = useState('')
-  const [detectedLanguages, setDetectedLanguages] = useState<
-    Array<{ detectedLanguage: string; confidence: number }>
-  >([])
-  const [sourceLanguage, setSourceLanguage] = useState<AITranslatorLanguage>('en')
+  const [detectedLanguages, setDetectedLanguages] = useState<AILanguageDetectionResult[]>([])
+  const [recentDetection, setRecentDetection] = useState<AILanguageDetectionResult | null>(null)
+  const [sourceLanguage, setSourceLanguage] = useState<LanguageSelectorValue>('auto')
   const [targetLanguage, setTargetLanguage] = useState<AITranslatorLanguage>('es')
+  const [lastManualSource, setLastManualSource] = useState<AITranslatorLanguage>('en')
+  const [favoriteLanguages, setFavoriteLanguages] = useState<AITranslatorLanguage[]>(
+    () => getDefaultFavoriteLanguages()
+  )
   const [error, setError] = useState<string | null>(null)
   const [logs, setLogs] = useState<string[]>([])
   const [autoDetectResult, setAutoDetectResult] = useState<
     (TranslationResult & { confidence: number }) | null
   >(null)
+  const [translationStatus, setTranslationStatus] = useState<ProcessingStatus>('idle')
+  const [translationStatusMessage, setTranslationStatusMessage] = useState<string>()
+  const [translationDuration, setTranslationDuration] = useState<number>(0)
   const [downloadProgress, setDownloadProgress] = useState<AIModelDownloadProgress | null>(null)
   const [downloadStatus, setDownloadStatus] = useState<string>(DownloadStatus.CHECKING)
 
   const serviceRef = useRef<TranslatorService | null>(null)
+  const translationStartRef = useRef<number | null>(null)
+
+  useEffect(() => {
+    if (typeof window === 'undefined') {
+      return
+    }
+
+    try {
+      const stored = window.localStorage.getItem(FAVORITES_STORAGE_KEY)
+      if (stored) {
+        const parsed = JSON.parse(stored)
+        if (Array.isArray(parsed)) {
+          const availableCodes = new Set(LANGUAGE_OPTIONS.map((language) => language.code))
+          const filtered = parsed.filter(
+            (code): code is AITranslatorLanguage =>
+              typeof code === 'string' && availableCodes.has(code)
+          )
+
+          if (filtered.length > 0) {
+            setFavoriteLanguages(filtered)
+          }
+        }
+      }
+    } catch (storageError) {
+      console.warn('Unable to load favorite languages', storageError)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (typeof window === 'undefined') {
+      return
+    }
+
+    try {
+      window.localStorage.setItem(FAVORITES_STORAGE_KEY, JSON.stringify(favoriteLanguages))
+    } catch (storageError) {
+      console.warn('Unable to persist favorite languages', storageError)
+    }
+  }, [favoriteLanguages])
 
   const addLog = (message: string) => {
     const timestamp = new Date().toLocaleTimeString()
@@ -110,8 +172,11 @@ export const TranslatorTest = () => {
       const results = await serviceRef.current.detectLanguage(inputText)
 
       setDetectedLanguages(results)
+      setRecentDetection(results[0] ?? null)
       addLog(
-        `✓ Detected ${results.length} language(s): ${results.map((r: { detectedLanguage: string; confidence: number }) => `${r.detectedLanguage} (${(r.confidence * 100).toFixed(1)}%)`).join(', ')}`
+        `✓ Detected ${results.length} language(s): ${results
+          .map((r) => `${r.detectedLanguage} (${(r.confidence * 100).toFixed(1)}%)`)
+          .join(', ')}`
       )
     } catch (err) {
       const errorMsg = err instanceof Error ? err.message : 'Unknown error'
@@ -132,28 +197,77 @@ export const TranslatorTest = () => {
       }
     }
 
+    const targetLabel = getLanguageLabel(targetLanguage)
+    const sourceLabel = getLanguageLabel(sourceLanguage)
+    const isAutoDetect = sourceLanguage === 'auto'
+
     try {
       setIsProcessing(true)
       setError(null)
       setTranslationResult(null)
-      addLog(`Starting translation from ${sourceLanguage} to ${targetLanguage}...`)
-
-      const result = await serviceRef.current.translateDetailed(inputText, {
-        sourceLanguage,
-        targetLanguage,
-        preserveReadingLevel: true,
-      })
-
-      setTranslationResult(result)
-      addLog(
-        `✓ Translation complete (${result.translatedText.length} characters, Δ reading level ${(result.readingLevel.delta * 100).toFixed(1)}%)`
+      setStreamOutput('')
+      setAutoDetectResult(null)
+      setTranslationStatus('processing')
+      setTranslationDuration(0)
+      translationStartRef.current = Date.now()
+      setTranslationStatusMessage(
+        isAutoDetect
+          ? `Detecting source language → ${targetLabel}`
+          : `Translating ${sourceLabel} → ${targetLabel}`
       )
+
+      addLog(
+        isAutoDetect
+          ? `Starting auto-detect translation to ${targetLanguage}...`
+          : `Starting translation from ${sourceLanguage} to ${targetLanguage}...`
+      )
+
+      if (isAutoDetect) {
+        const result = await serviceRef.current.detectAndTranslate(inputText, targetLanguage, {
+          preserveReadingLevel: true,
+        })
+
+        const detectedLang = result.detectedLanguage ?? result.sourceLanguage
+
+        setTranslationResult(result)
+        setRecentDetection({
+          detectedLanguage: detectedLang,
+          confidence: result.confidence,
+        })
+        setTranslationStatus('success')
+        setTranslationStatusMessage(
+          `Detected ${getLanguageLabel(detectedLang)} → ${targetLabel}`
+        )
+        addLog(
+          `✓ Auto-detected ${detectedLang} (${(result.confidence * 100).toFixed(1)}%) and translated (Δ ${(result.readingLevel.delta * 100).toFixed(1)}%)`
+        )
+      } else {
+        const result = await serviceRef.current.translateDetailed(inputText, {
+          sourceLanguage: sourceLanguage as AITranslatorLanguage,
+          targetLanguage,
+          preserveReadingLevel: true,
+        })
+
+        setTranslationResult(result)
+        setRecentDetection(null)
+        setTranslationStatus('success')
+        setTranslationStatusMessage(`Translated ${sourceLabel} → ${targetLabel}`)
+        addLog(
+          `✓ Translation complete (${result.translatedText.length} characters, Δ reading level ${(result.readingLevel.delta * 100).toFixed(1)}%)`
+        )
+      }
     } catch (err) {
       const errorMsg = err instanceof Error ? err.message : 'Unknown error'
       setError(errorMsg)
+      setTranslationStatus('error')
+      setTranslationStatusMessage('Translation failed')
       addLog(`✗ Translation failed: ${errorMsg}`)
     } finally {
       setIsProcessing(false)
+      if (translationStartRef.current) {
+        setTranslationDuration(Date.now() - translationStartRef.current)
+        translationStartRef.current = null
+      }
     }
   }
 
@@ -167,28 +281,54 @@ export const TranslatorTest = () => {
       }
     }
 
+    if (sourceLanguage === 'auto') {
+      const message = 'Streaming translation requires a specific source language.'
+      setError(message)
+      setTranslationStatus('error')
+      setTranslationStatusMessage(message)
+      addLog('✗ Streaming translation requires a specific source language.')
+      return
+    }
+
     try {
       setIsProcessing(true)
       setError(null)
       setStreamOutput('')
+      setAutoDetectResult(null)
+      setTranslationStatus('processing')
+      setTranslationDuration(0)
+      translationStartRef.current = Date.now()
+
+      const sourceLabel = getLanguageLabel(sourceLanguage)
+      const targetLabel = getLanguageLabel(targetLanguage)
+
+      setTranslationStatusMessage(`Streaming ${sourceLabel} → ${targetLabel}`)
       addLog(`Starting streaming translation from ${sourceLanguage} to ${targetLanguage}...`)
 
       let chunks = 0
       for await (const chunk of serviceRef.current.translateStream(inputText, {
-        sourceLanguage,
+        sourceLanguage: sourceLanguage as AITranslatorLanguage,
         targetLanguage,
       })) {
         setStreamOutput((prev) => prev + chunk)
         chunks++
       }
 
+      setTranslationStatus('success')
+      setTranslationStatusMessage(`Streaming complete ${sourceLabel} → ${targetLabel}`)
       addLog(`✓ Streaming complete (${chunks} chunks received)`)
     } catch (err) {
       const errorMsg = err instanceof Error ? err.message : 'Unknown error'
       setError(errorMsg)
+      setTranslationStatus('error')
+      setTranslationStatusMessage('Streaming translation failed')
       addLog(`✗ Streaming failed: ${errorMsg}`)
     } finally {
       setIsProcessing(false)
+      if (translationStartRef.current) {
+        setTranslationDuration(Date.now() - translationStartRef.current)
+        translationStartRef.current = null
+      }
     }
   }
 
@@ -202,10 +342,16 @@ export const TranslatorTest = () => {
       }
     }
 
+    const targetLabel = getLanguageLabel(targetLanguage)
+
     try {
       setIsProcessing(true)
       setError(null)
       setAutoDetectResult(null)
+      setTranslationStatus('processing')
+      setTranslationDuration(0)
+      translationStartRef.current = Date.now()
+      setTranslationStatusMessage(`Detecting source language → ${targetLabel}`)
       addLog(`Starting auto-detect and translate to ${targetLanguage}...`)
 
       const result = await serviceRef.current.detectAndTranslate(inputText, targetLanguage, {
@@ -213,16 +359,77 @@ export const TranslatorTest = () => {
       })
 
       setAutoDetectResult(result)
+      setRecentDetection({
+        detectedLanguage: result.detectedLanguage,
+        confidence: result.confidence,
+      })
+      setTranslationStatus('success')
+      setTranslationStatusMessage(
+        `Detected ${getLanguageLabel(result.detectedLanguage)} → ${targetLabel}`
+      )
       addLog(
         `✓ Auto-detected ${result.detectedLanguage} (${(result.confidence * 100).toFixed(1)}% confidence) and translated (Δ ${(result.readingLevel.delta * 100).toFixed(1)}%)`
       )
     } catch (err) {
       const errorMsg = err instanceof Error ? err.message : 'Unknown error'
       setError(errorMsg)
+      setTranslationStatus('error')
+      setTranslationStatusMessage('Auto-detect translation failed')
       addLog(`✗ Auto-detect and translate failed: ${errorMsg}`)
     } finally {
       setIsProcessing(false)
+      if (translationStartRef.current) {
+        setTranslationDuration(Date.now() - translationStartRef.current)
+        translationStartRef.current = null
+      }
     }
+  }
+
+  const handleSourceLanguageSelect = (language: LanguageSelectorValue) => {
+    setSourceLanguage(language)
+    if (language !== 'auto') {
+      setRecentDetection(null)
+      setLastManualSource(language)
+    }
+  }
+
+  const handleTargetLanguageSelect = (language: LanguageSelectorValue) => {
+    if (language === 'auto') {
+      return
+    }
+    setTargetLanguage(language)
+  }
+
+  const handleToggleFavoriteLanguage = (code: string) => {
+    if (!findLanguageByCode(code)) {
+      return
+    }
+
+    setFavoriteLanguages((prev) => {
+      if (prev.includes(code as AITranslatorLanguage)) {
+        return prev.filter((item) => item !== code)
+      }
+      return [...prev, code as AITranslatorLanguage]
+    })
+  }
+
+  const handleSwapLanguages = () => {
+    const currentTarget = targetLanguage
+    const currentSource = sourceLanguage
+
+    const nextTarget =
+      currentSource === 'auto'
+        ? recentDetection?.detectedLanguage ?? lastManualSource
+        : (currentSource as AITranslatorLanguage)
+
+    setSourceLanguage(currentTarget)
+    setTargetLanguage(nextTarget)
+    setLastManualSource(currentTarget)
+    setRecentDetection(null)
+    setAutoDetectResult(null)
+    addLog(
+      `Swapped languages (${getLanguageLabel(currentTarget)} <-> ${getLanguageLabel(nextTarget)})`
+    )
   }
 
   const handleDestroy = useCallback(() => {
@@ -230,6 +437,9 @@ export const TranslatorTest = () => {
       serviceRef.current.destroy()
       serviceRef.current = null
       setServiceStatus('idle')
+      setTranslationStatus('idle')
+      setTranslationStatusMessage(undefined)
+      setTranslationDuration(0)
       addLog('Service destroyed')
     }
   }, [])
@@ -240,6 +450,17 @@ export const TranslatorTest = () => {
       handleDestroy()
     }
   }, [handleDestroy])
+
+  const swapDisabled = isProcessing
+  const swapButtonTitle = swapDisabled
+    ? 'Finish the current operation before swapping languages'
+    : 'Swap source and target languages'
+  const translateButtonLabel = sourceLanguage === 'auto' ? 'Detect & Translate' : 'Translate'
+  const streamingDisabled = sourceLanguage === 'auto'
+  const currentDirectionLabel = `${getLanguageLabel(sourceLanguage)} → ${getLanguageLabel(targetLanguage)}`
+  const translationResultDirection = recentDetection
+    ? `${getLanguageLabel(recentDetection.detectedLanguage)} → ${getLanguageLabel(targetLanguage)}`
+    : currentDirectionLabel
 
   return (
     <div className="mx-auto max-w-7xl space-y-6 p-6">
@@ -376,7 +597,14 @@ export const TranslatorTest = () => {
             <ul className="mt-2 space-y-2">
               {detectedLanguages.map((result, i) => (
                 <li key={i} className="flex items-center justify-between text-sm">
-                  <span className="font-mono text-neutral-700">{result.detectedLanguage}</span>
+                  <div>
+                    <span className="font-semibold text-neutral-800">
+                      {getLanguageLabel(result.detectedLanguage)}
+                    </span>
+                    <span className="ml-2 text-xs uppercase text-neutral-500">
+                      {result.detectedLanguage}
+                    </span>
+                  </div>
                   <span className="text-neutral-600">
                     {(result.confidence * 100).toFixed(1)}% confidence
                   </span>
@@ -391,59 +619,88 @@ export const TranslatorTest = () => {
       <div className="rounded-lg border border-neutral-200 bg-white p-6 shadow-sm">
         <h2 className="text-lg font-semibold text-neutral-900">Translation</h2>
         <p className="mt-1 text-sm text-neutral-600">
-          Translate text between languages (requires manual language selection)
+          Choose source and target languages from 20+ options, search favorites, or let Chrome AI auto-detect the source language.
         </p>
 
         <div className="mt-4 space-y-4">
-          {/* Language Selectors */}
-          <div className="flex items-center gap-4">
-            <div className="flex-1">
-              <label className="block text-xs font-medium text-neutral-700">Source Language</label>
-              <select
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
+            <div className="flex-1 space-y-2">
+              <LanguageSelector
+                label="Source Language"
                 value={sourceLanguage}
-                onChange={(e) => setSourceLanguage(e.target.value as AITranslatorLanguage)}
-                className="mt-1 w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm"
-              >
-                {SUPPORTED_LANGUAGES.map((lang) => (
-                  <option key={lang.code} value={lang.code}>
-                    {lang.name} ({lang.code})
-                  </option>
-                ))}
-              </select>
+                onChange={handleSourceLanguageSelect}
+                languages={LANGUAGE_OPTIONS}
+                allowAutoDetect
+                favorites={favoriteLanguages}
+                onToggleFavorite={handleToggleFavoriteLanguage}
+                helperText={
+                  sourceLanguage === 'auto'
+                    ? 'Auto detect runs language detection before translation.'
+                    : undefined
+                }
+              />
+              {recentDetection && sourceLanguage === 'auto' && (
+                <div className="flex flex-wrap items-center gap-2 text-xs text-neutral-600">
+                  <span className="rounded-full bg-green-100 px-2 py-1 font-semibold text-green-700">
+                    Detected {getLanguageLabel(recentDetection.detectedLanguage)}
+                  </span>
+                  <span>{(recentDetection.confidence * 100).toFixed(1)}% confidence</span>
+                </div>
+              )}
             </div>
 
-            <div className="pt-5 text-neutral-400">→</div>
+            <div className="flex flex-col items-center justify-center gap-2 lg:w-40 lg:self-center">
+              <button
+                type="button"
+                onClick={handleSwapLanguages}
+                disabled={swapDisabled}
+                title={swapButtonTitle}
+                className="flex items-center justify-center rounded-full border border-neutral-300 p-3 text-neutral-600 transition hover:border-primary-400 hover:text-primary-600 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <SwapIcon />
+                <span className="sr-only">Swap languages</span>
+              </button>
+              <div className="text-center text-xs font-medium text-neutral-500">
+                {currentDirectionLabel}
+              </div>
+            </div>
 
             <div className="flex-1">
-              <label className="block text-xs font-medium text-neutral-700">Target Language</label>
-              <select
+              <LanguageSelector
+                label="Target Language"
                 value={targetLanguage}
-                onChange={(e) => setTargetLanguage(e.target.value as AITranslatorLanguage)}
-                className="mt-1 w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm"
-              >
-                {SUPPORTED_LANGUAGES.map((lang) => (
-                  <option key={lang.code} value={lang.code}>
-                    {lang.name} ({lang.code})
-                  </option>
-                ))}
-              </select>
+                onChange={handleTargetLanguageSelect}
+                languages={LANGUAGE_OPTIONS}
+                favorites={favoriteLanguages}
+                onToggleFavorite={handleToggleFavoriteLanguage}
+              />
             </div>
           </div>
 
-          {/* Translation Buttons */}
-          <div className="flex gap-3">
+          <StatusIndicator
+            status={translationStatus}
+            message={translationStatusMessage}
+            elapsedTime={translationDuration}
+          />
+
+          <div className="flex flex-wrap gap-3">
             <button
               onClick={handleTranslate}
               disabled={isProcessing}
               className="flex items-center gap-2 rounded-lg bg-primary-600 px-6 py-2 text-sm font-semibold text-white hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {isProcessing && !streamOutput && <InlineSpinner size="sm" variant="white" />}
-              {isProcessing && !streamOutput ? 'Translating...' : 'Translate'}
+              {isProcessing && !streamOutput ? 'Translating...' : translateButtonLabel}
             </button>
 
             <button
               onClick={handleStreamTranslate}
-              disabled={isProcessing}
+              disabled={isProcessing || streamingDisabled}
+              title={
+                streamingDisabled
+                  ? 'Select a specific source language to enable streaming'
+                  : undefined
+              }
               className="flex items-center gap-2 rounded-lg border border-primary-600 bg-white px-6 py-2 text-sm font-semibold text-primary-600 hover:bg-primary-50 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {isProcessing && streamOutput && <InlineSpinner size="sm" variant="primary" />}
@@ -455,7 +712,9 @@ export const TranslatorTest = () => {
         {translationResult && (
           <div className="mt-4 rounded-lg border border-neutral-200 bg-neutral-50 p-4">
             <div className="flex items-start justify-between gap-3">
-              <h3 className="text-sm font-semibold text-neutral-900">Translation Result:</h3>
+              <h3 className="text-sm font-semibold text-neutral-900">
+                Translation Result ({translationResultDirection})
+              </h3>
               <span
                 className={`text-xs font-semibold ${
                   translationResult.readingLevel.preserved
@@ -539,7 +798,9 @@ export const TranslatorTest = () => {
         {streamOutput && (
           <div className="mt-4 rounded-lg border border-blue-200 bg-blue-50 p-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-neutral-900">Streaming Output:</h3>
+              <h3 className="text-sm font-semibold text-neutral-900">
+                Streaming Output ({currentDirectionLabel})
+              </h3>
               {isProcessing && (
                 <div className="flex items-center gap-2 text-xs text-neutral-600">
                   <span>Streaming</span>
@@ -566,23 +827,19 @@ export const TranslatorTest = () => {
           Automatically detect source language and translate to target language
         </p>
 
-        <div className="mt-4 flex items-center gap-4">
+        <div className="mt-4 flex flex-col gap-4 md:flex-row md:items-end">
           <div className="flex-1">
-            <label className="block text-xs font-medium text-neutral-700">Target Language</label>
-            <select
+            <LanguageSelector
+              label="Target Language"
               value={targetLanguage}
-              onChange={(e) => setTargetLanguage(e.target.value as AITranslatorLanguage)}
-              className="mt-1 w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm"
-            >
-              {SUPPORTED_LANGUAGES.map((lang) => (
-                <option key={lang.code} value={lang.code}>
-                  {lang.name} ({lang.code})
-                </option>
-              ))}
-            </select>
+              onChange={handleTargetLanguageSelect}
+              languages={LANGUAGE_OPTIONS}
+              favorites={favoriteLanguages}
+              onToggleFavorite={handleToggleFavoriteLanguage}
+            />
           </div>
 
-          <div className="pt-5">
+          <div className="md:pt-5">
             <button
               onClick={handleAutoDetectAndTranslate}
               disabled={isProcessing}
@@ -600,8 +857,12 @@ export const TranslatorTest = () => {
               <h3 className="text-sm font-semibold text-neutral-900">Auto-Detect Result:</h3>
               <div className="text-xs text-neutral-700 sm:text-right">
                 <div>
-                  Detected: <strong>{autoDetectResult.detectedLanguage}</strong> (
-                  {(autoDetectResult.confidence * 100).toFixed(1)}% confidence)
+                  Detected:{' '}
+                  <strong>
+                    {getLanguageLabel(autoDetectResult.detectedLanguage)} (
+                    {autoDetectResult.detectedLanguage.toUpperCase()})
+                  </strong>{' '}
+                  {(autoDetectResult.confidence * 100).toFixed(1)}% confidence
                 </div>
                 <div>
                   Reading level:{' '}
@@ -683,20 +944,23 @@ export const TranslatorTest = () => {
 
 const DEFAULT_TEST_TEXT = `Hello! This is a test of the Chrome Translator API. The API can detect languages and translate text between different languages in real-time. This technology makes it easier to communicate across language barriers.`
 
-const SUPPORTED_LANGUAGES = [
-  { code: 'en', name: 'English' },
-  { code: 'es', name: 'Spanish' },
-  { code: 'fr', name: 'French' },
-  { code: 'de', name: 'German' },
-  { code: 'it', name: 'Italian' },
-  { code: 'pt', name: 'Portuguese' },
-  { code: 'ru', name: 'Russian' },
-  { code: 'ja', name: 'Japanese' },
-  { code: 'ko', name: 'Korean' },
-  { code: 'zh', name: 'Chinese' },
-  { code: 'ar', name: 'Arabic' },
-  { code: 'hi', name: 'Hindi' },
-  { code: 'nl', name: 'Dutch' },
-  { code: 'pl', name: 'Polish' },
-  { code: 'tr', name: 'Turkish' },
-]
+const SwapIcon = () => (
+  <svg
+    className="h-5 w-5"
+    xmlns="http://www.w3.org/2000/svg"
+    fill="none"
+    viewBox="0 0 24 24"
+    strokeWidth={1.5}
+    stroke="currentColor"
+    aria-hidden="true"
+  >
+    <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 7.5h13.5m0 0L15 4.5m3 3 3 3m-3 9H4.5m0 0L9 19.5m-4.5 0L6 16.5" />
+  </svg>
+)
+
+const getLanguageLabel = (value: LanguageSelectorValue | AITranslatorLanguage): string => {
+  if (value === 'auto') {
+    return 'Auto Detect'
+  }
+  return findLanguageByCode(value)?.name ?? value
+}

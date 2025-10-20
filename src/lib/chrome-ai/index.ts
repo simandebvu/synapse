@@ -3,7 +3,12 @@
 
 // Service Layer (Main API)
 export { RewriterService } from './services/RewriterService'
-export type { RewriterServiceConfig, SimplifyOptions } from './services/RewriterService'
+export type {
+  RewriterServiceConfig,
+  SimplifyOptions,
+  ProgressiveSimplifyOptions,
+  ProgressiveSimplifyResult,
+} from './services/RewriterService'
 
 export { TranslatorService } from './services/TranslatorService'
 export type {
@@ -88,6 +93,7 @@ export type {
   AIRewriterFactory,
   ReadingLevel,
   ReadingLevelConfig,
+  SimplificationPrompt,
   RewriterErrorCode,
   AITranslatorLanguage,
   AITranslatorCreateOptions,

@@ -872,6 +872,7 @@ export class TranslatorService {
     sourceAnalysis: ReadingLevelAnalysis,
     _remainingBudget: number
   ): { text: string; analysis: ReadingLevelAnalysis } {
+    void _remainingBudget
     const sentences = splitIntoSentences(translatedText)
     if (sentences.length <= 1) {
       const analysis = analyzeReadingLevel(translatedText)

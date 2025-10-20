@@ -10,7 +10,7 @@ import type { ExampleContent } from '@/constants/exampleContent'
 import type { FormatType } from '@/lib/chrome-ai/types'
 
 interface TextInputPanelProps {
-  onProcessingComplete?: (result: string) => void
+  onProcessingComplete?: (result: string, originalText: string) => void
   onMultiFormatComplete?: (results: Record<FormatType, string>) => void
   onStreamingUpdate?: (format: FormatType, content: string, isComplete: boolean) => void
   onProcessingError?: (error: Error) => void
@@ -160,6 +160,9 @@ export const TextInputPanel = ({
       return
     }
 
+    // Store the original text before processing
+    const originalTextSnapshot = text
+
     try {
       // Check if format transform service is ready
       if (!formatTransform.isReady) {
@@ -182,9 +185,9 @@ export const TextInputPanel = ({
           }
         )
 
-        // Success
+        // Success - pass both result and original text
         setStatus('success')
-        onProcessingComplete?.(result)
+        onProcessingComplete?.(result, originalTextSnapshot)
       } else {
         // Multiple formats - use streaming for better UX
         await formatTransform.transformToMultipleFormatsStreaming(

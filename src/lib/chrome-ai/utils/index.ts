@@ -15,3 +15,15 @@ export {
   type TextChunk,
   type ChunkerOptions,
 } from './contentChunker'
+
+// Linguistics
+export {
+  analyzeReadingLevel,
+  detectIdioms,
+  splitIntoSentences,
+  calculateReadingLevelDelta,
+  type ReadingLevelAnalysis,
+  type IdiomNote,
+} from './linguistics'
+// Technical terminology helpers
+export { extractTechnicalTerms, type TechnicalTermExtractionOptions } from './technicalTerms'

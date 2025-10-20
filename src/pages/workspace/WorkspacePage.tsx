@@ -6,16 +6,20 @@ import { URLInput } from '@/components/content/URLInput'
 import { ExtractedContent } from '@/components/content/ExtractedContent'
 import { FormattedOutput } from '@/components/output'
 import { FormatQuickSelector } from '@/components/workspace/FormatQuickSelector'
+import { ComparisonView } from '@/components/content/ComparisonView'
 import { useFileUpload } from '@/hooks/useFileUpload'
 import { useContentExtraction } from '@/hooks/useContentExtraction'
 import { loadPreferences, persistPreferences, PreferenceKey } from '@/lib/storage/preferences'
 import type { FormatType } from '@/lib/chrome-ai/types'
 
 type InputMode = 'text' | 'file' | 'url'
+type ViewMode = 'output' | 'comparison'
 
 export const WorkspacePage = () => {
   const [inputMode, setInputMode] = useState<InputMode>('text')
+  const [viewMode, setViewMode] = useState<ViewMode>('output')
   const [processedResult, setProcessedResult] = useState<string | null>(null)
+  const [originalText, setOriginalText] = useState<string>('')
   const [processedResults, setProcessedResults] = useState<Record<FormatType, string> | null>(null)
   const [streamingResults, setStreamingResults] = useState<Partial<Record<FormatType, string>>>({})
   const [completedFormats, setCompletedFormats] = useState<Set<FormatType>>(new Set())
@@ -45,8 +49,9 @@ export const WorkspacePage = () => {
   // URL extraction hook
   const { extract, content, error: extractionError, isLoading, clear } = useContentExtraction()
 
-  const handleProcessingComplete = (result: string) => {
+  const handleProcessingComplete = (result: string, original: string) => {
     setProcessedResult(result)
+    setOriginalText(original)
     setProcessedResults(null)
     setProcessingError(null)
   }
@@ -109,6 +114,8 @@ export const WorkspacePage = () => {
   const handleClearResults = () => {
     setProcessedResult(null)
     setProcessedResults(null)
+    setOriginalText('')
+    setViewMode('output')
   }
 
   const handleFormatChange = (formats: FormatType[]) => {
@@ -186,7 +193,14 @@ export const WorkspacePage = () => {
         <div className="flex gap-2 rounded-xl border border-neutral-200 bg-white p-1">
           <button
             type="button"
-            onClick={() => setInputMode('text')}
+            onClick={() => {
+              if (inputMode !== 'text') {
+                setProcessedResult(null)
+                setOriginalText('')
+                setViewMode('output')
+              }
+              setInputMode('text')
+            }}
             className={`flex-1 rounded-lg px-4 py-2 text-sm font-semibold transition ${
               inputMode === 'text'
                 ? 'bg-primary-600 text-white shadow-sm'
@@ -207,7 +221,14 @@ export const WorkspacePage = () => {
           </button>
           <button
             type="button"
-            onClick={() => setInputMode('file')}
+            onClick={() => {
+              if (inputMode !== 'file') {
+                setProcessedResult(null)
+                setOriginalText('')
+                setViewMode('output')
+              }
+              setInputMode('file')
+            }}
             className={`flex-1 rounded-lg px-4 py-2 text-sm font-semibold transition ${
               inputMode === 'file'
                 ? 'bg-primary-600 text-white shadow-sm'
@@ -228,7 +249,14 @@ export const WorkspacePage = () => {
           </button>
           <button
             type="button"
-            onClick={() => setInputMode('url')}
+            onClick={() => {
+              if (inputMode !== 'url') {
+                setProcessedResult(null)
+                setOriginalText('')
+                setViewMode('output')
+              }
+              setInputMode('url')
+            }}
             className={`flex-1 rounded-lg px-4 py-2 text-sm font-semibold transition ${
               inputMode === 'url'
                 ? 'bg-primary-600 text-white shadow-sm'
@@ -469,16 +497,52 @@ export const WorkspacePage = () => {
         {/* Output panel */}
         <section className="rounded-3xl border border-neutral-200 bg-white p-8 shadow-soft">
           <div className="grid gap-6">
-            {/* Header */}
-            <div>
-              <h2 className="font-display text-2xl font-semibold text-neutral-900">
-                Processed output
-              </h2>
-              <p className="mt-1 text-sm text-neutral-600">
-                {inputMode === 'text'
-                  ? 'Your transformed text will appear here after processing'
-                  : 'Process extracted content with Chrome AI to see results'}
-              </p>
+            {/* Header with view mode toggle */}
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h2 className="font-display text-2xl font-semibold text-neutral-900">
+                  {viewMode === 'comparison' ? 'Comparison View' : 'Processed output'}
+                </h2>
+                <p className="mt-1 text-sm text-neutral-600">
+                  {inputMode === 'text'
+                    ? 'Your transformed text will appear here after processing'
+                    : 'Process extracted content with Chrome AI to see results'}
+                </p>
+              </div>
+
+              {/* View mode toggle (show always, disabled when no data) */}
+              {processedResult && (
+                <div className="flex gap-2 rounded-xl border border-neutral-200 bg-white p-1">
+                  <button
+                    type="button"
+                    onClick={() => setViewMode('output')}
+                    aria-pressed={viewMode === 'output'}
+                    className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                      viewMode === 'output'
+                        ? 'bg-primary-600 text-white shadow-sm'
+                        : 'text-neutral-600 hover:bg-neutral-50 hover:text-neutral-900'
+                    }`}
+                  >
+                    Single
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => originalText && setViewMode('comparison')}
+                    disabled={!originalText}
+                    aria-pressed={viewMode === 'comparison'}
+                    title={!originalText ? 'Comparison view is only available after processing text' : 'View side-by-side comparison'}
+                    className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                      viewMode === 'comparison'
+                        ? 'bg-primary-600 text-white shadow-sm'
+                        : !originalText
+                        ? 'text-neutral-400 cursor-not-allowed opacity-50'
+                        : 'text-neutral-600 hover:bg-neutral-50 hover:text-neutral-900'
+                    }`}
+                  >
+                    Comparison
+                  </button>
+                </div>
+              )}
             </div>
 
             {/* Format quick selector */}
@@ -487,27 +551,33 @@ export const WorkspacePage = () => {
               onChangeFormats={handleFormatChange}
             />
 
-            {/* Output content */}
-            {isStreaming || Object.keys(streamingResults).length > 0 ? (
-              // Show streaming results
-              <FormattedOutput
-                results={streamingResults}
-                formats={selectedFormats}
-                isLoading={new Map(
-                  selectedFormats.map((f) => [f, !completedFormats.has(f)])
-                )}
-                onCopy={handleCopyFormat}
-                onClear={handleClearResults}
-              />
-            ) : processedResults ? (
-              <FormattedOutput
-                results={processedResults}
-                formats={selectedFormats}
-                onCopy={handleCopyFormat}
-                onClear={handleClearResults}
-              />
-            ) : processedResult ? (
-              <div className="grid gap-4">
+            {/* Output content with transitions */}
+            <div className="transition-opacity duration-300 ease-in-out">
+              {isStreaming || Object.keys(streamingResults).length > 0 ? (
+                // Show streaming results
+                <FormattedOutput
+                  results={streamingResults}
+                  formats={selectedFormats}
+                  isLoading={new Map(
+                    selectedFormats.map((f) => [f, !completedFormats.has(f)])
+                  )}
+                  onCopy={handleCopyFormat}
+                  onClear={handleClearResults}
+                />
+              ) : processedResults ? (
+                <FormattedOutput
+                  results={processedResults}
+                  formats={selectedFormats}
+                  onCopy={handleCopyFormat}
+                  onClear={handleClearResults}
+                />
+              ) : processedResult && viewMode === 'comparison' && originalText ? (
+                <ComparisonView
+                  originalText={originalText}
+                  simplifiedText={processedResult}
+                />
+              ) : processedResult ? (
+                <div className="grid gap-4">
                 <div className="rounded-xl border border-neutral-200 bg-neutral-50 p-4">
                   <pre className="whitespace-pre-wrap font-sans text-sm text-neutral-900">
                     {processedResult}
@@ -613,7 +683,8 @@ export const WorkspacePage = () => {
                   </p>
                 </div>
               </div>
-            )}
+              )}
+            </div>
           </div>
         </section>
       </div>

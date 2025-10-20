@@ -117,12 +117,22 @@ import { RewriterService } from '@/lib/chrome-ai/services'
 const rewriter = new RewriterService()
 await rewriter.initialize()
 
-// Simplify text to a specific reading level
-const result = await rewriter.simplify(text, {
-  readingLevel: 'intermediate',
-  tone: 'casual',
-  length: 'shorter'
+// Simplify text to a specific reading level with contextual prompts
+const simplified = await rewriter.simplify(text, {
+  readingLevel: 'high-school',
+  context: 'Audience: product managers evaluating a new launch.',
+  technicalTerms: ['OAuth 2.0', 'API gateway'],
+  onProgress: (current, total) => console.log(`Processed chunk ${current}/${total}`)
 })
+
+// Generate progressive simplifications (adult → high-school → middle-school → elementary)
+const stages = await rewriter.simplifyProgressively(text, {
+  context: 'Highlight accessibility benefits for executive decision makers.',
+  technicalTerms: ['LLM', 'zero-shot classification'],
+  onStageComplete: ({ readingLevel }) => console.log(`Completed ${readingLevel} pass`)
+})
+
+console.log(stages.map((stage) => stage.readingLevel))
 ```
 
 ### Translator Service

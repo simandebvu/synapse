@@ -515,12 +515,49 @@ declare global {
 // Reading Level Presets
 export type ReadingLevel = 'elementary' | 'middle-school' | 'high-school' | 'adult'
 
+export interface SimplificationPrompt {
+  /**
+   * Short description of the objective for this reading level.
+   */
+  overview: string
+
+  /**
+   * Describe the intended audience to guide tone and terminology.
+   */
+  audience: string
+
+  /**
+   * Style guidance bullet points (written as short phrases).
+   */
+  style: string[]
+
+  /**
+   * Structure guidance bullet points (written as short phrases).
+   */
+  structure: string[]
+
+  /**
+   * Comprehension guidance bullet points (written as short phrases).
+   */
+  comprehension: string[]
+
+  /**
+   * Terminology handling guidance, usually a single sentence.
+   */
+  terminology: string
+}
+
 export interface ReadingLevelConfig {
   level: ReadingLevel
   label: string
   description: string
   tone: AIRewriterTone
   length: AIRewriterLength
+  prompt: SimplificationPrompt
+  /**
+   * Optional soft limit for the maximum sentence length we aim for at this level.
+   */
+  maxSentenceLength?: number
 }
 
 // Content Restructuring Format Types

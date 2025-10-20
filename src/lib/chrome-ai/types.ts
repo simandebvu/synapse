@@ -559,6 +559,28 @@ export interface ReadingLevelConfig {
   maxSentenceLength?: number
 }
 
+// Content Restructuring Format Types
+export type FormatType = 'bullets' | 'paragraphs' | 'steps' | 'qa' | 'summary'
+
+export interface FormatConfig {
+  type: FormatType
+  label: string
+  description: string
+  icon: string
+  preview: string
+  supportsCombination: boolean
+}
+
+export interface FormatPreset {
+  id: string
+  label: string
+  description: string
+  formats: FormatType[]
+  icon: string
+}
+
+export type FormatCombination = FormatType[]
+
 // Error Types
 
 /**

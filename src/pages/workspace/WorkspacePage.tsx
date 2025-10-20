@@ -106,11 +106,6 @@ export const WorkspacePage = () => {
     setCompletedFormats(new Set())
   }
 
-  const handleCopyFormat = (_format: FormatType, _content: string) => {
-    // Copy is already handled by FormatSection component
-    // This callback is just for tracking/analytics if needed in the future
-  }
-
   const handleClearResults = () => {
     setProcessedResult(null)
     setProcessedResults(null)
@@ -561,14 +556,12 @@ export const WorkspacePage = () => {
                   isLoading={new Map(
                     selectedFormats.map((f) => [f, !completedFormats.has(f)])
                   )}
-                  onCopy={handleCopyFormat}
                   onClear={handleClearResults}
                 />
               ) : processedResults ? (
                 <FormattedOutput
                   results={processedResults}
                   formats={selectedFormats}
-                  onCopy={handleCopyFormat}
                   onClear={handleClearResults}
                 />
               ) : processedResult && viewMode === 'comparison' && originalText ? (

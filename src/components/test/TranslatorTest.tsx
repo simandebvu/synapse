@@ -4,6 +4,8 @@ import {
   type AITranslatorLanguage,
   type AIModelDownloadProgress,
   type AILanguageDetectionResult,
+  type TranslationResult,
+  type ReadingLevelAnalysis,
 } from '@/lib/chrome-ai'
 import { ChromeAiDiagnostics } from './ChromeAiDiagnostics'
 import { InlineSpinner, PulsingDot, ModelDownloadProgress, DownloadStatus } from '@/components/ui'
@@ -16,6 +18,11 @@ import {
 } from '@/constants/languages'
 
 const FAVORITES_STORAGE_KEY = 'translator:favorites'
+
+type AutoDetectTranslationResult = TranslationResult & {
+  confidence: number
+  detectedLanguage: AITranslatorLanguage
+}
 
 const getDefaultFavoriteLanguages = (): AITranslatorLanguage[] => {
   const availableCodes = new Set(LANGUAGE_OPTIONS.map((language) => language.code))
@@ -34,7 +41,7 @@ export const TranslatorTest = () => {
   )
   const [isProcessing, setIsProcessing] = useState(false)
   const [inputText, setInputText] = useState(DEFAULT_TEST_TEXT)
-  const [translatedText, setTranslatedText] = useState('')
+  const [translationResult, setTranslationResult] = useState<TranslationResult | null>(null)
   const [streamOutput, setStreamOutput] = useState('')
   const [detectedLanguages, setDetectedLanguages] = useState<AILanguageDetectionResult[]>([])
   const [recentDetection, setRecentDetection] = useState<AILanguageDetectionResult | null>(null)
@@ -46,11 +53,9 @@ export const TranslatorTest = () => {
   )
   const [error, setError] = useState<string | null>(null)
   const [logs, setLogs] = useState<string[]>([])
-  const [autoDetectResult, setAutoDetectResult] = useState<{
-    detectedLanguage: string
-    confidence: number
-    translatedText: string
-  } | null>(null)
+  const [autoDetectResult, setAutoDetectResult] = useState<AutoDetectTranslationResult | null>(
+    null
+  )
   const [translationStatus, setTranslationStatus] = useState<ProcessingStatus>('idle')
   const [translationStatusMessage, setTranslationStatusMessage] = useState<string>()
   const [translationDuration, setTranslationDuration] = useState<number>(0)
@@ -101,6 +106,13 @@ export const TranslatorTest = () => {
   const addLog = (message: string) => {
     const timestamp = new Date().toLocaleTimeString()
     setLogs((prev) => [`[${timestamp}] ${message}`, ...prev].slice(0, 30))
+  }
+
+  const formatReadingSummary = (analysis: ReadingLevelAnalysis) => {
+    if (analysis.wordCount === 0) {
+      return 'No measurable content'
+    }
+    return `${analysis.readingLevel} • avg sentence ${analysis.averageSentenceLength.toFixed(1)} words • avg word length ${analysis.averageWordLength.toFixed(2)} chars`
   }
 
   const handleInitialize = async () => {
@@ -197,7 +209,7 @@ export const TranslatorTest = () => {
     try {
       setIsProcessing(true)
       setError(null)
-      setTranslatedText('')
+      setTranslationResult(null)
       setStreamOutput('')
       setAutoDetectResult(null)
       setTranslationStatus('processing')
@@ -216,31 +228,42 @@ export const TranslatorTest = () => {
       )
 
       if (isAutoDetect) {
-        const result = await serviceRef.current.detectAndTranslate(inputText, targetLanguage)
+        const result = await serviceRef.current.detectAndTranslate(inputText, targetLanguage, {
+          preserveReadingLevel: true,
+        })
 
-        setTranslatedText(result.translatedText)
+        const detectedLang = result.detectedLanguage ?? result.sourceLanguage
+        const normalizedResult: AutoDetectTranslationResult = {
+          ...result,
+          detectedLanguage: detectedLang,
+        }
+
+        setTranslationResult(normalizedResult)
         setRecentDetection({
-          detectedLanguage: result.detectedLanguage,
+          detectedLanguage: detectedLang,
           confidence: result.confidence,
         })
         setTranslationStatus('success')
         setTranslationStatusMessage(
-          `Detected ${getLanguageLabel(result.detectedLanguage)} → ${targetLabel}`
+          `Detected ${getLanguageLabel(detectedLang)} → ${targetLabel}`
         )
         addLog(
-          `✓ Auto-detected ${result.detectedLanguage} (${(result.confidence * 100).toFixed(1)}%) and translated`
+          `✓ Auto-detected ${detectedLang} (${(result.confidence * 100).toFixed(1)}%) and translated (Δ ${(result.readingLevel.delta * 100).toFixed(1)}%)`
         )
       } else {
-        const result = await serviceRef.current.translate(inputText, {
+        const result = await serviceRef.current.translateDetailed(inputText, {
           sourceLanguage: sourceLanguage as AITranslatorLanguage,
           targetLanguage,
+          preserveReadingLevel: true,
         })
 
-        setTranslatedText(result)
+        setTranslationResult(result)
         setRecentDetection(null)
         setTranslationStatus('success')
         setTranslationStatusMessage(`Translated ${sourceLabel} → ${targetLabel}`)
-        addLog(`✓ Translation complete (${result.length} characters)`)
+        addLog(
+          `✓ Translation complete (${result.translatedText.length} characters, Δ reading level ${(result.readingLevel.delta * 100).toFixed(1)}%)`
+        )
       }
     } catch (err) {
       const errorMsg = err instanceof Error ? err.message : 'Unknown error'
@@ -340,19 +363,27 @@ export const TranslatorTest = () => {
       setTranslationStatusMessage(`Detecting source language → ${targetLabel}`)
       addLog(`Starting auto-detect and translate to ${targetLanguage}...`)
 
-      const result = await serviceRef.current.detectAndTranslate(inputText, targetLanguage)
+      const result = await serviceRef.current.detectAndTranslate(inputText, targetLanguage, {
+        preserveReadingLevel: true,
+      })
 
-      setAutoDetectResult(result)
+      const detectedLang = result.detectedLanguage ?? result.sourceLanguage
+      const normalizedResult: AutoDetectTranslationResult = {
+        ...result,
+        detectedLanguage: detectedLang,
+      }
+
+      setAutoDetectResult(normalizedResult)
       setRecentDetection({
-        detectedLanguage: result.detectedLanguage,
+        detectedLanguage: detectedLang,
         confidence: result.confidence,
       })
       setTranslationStatus('success')
       setTranslationStatusMessage(
-        `Detected ${getLanguageLabel(result.detectedLanguage)} → ${targetLabel}`
+        `Detected ${getLanguageLabel(detectedLang)} → ${targetLabel}`
       )
       addLog(
-        `✓ Auto-detected ${result.detectedLanguage} (${(result.confidence * 100).toFixed(1)}% confidence) and translated`
+        `✓ Auto-detected ${detectedLang} (${(result.confidence * 100).toFixed(1)}% confidence) and translated (Δ ${(result.readingLevel.delta * 100).toFixed(1)}%)`
       )
     } catch (err) {
       const errorMsg = err instanceof Error ? err.message : 'Unknown error'
@@ -693,17 +724,89 @@ export const TranslatorTest = () => {
           </div>
         </div>
 
-        {translatedText && (
+        {translationResult && (
           <div className="mt-4 rounded-lg border border-neutral-200 bg-neutral-50 p-4">
-            <h3 className="text-sm font-semibold text-neutral-900">
-              Translation Result ({translationResultDirection})
-            </h3>
+            <div className="flex items-start justify-between gap-3">
+              <h3 className="text-sm font-semibold text-neutral-900">
+                Translation Result ({translationResultDirection})
+              </h3>
+              <span
+                className={`text-xs font-semibold ${
+                  translationResult.readingLevel.preserved
+                    ? 'text-green-600'
+                    : 'text-orange-600'
+                }`}
+              >
+                {translationResult.readingLevel.preserved
+                  ? 'Reading level preserved'
+                  : 'Reading level adjusted'}
+              </span>
+            </div>
             <div className="mt-2">
               <pre className="whitespace-pre-wrap text-sm font-mono text-neutral-700">
-                {translatedText}
+                {translationResult.translatedText}
               </pre>
             </div>
-            <div className="mt-2 text-xs text-neutral-500">{translatedText.length} characters</div>
+            <div className="mt-3 grid gap-2 text-xs text-neutral-600 md:grid-cols-2">
+              <div>
+                <span className="font-semibold text-neutral-700">Source:</span>{' '}
+                {formatReadingSummary(translationResult.readingLevel.source)}
+              </div>
+              <div>
+                <span className="font-semibold text-neutral-700">Target:</span>{' '}
+                {formatReadingSummary(translationResult.readingLevel.target)}
+              </div>
+              <div>
+                <span className="font-semibold text-neutral-700">Δ Reading level:</span>{' '}
+                {(translationResult.readingLevel.delta * 100).toFixed(1)}%
+              </div>
+              <div>
+                <span className="font-semibold text-neutral-700">Duration:</span>{' '}
+                {translationResult.durationMs.toLocaleString()} ms
+              </div>
+              <div>
+                <span className="font-semibold text-neutral-700">Chunks processed:</span>{' '}
+                {translationResult.chunks.length}
+              </div>
+              <div>
+                <span className="font-semibold text-neutral-700">Characters:</span>{' '}
+                {translationResult.translatedText.length.toLocaleString()}
+              </div>
+            </div>
+
+            {translationResult.chunks.length > 1 && (
+              <div className="mt-3 rounded-lg border border-neutral-200 bg-white p-3">
+                <h4 className="text-xs font-semibold uppercase tracking-wide text-neutral-500">
+                  Chunk Breakdown
+                </h4>
+                <ul className="mt-2 space-y-1 text-xs text-neutral-600">
+                  {translationResult.chunks.map((chunk) => (
+                    <li key={chunk.index}>
+                      Chunk {chunk.index + 1}: {chunk.sourceLength.toLocaleString()} →{' '}
+                      {chunk.translatedLength.toLocaleString()} characters
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {translationResult.idiomNotes.length > 0 && (
+              <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3">
+                <h4 className="text-xs font-semibold uppercase tracking-wide text-amber-700">
+                  Idiom Notes
+                </h4>
+                <ul className="mt-2 space-y-2 text-xs text-amber-800">
+                  {translationResult.idiomNotes.map((note, idx) => (
+                    <li key={`${note.idiom}-${idx}`}>
+                      <span className="font-semibold text-amber-900">{note.idiom}:</span>{' '}
+                      {note.explanation}
+                      <br />
+                      <span className="text-amber-700">{note.culturalContext}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </div>
         )}
 
@@ -765,22 +868,70 @@ export const TranslatorTest = () => {
 
         {autoDetectResult && (
           <div className="mt-4 rounded-lg border border-green-200 bg-green-50 p-4">
-            <div className="mb-3 flex items-center justify-between">
+            <div className="mb-3 flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between">
               <h3 className="text-sm font-semibold text-neutral-900">Auto-Detect Result:</h3>
-              <span className="text-xs text-neutral-600">
-                Detected:{' '}
-                <strong>
-                  {getLanguageLabel(autoDetectResult.detectedLanguage)} (
-                  {autoDetectResult.detectedLanguage.toUpperCase()})
-                </strong>{' '}
-                {(autoDetectResult.confidence * 100).toFixed(1)}% confidence
-              </span>
+              <div className="text-xs text-neutral-700 sm:text-right">
+                <div>
+                  Detected:{' '}
+                  <strong>
+                    {getLanguageLabel(autoDetectResult.detectedLanguage)} (
+                    {autoDetectResult.detectedLanguage.toUpperCase()})
+                  </strong>{' '}
+                  {(autoDetectResult.confidence * 100).toFixed(1)}% confidence
+                </div>
+                <div>
+                  Reading level:{' '}
+                  {autoDetectResult.readingLevel.preserved ? (
+                    <span className="font-semibold text-green-600">preserved</span>
+                  ) : (
+                    <span className="font-semibold text-orange-600">adjusted</span>
+                  )}
+                  {' · Δ '}
+                  {(autoDetectResult.readingLevel.delta * 100).toFixed(1)}%
+                </div>
+              </div>
             </div>
             <div>
               <pre className="whitespace-pre-wrap text-sm font-mono text-neutral-700">
                 {autoDetectResult.translatedText}
               </pre>
             </div>
+            <div className="mt-3 grid gap-2 text-xs text-neutral-600 md:grid-cols-2">
+              <div>
+                <span className="font-semibold text-neutral-700">Source profile:</span>{' '}
+                {formatReadingSummary(autoDetectResult.readingLevel.source)}
+              </div>
+              <div>
+                <span className="font-semibold text-neutral-700">Target profile:</span>{' '}
+                {formatReadingSummary(autoDetectResult.readingLevel.target)}
+              </div>
+              <div>
+                <span className="font-semibold text-neutral-700">Duration:</span>{' '}
+                {autoDetectResult.durationMs.toLocaleString()} ms
+              </div>
+              <div>
+                <span className="font-semibold text-neutral-700">Chunks processed:</span>{' '}
+                {autoDetectResult.chunks.length}
+              </div>
+            </div>
+
+            {autoDetectResult.idiomNotes.length > 0 && (
+              <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3">
+                <h4 className="text-xs font-semibold uppercase tracking-wide text-amber-700">
+                  Idiom Notes
+                </h4>
+                <ul className="mt-2 space-y-2 text-xs text-amber-800">
+                  {autoDetectResult.idiomNotes.map((note, idx) => (
+                    <li key={`${note.idiom}-${idx}`}>
+                      <span className="font-semibold text-amber-900">{note.idiom}:</span>{' '}
+                      {note.explanation}
+                      <br />
+                      <span className="text-amber-700">{note.culturalContext}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </div>
         )}
       </div>

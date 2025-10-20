@@ -223,7 +223,7 @@ const extractFromPdf = async (
     })
 
     // Extract text from all pages
-    const textPromises = []
+    const textPromises: Array<Promise<string>> = []
     for (let i = 1; i <= pdf.numPages; i++) {
       // Check abort before each page
       if (options?.signal?.aborted) {
@@ -232,10 +232,10 @@ const extractFromPdf = async (
       }
 
       textPromises.push(
-        pdf.getPage(i).then(async (page) => {
+        pdf.getPage(i).then(async (page: pdfjsLib.PDFPageProxy) => {
           const textContent = await page.getTextContent()
           return textContent.items
-            .map((item) => {
+            .map((item: pdfjsLib.TextItem | pdfjsLib.TextMarkedContent) => {
               // Type guard for text items
               if ('str' in item && typeof item.str === 'string') {
                 return item.str

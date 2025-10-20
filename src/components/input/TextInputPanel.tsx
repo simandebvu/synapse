@@ -8,7 +8,7 @@ import { ExampleContentMenu } from './ExampleContentMenu'
 import type { ExampleContent } from '@/constants/exampleContent'
 
 interface TextInputPanelProps {
-  onProcessingComplete?: (result: string) => void
+  onProcessingComplete?: (result: string, originalText: string) => void
   onProcessingError?: (error: Error) => void
   initialText?: string
 }
@@ -135,6 +135,9 @@ export const TextInputPanel = ({ onProcessingComplete, onProcessingError, initia
       return
     }
 
+    // Store the original text before processing
+    const originalTextSnapshot = text
+
     try {
       // Check if rewriter is ready
       if (!rewriter.isReady) {
@@ -146,9 +149,9 @@ export const TextInputPanel = ({ onProcessingComplete, onProcessingError, initia
       setStatus('processing')
       const result = await rewriter.rewrite(text)
 
-      // Success
+      // Success - pass both result and original text
       setStatus('success')
-      onProcessingComplete?.(result)
+      onProcessingComplete?.(result, originalTextSnapshot)
 
       // Reset after a delay
       setTimeout(() => {

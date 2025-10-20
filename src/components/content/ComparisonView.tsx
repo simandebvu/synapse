@@ -1,8 +1,7 @@
 import { useState, useMemo } from 'react'
-import { diffWords } from 'diff'
-import type { Change } from 'diff'
 import { useScrollSync } from '@/hooks/useScrollSync'
 import { COMPARISON_PANEL_MAX_HEIGHT } from '@/constants/layout'
+import { diffWords, countWordsInChange, type TextDiffChange } from '@/lib/utils/textDiff'
 
 export interface ComparisonViewProps {
   /**
@@ -50,8 +49,8 @@ export const ComparisonView = ({
   // Calculate diff using proper LCS algorithm
   const diffResults = useMemo(() => {
     const changes = diffWords(originalText, simplifiedText)
-    const added = changes.filter((c) => c.added).reduce((sum, c) => sum + (c.value.split(/\s+/).length - 1), 0)
-    const removed = changes.filter((c) => c.removed).reduce((sum, c) => sum + (c.value.split(/\s+/).length - 1), 0)
+    const added = changes.filter((c) => c.added).reduce((sum, c) => sum + countWordsInChange(c.value), 0)
+    const removed = changes.filter((c) => c.removed).reduce((sum, c) => sum + countWordsInChange(c.value), 0)
     const changed = added + removed
     return { changes, added, removed, changed }
   }, [originalText, simplifiedText])
@@ -77,7 +76,7 @@ export const ComparisonView = ({
     const originalParts: React.ReactElement[] = []
     const simplifiedParts: React.ReactElement[] = []
 
-    diffResults.changes.forEach((change: Change, idx: number) => {
+    diffResults.changes.forEach((change: TextDiffChange, idx: number) => {
       const key = `${idx}-${change.value.substring(0, 10)}`
 
       if (change.removed) {

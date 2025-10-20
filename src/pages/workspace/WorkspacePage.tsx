@@ -4,17 +4,32 @@ import { FileUploadDropzone } from '@/components/input/FileUploadDropzone'
 import { FileList } from '@/components/input/FileList'
 import { URLInput } from '@/components/content/URLInput'
 import { ExtractedContent } from '@/components/content/ExtractedContent'
+import { FormattedOutput } from '@/components/output'
+import { FormatQuickSelector } from '@/components/workspace/FormatQuickSelector'
 import { useFileUpload } from '@/hooks/useFileUpload'
 import { useContentExtraction } from '@/hooks/useContentExtraction'
+import { loadPreferences, persistPreferences, PreferenceKey } from '@/lib/storage/preferences'
+import type { FormatType } from '@/lib/chrome-ai/types'
 
 type InputMode = 'text' | 'file' | 'url'
 
 export const WorkspacePage = () => {
   const [inputMode, setInputMode] = useState<InputMode>('text')
   const [processedResult, setProcessedResult] = useState<string | null>(null)
+  const [processedResults, setProcessedResults] = useState<Record<FormatType, string> | null>(null)
+  const [streamingResults, setStreamingResults] = useState<Partial<Record<FormatType, string>>>({})
+  const [completedFormats, setCompletedFormats] = useState<Set<FormatType>>(new Set())
+  const [isStreaming, setIsStreaming] = useState(false)
+  const [selectedFormats, setSelectedFormats] = useState<FormatType[]>(['paragraphs'])
   const [processingError, setProcessingError] = useState<Error | null>(null)
   const [extractedText, setExtractedText] = useState<string>('')
   const [textInputKey, setTextInputKey] = useState(0) // Key to force re-render
+
+  // Load format preferences on mount
+  useEffect(() => {
+    const prefs = loadPreferences()
+    setSelectedFormats(prefs.formatSelection || ['paragraphs'])
+  }, [])
 
   // File upload hook
   const fileUpload = useFileUpload({
@@ -32,12 +47,76 @@ export const WorkspacePage = () => {
 
   const handleProcessingComplete = (result: string) => {
     setProcessedResult(result)
+    setProcessedResults(null)
     setProcessingError(null)
+  }
+
+  const handleMultiFormatComplete = (results: Record<FormatType, string>) => {
+    setProcessedResults(results)
+    setProcessedResult(null)
+    setProcessingError(null)
+    setIsStreaming(false)
+    setStreamingResults({})
+    setCompletedFormats(new Set())
+  }
+
+  const handleStreamingUpdate = (format: FormatType, content: string, isComplete: boolean) => {
+    setIsStreaming(true)
+
+    // Update streaming results
+    setStreamingResults((prev) => ({
+      ...prev,
+      [format]: content,
+    }))
+
+    // Mark format as complete
+    if (isComplete) {
+      setCompletedFormats((prev) => new Set([...prev, format]))
+
+      // Check if all formats are complete
+      const allComplete = selectedFormats.every(
+        (f) => f === format || completedFormats.has(f)
+      )
+
+      if (allComplete) {
+        // All formats done - move to final results
+        const finalResults: Record<FormatType, string> = {} as Record<FormatType, string>
+        selectedFormats.forEach((f) => {
+          finalResults[f] = (f === format ? content : streamingResults[f]) || ''
+        })
+        setProcessedResults(finalResults)
+        setIsStreaming(false)
+        setStreamingResults({})
+        setCompletedFormats(new Set())
+      }
+    }
   }
 
   const handleProcessingError = (error: Error) => {
     setProcessingError(error)
     setProcessedResult(null)
+    setProcessedResults(null)
+    setIsStreaming(false)
+    setStreamingResults({})
+    setCompletedFormats(new Set())
+  }
+
+  const handleCopyFormat = (_format: FormatType, _content: string) => {
+    // Copy is already handled by FormatSection component
+    // This callback is just for tracking/analytics if needed in the future
+  }
+
+  const handleClearResults = () => {
+    setProcessedResult(null)
+    setProcessedResults(null)
+  }
+
+  const handleFormatChange = (formats: FormatType[]) => {
+    setSelectedFormats(formats)
+    // Save to localStorage
+    persistPreferences({
+      [PreferenceKey.FormatSelection]: formats,
+    })
   }
 
   const handleFilesSelected = (files: FileList) => {
@@ -179,8 +258,11 @@ export const WorkspacePage = () => {
             <TextInputPanel
               key={textInputKey}
               onProcessingComplete={handleProcessingComplete}
+              onMultiFormatComplete={handleMultiFormatComplete}
+              onStreamingUpdate={handleStreamingUpdate}
               onProcessingError={handleProcessingError}
               initialText={extractedText}
+              selectedFormats={selectedFormats}
             />
           ) : inputMode === 'file' ? (
             <div className="grid gap-6">
@@ -399,8 +481,32 @@ export const WorkspacePage = () => {
               </p>
             </div>
 
+            {/* Format quick selector */}
+            <FormatQuickSelector
+              selectedFormats={selectedFormats}
+              onChangeFormats={handleFormatChange}
+            />
+
             {/* Output content */}
-            {processedResult ? (
+            {isStreaming || Object.keys(streamingResults).length > 0 ? (
+              // Show streaming results
+              <FormattedOutput
+                results={streamingResults}
+                formats={selectedFormats}
+                isLoading={new Map(
+                  selectedFormats.map((f) => [f, !completedFormats.has(f)])
+                )}
+                onCopy={handleCopyFormat}
+                onClear={handleClearResults}
+              />
+            ) : processedResults ? (
+              <FormattedOutput
+                results={processedResults}
+                formats={selectedFormats}
+                onCopy={handleCopyFormat}
+                onClear={handleClearResults}
+              />
+            ) : processedResult ? (
               <div className="grid gap-4">
                 <div className="rounded-xl border border-neutral-200 bg-neutral-50 p-4">
                   <pre className="whitespace-pre-wrap font-sans text-sm text-neutral-900">
@@ -436,7 +542,7 @@ export const WorkspacePage = () => {
 
                   <button
                     type="button"
-                    onClick={() => setProcessedResult(null)}
+                    onClick={handleClearResults}
                     className="flex items-center gap-2 rounded-xl border border-neutral-300 px-4 py-2.5 text-sm font-medium text-neutral-700 transition hover:border-neutral-400 hover:bg-neutral-50"
                   >
                     <svg

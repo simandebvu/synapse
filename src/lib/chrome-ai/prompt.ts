@@ -115,6 +115,13 @@ export const createSession = async (
       throw new PromptError(ErrorMessages.Prompt.notSupported(), 'NOT_SUPPORTED')
     }
 
+    if (availability === 'downloadable') {
+      throw new PromptError(
+        'Model is not yet downloaded. Please wait for the download to complete.',
+        'MODEL_NOT_READY'
+      )
+    }
+
     const session = await LanguageModel.create(options)
 
     return session
@@ -140,6 +147,9 @@ export const createSession = async (
       throw abortError
     }
 
+    // Log the actual error for debugging
+    console.error('[Prompt API] Session creation failed:', error)
+
     const wrappedError = new PromptError(
       ErrorMessages.Prompt.initFailed('create session'),
       'INITIALIZATION_FAILED',
@@ -147,7 +157,7 @@ export const createSession = async (
     )
     reportError({
       error: wrappedError,
-      context: { operation: 'createSession', options },
+      context: { operation: 'createSession', options, originalError: error },
       severity: 'error',
       source: 'chrome-ai:prompt',
     })

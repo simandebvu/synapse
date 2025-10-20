@@ -2,9 +2,10 @@
 
 /**
  * Availability states for Chrome AI APIs
+ * Note: Some APIs use 'readily' and some use 'available' for ready-to-use status
  * @see https://developer.chrome.com/docs/ai/rewriter-api
  */
-export type AICapabilityAvailability = 'unavailable' | 'available' | 'downloadable'
+export type AICapabilityAvailability = 'unavailable' | 'available' | 'readily' | 'downloadable'
 
 // Rewriter API Types
 export type AIRewriterTone = 'more-formal' | 'as-is' | 'more-casual'
@@ -605,6 +606,7 @@ export type TranslatorErrorCode =
  * Error code semantics:
  * - **NOT_AVAILABLE**: API exists in browser but cannot be initialized (needs flags enabled or model download)
  * - **NOT_SUPPORTED**: API doesn't exist in current browser/version (wrong browser or version too old)
+ * - **MODEL_NOT_READY**: Model is downloading or not yet ready to use
  * - **INITIALIZATION_FAILED**: API available but session creation failed (runtime error, invalid options)
  * - **PROMPT_FAILED**: Prompt operation failed during execution (processing error, context too long, safety filters)
  * - **ABORTED**: Operation was cancelled by user via AbortSignal
@@ -616,6 +618,7 @@ export type TranslatorErrorCode =
 export type PromptErrorCode =
   | 'NOT_AVAILABLE'
   | 'NOT_SUPPORTED'
+  | 'MODEL_NOT_READY'
   | 'INITIALIZATION_FAILED'
   | 'PROMPT_FAILED'
   | 'ABORTED'

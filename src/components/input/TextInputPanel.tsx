@@ -1,21 +1,33 @@
 import { useRef, useEffect, useState } from 'react'
 import { useTextInput } from '@/hooks/useTextInput'
-import { useRewriter } from '@/hooks/useRewriter'
+import { useFormatTransform } from '@/hooks/useFormatTransform'
 import { CharacterCounter } from './CharacterCounter'
 import { ValidationMessage } from './ValidationMessage'
 import { StatusIndicator } from './StatusIndicator'
 import { ExampleContentMenu } from './ExampleContentMenu'
+import { loadPreferences } from '@/lib/storage/preferences'
 import type { ExampleContent } from '@/constants/exampleContent'
+import type { FormatType } from '@/lib/chrome-ai/types'
 
 interface TextInputPanelProps {
   onProcessingComplete?: (result: string) => void
+  onMultiFormatComplete?: (results: Record<FormatType, string>) => void
+  onStreamingUpdate?: (format: FormatType, content: string, isComplete: boolean) => void
   onProcessingError?: (error: Error) => void
   initialText?: string
+  selectedFormats?: FormatType[]
 }
 
-export const TextInputPanel = ({ onProcessingComplete, onProcessingError, initialText = '' }: TextInputPanelProps) => {
+export const TextInputPanel = ({
+  onProcessingComplete,
+  onStreamingUpdate,
+  onProcessingError,
+  initialText = '',
+  selectedFormats: propSelectedFormats,
+}: TextInputPanelProps) => {
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const [showClearConfirm, setShowClearConfirm] = useState(false)
+  const [selectedFormats, setSelectedFormats] = useState<FormatType[]>(['paragraphs'])
 
   // Text input hook
   const {
@@ -36,6 +48,22 @@ export const TextInputPanel = ({ onProcessingComplete, onProcessingError, initia
     initialText,
   })
 
+  // Load format preferences on mount
+  useEffect(() => {
+    if (!propSelectedFormats) {
+      const prefs = loadPreferences()
+      setSelectedFormats(prefs.formatSelection || ['paragraphs'])
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // Update selected formats when prop changes
+  useEffect(() => {
+    if (propSelectedFormats) {
+      setSelectedFormats(propSelectedFormats)
+    }
+  }, [propSelectedFormats])
+
   // Update text when initialText changes (from file extraction)
   useEffect(() => {
     if (initialText && initialText.length > 0) {
@@ -44,12 +72,9 @@ export const TextInputPanel = ({ onProcessingComplete, onProcessingError, initia
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialText])
 
-  // Rewriter hook - auto-initialize
-  const rewriter = useRewriter(true, {
-    tone: 'as-is',
-    format: 'as-is',
-    length: 'as-is',
-    language: 'en',
+  // Format transform hook - auto-initialize with reading level
+  const formatTransform = useFormatTransform(true, {
+    readingLevel: loadPreferences().readingLevel || undefined,
   })
 
   // Handle paste event
@@ -136,19 +161,47 @@ export const TextInputPanel = ({ onProcessingComplete, onProcessingError, initia
     }
 
     try {
-      // Check if rewriter is ready
-      if (!rewriter.isReady) {
+      // Check if format transform service is ready
+      if (!formatTransform.isReady) {
         setStatus('initializing')
-        await rewriter.initialize()
+        await formatTransform.initialize({
+          readingLevel: loadPreferences().readingLevel || undefined,
+        })
       }
 
-      // Start rewriting
+      // Start transformation
       setStatus('processing')
-      const result = await rewriter.rewrite(text)
 
-      // Success
-      setStatus('success')
-      onProcessingComplete?.(result)
+      if (selectedFormats.length === 1) {
+        // Single format - use legacy callback (non-streaming for simplicity)
+        const result = await formatTransform.transformToFormat(
+          text,
+          selectedFormats[0],
+          {
+            readingLevel: loadPreferences().readingLevel || undefined,
+          }
+        )
+
+        // Success
+        setStatus('success')
+        onProcessingComplete?.(result)
+      } else {
+        // Multiple formats - use streaming for better UX
+        await formatTransform.transformToMultipleFormatsStreaming(
+          text,
+          selectedFormats,
+          (format, content, isComplete) => {
+            // Pass streaming updates to parent
+            onStreamingUpdate?.(format, content, isComplete)
+          },
+          {
+            readingLevel: loadPreferences().readingLevel || undefined,
+          }
+        )
+
+        // Success
+        setStatus('success')
+      }
 
       // Reset after a delay
       setTimeout(() => {
@@ -197,6 +250,90 @@ export const TextInputPanel = ({ onProcessingComplete, onProcessingError, initia
         <ExampleContentMenu onSelectExample={handleExampleSelect} disabled={isDisabled} />
       </div>
 
+      {/* API Setup Banner */}
+      {formatTransform.availability === 'unavailable' && (
+        <div className="rounded-xl border border-orange-200 bg-orange-50 p-4">
+          <div className="flex items-start gap-3">
+            <svg
+              className="mt-0.5 h-5 w-5 flex-shrink-0 text-orange-600"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
+              />
+            </svg>
+            <div className="flex-1">
+              <p className="font-semibold text-orange-900">Chrome Prompt API Not Available</p>
+              <p className="mt-1 text-sm text-orange-800">
+                To use content restructuring, you need to enable Chrome's built-in AI:
+              </p>
+              <ol className="mt-2 space-y-1 text-sm text-orange-800">
+                <li>1. Go to <code className="rounded bg-orange-100 px-1 py-0.5 font-mono text-xs">chrome://flags/#optimization-guide-on-device-model</code></li>
+                <li>2. Set it to <strong>Enabled BypassPerfRequirement</strong></li>
+                <li>3. Go to <code className="rounded bg-orange-100 px-1 py-0.5 font-mono text-xs">chrome://flags/#prompt-api-for-gemini-nano</code></li>
+                <li>4. Set it to <strong>Enabled</strong></li>
+                <li>5. Restart Chrome</li>
+              </ol>
+              <a
+                href="https://developer.chrome.com/docs/ai/get-started"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-orange-700 hover:text-orange-800 hover:underline"
+              >
+                View setup guide
+                <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"
+                  />
+                </svg>
+              </a>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Downloading Banner */}
+      {formatTransform.availability === 'downloadable' && !formatTransform.isReady && (
+        <div className="rounded-xl border border-blue-200 bg-blue-50 p-4">
+          <div className="flex items-start gap-3">
+            <svg
+              className="mt-0.5 h-5 w-5 flex-shrink-0 animate-spin text-blue-600"
+              fill="none"
+              viewBox="0 0 24 24"
+            >
+              <circle
+                className="opacity-25"
+                cx="12"
+                cy="12"
+                r="10"
+                stroke="currentColor"
+                strokeWidth="4"
+              />
+              <path
+                className="opacity-75"
+                fill="currentColor"
+                d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+              />
+            </svg>
+            <div className="flex-1">
+              <p className="font-semibold text-blue-900">Downloading Gemini Nano Model</p>
+              <p className="mt-1 text-sm text-blue-800">
+                The AI model is being downloaded to your device. This happens once and takes a few minutes.
+                You can continue using other features while it downloads.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Textarea */}
       <div className="grid gap-3">
         <textarea
@@ -233,8 +370,8 @@ export const TextInputPanel = ({ onProcessingComplete, onProcessingError, initia
         status={status}
         elapsedTime={elapsedTime || undefined}
         message={
-          status === 'error' && rewriter.error
-            ? rewriter.error.message
+          status === 'error' && formatTransform.error
+            ? formatTransform.error.message
             : undefined
         }
       />
@@ -245,8 +382,18 @@ export const TextInputPanel = ({ onProcessingComplete, onProcessingError, initia
         <button
           type="button"
           onClick={handleSubmit}
-          disabled={isDisabled || !text || (validation !== null && !validation.isValid)}
+          disabled={
+            isDisabled ||
+            !text ||
+            (validation !== null && !validation.isValid) ||
+            !formatTransform.isReady
+          }
           className="flex items-center gap-2 rounded-xl bg-primary-600 px-6 py-3 text-sm font-semibold text-white shadow-soft transition hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-primary-600"
+          title={
+            !formatTransform.isReady
+              ? 'Prompt API is not ready. Please enable it in chrome://flags'
+              : undefined
+          }
         >
           <svg
             className="h-5 w-5"
@@ -311,26 +458,79 @@ export const TextInputPanel = ({ onProcessingComplete, onProcessingError, initia
         )}
 
         {/* API Status */}
-        {!rewriter.isReady && (
-          <div className="ml-auto flex items-center gap-2 text-sm text-neutral-600">
-            <span
-              className={`h-2.5 w-2.5 rounded-full ${
-                rewriter.availability === 'available'
-                  ? 'bg-green-500'
-                  : rewriter.availability === 'downloadable'
-                    ? 'bg-yellow-500'
-                    : 'bg-red-500'
-              }`}
-              aria-hidden="true"
-            />
-            <span>
-              Rewriter API:{' '}
-              {rewriter.availability === 'available'
-                ? 'Ready'
-                : rewriter.availability === 'downloadable'
-                  ? 'Downloading...'
-                  : 'Unavailable'}
-            </span>
+        {!formatTransform.isReady && (
+          <div className="ml-auto flex flex-col items-end gap-1">
+            <div className="flex items-center gap-2 text-sm text-neutral-600">
+              <span
+                className={`h-2.5 w-2.5 rounded-full ${
+                  formatTransform.availability === 'available' || formatTransform.availability === 'readily'
+                    ? 'bg-green-500'
+                    : formatTransform.availability === 'downloadable'
+                      ? 'bg-yellow-500 animate-pulse'
+                      : 'bg-red-500'
+                }`}
+                aria-hidden="true"
+              />
+              <span>
+                Prompt API:{' '}
+                {formatTransform.availability === 'available' || formatTransform.availability === 'readily'
+                  ? 'Ready'
+                  : formatTransform.availability === 'downloadable'
+                    ? 'Downloading model...'
+                    : 'Unavailable'}
+              </span>
+            </div>
+
+            {/* Download progress bar */}
+            {formatTransform.availability === 'downloadable' && (
+              <div className="w-56">
+                {formatTransform.downloadProgress ? (
+                  // Show actual progress if available
+                  <>
+                    <div className="flex items-center justify-between text-xs text-neutral-500">
+                      <span>
+                        {((formatTransform.downloadProgress.loaded / formatTransform.downloadProgress.total) * 100).toFixed(0)}%
+                      </span>
+                      <span>
+                        {(formatTransform.downloadProgress.loaded / 1024 / 1024).toFixed(1)} MB / {(formatTransform.downloadProgress.total / 1024 / 1024).toFixed(1)} MB
+                      </span>
+                    </div>
+                    <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-neutral-200">
+                      <div
+                        className="h-full bg-primary-600 transition-all duration-300"
+                        style={{
+                          width: `${(formatTransform.downloadProgress.loaded / formatTransform.downloadProgress.total) * 100}%`,
+                        }}
+                      />
+                    </div>
+                  </>
+                ) : (
+                  // Show indeterminate progress if no progress data available
+                  <>
+                    <div className="text-xs text-neutral-500">
+                      Downloading model... (typically ~2-3 GB, may take a few minutes)
+                    </div>
+                    <div className="relative mt-1 h-2 w-full overflow-hidden rounded-full bg-neutral-200">
+                      <div className="absolute h-full w-full">
+                        <div className="h-full w-1/3 animate-pulse bg-primary-600" />
+                      </div>
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
+
+            {/* Help text for unavailable status */}
+            {formatTransform.availability === 'unavailable' && (
+              <a
+                href="chrome://flags/#optimization-guide-on-device-model"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-xs text-primary-600 hover:text-primary-700 hover:underline"
+              >
+                Enable in chrome://flags
+              </a>
+            )}
           </div>
         )}
       </div>

@@ -5,6 +5,8 @@ export interface DiffChange {
   removed?: boolean
 }
 
+export type TextDiffChange = DiffChange
+
 const tokenize = (input: string): string[] => {
   if (!input) {
     return []
@@ -12,6 +14,48 @@ const tokenize = (input: string): string[] => {
 
   const matches = input.match(/(\s+|\S+)/g)
   return matches ?? []
+}
+
+const pushSegment = (
+  changes: DiffChange[],
+  segment: string,
+  kind: 'common' | 'added' | 'removed',
+) => {
+  if (!segment) {
+    return
+  }
+
+  const last = changes[changes.length - 1]
+  const incrementCount = (current: DiffChange) => {
+    current.count = (current.count ?? 0) + 1
+  }
+
+  if (kind === 'common') {
+    if (last && !last.added && !last.removed) {
+      last.value += segment
+      incrementCount(last)
+    } else {
+      changes.push({ value: segment, count: 1 })
+    }
+    return
+  }
+
+  if (kind === 'added') {
+    if (last && last.added) {
+      last.value += segment
+      incrementCount(last)
+    } else {
+      changes.push({ value: segment, added: true, count: 1 })
+    }
+    return
+  }
+
+  if (last && last.removed) {
+    last.value += segment
+    incrementCount(last)
+  } else {
+    changes.push({ value: segment, removed: true, count: 1 })
+  }
 }
 
 /**
@@ -30,7 +74,7 @@ export const diffWords = (original: string, updated: string): DiffChange[] => {
   const updatedLength = updatedTokens.length
 
   const lcs: number[][] = Array.from({ length: originalLength + 1 }, () =>
-    Array(updatedLength + 1).fill(0)
+    Array(updatedLength + 1).fill(0),
   )
 
   for (let i = originalLength - 1; i >= 0; i--) {
@@ -44,70 +88,40 @@ export const diffWords = (original: string, updated: string): DiffChange[] => {
   }
 
   const changes: DiffChange[] = []
-  const pushSegment = (segment: string, kind: 'common' | 'added' | 'removed') => {
-    if (!segment) {
-      return
-    }
-
-    const last = changes[changes.length - 1]
-    const incrementCount = (current: DiffChange) => {
-      current.count = (current.count ?? 0) + 1
-    }
-
-    if (kind === 'common') {
-      if (last && !last.added && !last.removed) {
-        last.value += segment
-        incrementCount(last)
-      } else {
-        changes.push({ value: segment, count: 1 })
-      }
-      return
-    }
-
-    if (kind === 'added') {
-      if (last && last.added) {
-        last.value += segment
-        incrementCount(last)
-      } else {
-        changes.push({ value: segment, added: true, count: 1 })
-      }
-      return
-    }
-
-    if (last && last.removed) {
-      last.value += segment
-      incrementCount(last)
-    } else {
-      changes.push({ value: segment, removed: true, count: 1 })
-    }
-  }
-
   let i = 0
   let j = 0
 
   while (i < originalLength && j < updatedLength) {
     if (originalTokens[i] === updatedTokens[j]) {
-      pushSegment(originalTokens[i], 'common')
+      pushSegment(changes, originalTokens[i], 'common')
       i++
       j++
     } else if (lcs[i + 1][j] >= lcs[i][j + 1]) {
-      pushSegment(originalTokens[i], 'removed')
+      pushSegment(changes, originalTokens[i], 'removed')
       i++
     } else {
-      pushSegment(updatedTokens[j], 'added')
+      pushSegment(changes, updatedTokens[j], 'added')
       j++
     }
   }
 
   while (i < originalLength) {
-    pushSegment(originalTokens[i], 'removed')
+    pushSegment(changes, originalTokens[i], 'removed')
     i++
   }
 
   while (j < updatedLength) {
-    pushSegment(updatedTokens[j], 'added')
+    pushSegment(changes, updatedTokens[j], 'added')
     j++
   }
 
   return changes
+}
+
+export const countWordsInChange = (value: string): number => {
+  const trimmed = value.trim()
+  if (!trimmed) {
+    return 0
+  }
+  return trimmed.split(/\s+/).length
 }

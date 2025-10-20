@@ -19,6 +19,11 @@ import {
 
 const FAVORITES_STORAGE_KEY = 'translator:favorites'
 
+type AutoDetectTranslationResult = TranslationResult & {
+  confidence: number
+  detectedLanguage: AITranslatorLanguage
+}
+
 const getDefaultFavoriteLanguages = (): AITranslatorLanguage[] => {
   const availableCodes = new Set(LANGUAGE_OPTIONS.map((language) => language.code))
   return DEFAULT_FAVORITE_LANGUAGE_CODES.filter((code) =>
@@ -48,9 +53,9 @@ export const TranslatorTest = () => {
   )
   const [error, setError] = useState<string | null>(null)
   const [logs, setLogs] = useState<string[]>([])
-  const [autoDetectResult, setAutoDetectResult] = useState<
-    (TranslationResult & { confidence: number }) | null
-  >(null)
+  const [autoDetectResult, setAutoDetectResult] = useState<AutoDetectTranslationResult | null>(
+    null
+  )
   const [translationStatus, setTranslationStatus] = useState<ProcessingStatus>('idle')
   const [translationStatusMessage, setTranslationStatusMessage] = useState<string>()
   const [translationDuration, setTranslationDuration] = useState<number>(0)
@@ -228,8 +233,12 @@ export const TranslatorTest = () => {
         })
 
         const detectedLang = result.detectedLanguage ?? result.sourceLanguage
+        const normalizedResult: AutoDetectTranslationResult = {
+          ...result,
+          detectedLanguage: detectedLang,
+        }
 
-        setTranslationResult(result)
+        setTranslationResult(normalizedResult)
         setRecentDetection({
           detectedLanguage: detectedLang,
           confidence: result.confidence,
@@ -358,17 +367,23 @@ export const TranslatorTest = () => {
         preserveReadingLevel: true,
       })
 
-      setAutoDetectResult(result)
+      const detectedLang = result.detectedLanguage ?? result.sourceLanguage
+      const normalizedResult: AutoDetectTranslationResult = {
+        ...result,
+        detectedLanguage: detectedLang,
+      }
+
+      setAutoDetectResult(normalizedResult)
       setRecentDetection({
-        detectedLanguage: result.detectedLanguage,
+        detectedLanguage: detectedLang,
         confidence: result.confidence,
       })
       setTranslationStatus('success')
       setTranslationStatusMessage(
-        `Detected ${getLanguageLabel(result.detectedLanguage)} → ${targetLabel}`
+        `Detected ${getLanguageLabel(detectedLang)} → ${targetLabel}`
       )
       addLog(
-        `✓ Auto-detected ${result.detectedLanguage} (${(result.confidence * 100).toFixed(1)}% confidence) and translated (Δ ${(result.readingLevel.delta * 100).toFixed(1)}%)`
+        `✓ Auto-detected ${detectedLang} (${(result.confidence * 100).toFixed(1)}% confidence) and translated (Δ ${(result.readingLevel.delta * 100).toFixed(1)}%)`
       )
     } catch (err) {
       const errorMsg = err instanceof Error ? err.message : 'Unknown error'

@@ -292,6 +292,16 @@ export interface AIPromptMultimodalContent {
    * Content data (text string or data URL for media)
    */
   data: string
+
+  /**
+   * Optional MIME type for media content (e.g., 'image/png')
+   */
+  mimeType?: string
+
+  /**
+   * Optional human-readable description or note for context
+   */
+  description?: string
 }
 
 export interface AIExpectedInput {
@@ -557,6 +567,132 @@ export interface ReadingLevelConfig {
    * Optional soft limit for the maximum sentence length we aim for at this level.
    */
   maxSentenceLength?: number
+}
+
+// Image Analysis Types
+
+export interface PromptImageInput {
+  /**
+   * Developer-provided identifier for correlating results
+   */
+  id: string
+
+  /**
+   * Image payload as a data URL (base64) or remote URL
+   */
+  data: string
+
+  /**
+   * Optional MIME type (e.g., 'image/png')
+   */
+  mimeType?: string
+
+  /**
+   * Optional hint describing the image source or context
+   */
+  description?: string
+
+  /**
+   * Original filename for reference
+   */
+  filename?: string
+
+  /**
+   * Existing alt text captured alongside the image (if any)
+   */
+  existingAltText?: string
+}
+
+export interface ImageAnalysisOptions {
+  /**
+   * Target reading level for natural language descriptions
+   * Defaults to 'adult'
+   */
+  readingLevel?: ReadingLevel
+
+  /**
+   * Additional context shared across all images in the batch
+   */
+  additionalContext?: string
+
+  /**
+   * Optional focused instructions (e.g., 'ocr', 'chart', 'accessibility')
+   */
+  focusHints?: string[]
+
+  /**
+   * Maximum processing time per batch in milliseconds (default: 10000)
+   */
+  maxProcessingTimeMs?: number
+}
+
+export interface ImageAnalysisResult {
+  /**
+   * Identifier echoed from the corresponding PromptImageInput
+   */
+  id: string
+
+  /**
+   * Alt text suitable for the selected reading level
+   */
+  altText: string
+
+  /**
+   * Plain-language summary capturing key visual details
+   */
+  summary: string
+
+  /**
+   * Target reading level used when generating descriptions
+   */
+  readingLevel: ReadingLevel
+
+  /**
+   * OCR-style extracted text (empty string when none detected)
+   */
+  extractedText: string
+
+  /**
+   * Explanation tailored to charts or diagrams (empty string if not applicable)
+   */
+  chartExplanation: string
+
+  /**
+   * Optional categorical tags inferred from the image
+   */
+  tags?: string[]
+
+  /**
+   * Optional warnings or follow-up actions surfaced by the model
+   */
+  warnings?: string[]
+}
+
+export interface ImageAnalysisBatchResult {
+  /**
+   * Per-image analysis results
+   */
+  results: ImageAnalysisResult[]
+
+  /**
+   * Reading level that guided generation (may fall back to default)
+   */
+  readingLevel: ReadingLevel
+
+  /**
+   * Total number of images processed
+   */
+  totalImages: number
+
+  /**
+   * Raw JSON payload returned by the model (for debugging/auditing)
+   */
+  rawResponse: string
+
+  /**
+   * Overall processing latency in milliseconds (if measurable)
+   */
+  processingTimeMs?: number
 }
 
 // Content Restructuring Format Types

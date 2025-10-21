@@ -19,6 +19,8 @@ import type {
   AIPromptOptions,
   AILanguageModelParams,
   AIModelDownloadProgress,
+  AIExpectedInput,
+  AIExpectedOutput,
 } from '../types'
 
 export interface PromptServiceConfig {
@@ -61,6 +63,16 @@ export interface PromptServiceConfig {
    * Callback receives download progress updates
    */
   monitor?: (progress: AIModelDownloadProgress) => void
+
+  /**
+   * Expected input modalities and languages for the session
+   */
+  expectedInputs?: AIExpectedInput[]
+
+  /**
+   * Expected output configuration (language/schema)
+   */
+  expectedOutputs?: AIExpectedOutput
 }
 
 export interface PromptInput {
@@ -105,14 +117,17 @@ export interface PromptInput {
  */
 export class PromptService {
   private config: Required<
-    Omit<PromptServiceConfig, 'initialPrompts' | 'temperature' | 'topK' | 'monitor'>
+    Omit<
+      PromptServiceConfig,
+      'initialPrompts' | 'temperature' | 'topK' | 'monitor' | 'expectedInputs' | 'expectedOutputs'
+    >
   >
   private session: AILanguageModelSession | null = null
   private isInitialized = false
   private conversationHistory: AIPromptMessage[] = []
   private sessionConfig: Pick<
     PromptServiceConfig,
-    'initialPrompts' | 'temperature' | 'topK' | 'monitor'
+    'initialPrompts' | 'temperature' | 'topK' | 'monitor' | 'expectedInputs' | 'expectedOutputs'
   >
 
   constructor(config: PromptServiceConfig = {}) {
@@ -127,6 +142,8 @@ export class PromptService {
       temperature: config.temperature,
       topK: config.topK,
       monitor: config.monitor,
+      expectedInputs: config.expectedInputs,
+      expectedOutputs: config.expectedOutputs,
     }
   }
 
@@ -143,6 +160,8 @@ export class PromptService {
         initialPrompts: this.sessionConfig.initialPrompts,
         temperature: this.sessionConfig.temperature,
         topK: this.sessionConfig.topK,
+        expectedInputs: this.sessionConfig.expectedInputs,
+        expectedOutputs: this.sessionConfig.expectedOutputs,
       }
 
       // Add monitor if provided
@@ -346,7 +365,17 @@ export class PromptService {
       const clonedSession = await cloneSession(this.session)
 
       // Create a new service instance with the cloned session
-      const clonedService = new PromptService(this.config)
+      const clonedService = new PromptService({
+        enableRetry: this.config.enableRetry,
+        retryOptions: this.config.retryOptions,
+        enableValidation: this.config.enableValidation,
+        initialPrompts: this.sessionConfig.initialPrompts,
+        temperature: this.sessionConfig.temperature,
+        topK: this.sessionConfig.topK,
+        monitor: this.sessionConfig.monitor,
+        expectedInputs: this.sessionConfig.expectedInputs,
+        expectedOutputs: this.sessionConfig.expectedOutputs,
+      })
       clonedService.session = clonedSession
       clonedService.isInitialized = true
       clonedService.conversationHistory = [...this.conversationHistory]

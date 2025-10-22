@@ -7,12 +7,13 @@ import { ExtractedContent } from '@/components/content/ExtractedContent'
 import { FormattedOutput } from '@/components/output'
 import { FormatQuickSelector } from '@/components/workspace/FormatQuickSelector'
 import { ComparisonView } from '@/components/content/ComparisonView'
+import { WritingEnhancementPanel } from '@/components/writing/WritingEnhancementPanel'
 import { useFileUpload } from '@/hooks/useFileUpload'
 import { useContentExtraction } from '@/hooks/useContentExtraction'
 import { loadPreferences, persistPreferences, PreferenceKey } from '@/lib/storage/preferences'
 import type { FormatType } from '@/lib/chrome-ai/types'
 
-type InputMode = 'text' | 'file' | 'url'
+type InputMode = 'text' | 'file' | 'url' | 'writing-enhancement'
 type ViewMode = 'output' | 'comparison'
 
 export const WorkspacePage = () => {
@@ -270,14 +271,56 @@ export const WorkspacePage = () => {
               URL Extraction
             </span>
           </button>
+          <button
+            type="button"
+            onClick={() => {
+              if (inputMode !== 'writing-enhancement') {
+                setProcessedResult(null)
+                setOriginalText('')
+                setViewMode('output')
+              }
+              setInputMode('writing-enhancement')
+            }}
+            className={`flex-1 rounded-lg px-4 py-2 text-sm font-semibold transition ${
+              inputMode === 'writing-enhancement'
+                ? 'bg-primary-600 text-white shadow-sm'
+                : 'text-neutral-600 hover:bg-neutral-50 hover:text-neutral-900'
+            }`}
+          >
+            <span className="flex items-center justify-center gap-2">
+              <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
+                />
+              </svg>
+              Writing Enhancement
+            </span>
+          </button>
         </div>
       </section>
 
       {/* Main content grid */}
-      <div className="grid gap-8 lg:grid-cols-2">
-        {/* Input panel */}
+      {inputMode === 'writing-enhancement' ? (
+        // Full-width writing enhancement panel
         <section className="rounded-3xl border border-neutral-200 bg-white p-8 shadow-soft">
-          {inputMode === 'text' ? (
+          <div className="mb-6">
+            <h2 className="font-display text-2xl font-semibold text-neutral-900">
+              Writing Enhancement
+            </h2>
+            <p className="mt-1 text-sm text-neutral-600">
+              Improve your writing with AI-powered grammar correction, tone adjustment, and suggestions
+            </p>
+          </div>
+          <WritingEnhancementPanel />
+        </section>
+      ) : (
+        <div className="grid gap-8 lg:grid-cols-2">
+          {/* Input panel */}
+          <section className="rounded-3xl border border-neutral-200 bg-white p-8 shadow-soft">
+            {inputMode === 'text' ? (
             <TextInputPanel
               key={textInputKey}
               onProcessingComplete={handleProcessingComplete}
@@ -680,32 +723,34 @@ export const WorkspacePage = () => {
             </div>
           </div>
         </section>
-      </div>
+        </div>
+      )}
 
       {/* Info section */}
-      <section className="rounded-2xl border border-dashed border-primary-200 bg-primary-50/50 p-6">
-        <div className="flex items-start gap-4">
-          <div className="rounded-lg bg-primary-100 p-2">
-            <svg
-              className="h-5 w-5 text-primary-600"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              aria-hidden="true"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-              />
-            </svg>
-          </div>
-          <div className="flex-1">
-            <h3 className="font-semibold text-neutral-900">
-              {inputMode === 'text' ? 'Keyboard shortcuts' : inputMode === 'file' ? 'Supported formats' : 'Note about CORS'}
-            </h3>
-            {inputMode === 'text' ? (
+      {inputMode !== 'writing-enhancement' && (
+        <section className="rounded-2xl border border-dashed border-primary-200 bg-primary-50/50 p-6">
+          <div className="flex items-start gap-4">
+            <div className="rounded-lg bg-primary-100 p-2">
+              <svg
+                className="h-5 w-5 text-primary-600"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                aria-hidden="true"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+                />
+              </svg>
+            </div>
+            <div className="flex-1">
+              <h3 className="font-semibold text-neutral-900">
+                {inputMode === 'text' ? 'Keyboard shortcuts' : inputMode === 'file' ? 'Supported formats' : 'Note about CORS'}
+              </h3>
+              {inputMode === 'text' ? (
               <div className="mt-2 grid gap-2 text-sm text-neutral-700 sm:grid-cols-2">
                 <div className="flex items-center gap-2">
                   <kbd className="rounded bg-white px-2 py-1 font-mono text-xs shadow-sm">
@@ -731,9 +776,10 @@ export const WorkspacePage = () => {
                 extension that enables CORS.
               </p>
             )}
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
     </div>
   )
 }

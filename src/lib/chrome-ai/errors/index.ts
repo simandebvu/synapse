@@ -26,5 +26,27 @@ export {
   isPromptAbortError,
 } from './promptErrorGuards'
 
+// Writer Errors
+export { WriterError } from './WriterError.js'
+export {
+  isWriterError,
+  hasWriterErrorCode,
+  isRetryableWriterError,
+  isWriterAbortError,
+  getWriterErrorMessage,
+  toWriterError,
+} from './writerErrorGuards'
+
+// Proofreader Errors
+export { ProofreaderError } from './ProofreaderError.js'
+export {
+  isProofreaderError,
+  hasProofreaderErrorCode,
+  isRetryableProofreaderError,
+  isProofreaderAbortError,
+  getProofreaderErrorMessage,
+  toProofreaderError,
+} from './proofreaderErrorGuards'
+
 // Error Messages Utilities
 export { ErrorMessages, getSetupInstructions } from './errorMessages'

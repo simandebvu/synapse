@@ -25,6 +25,30 @@ export type { PromptServiceConfig, PromptInput } from './services/PromptService'
 export { FormatTransformService } from './services/FormatTransformService'
 export type { FormatTransformConfig, TransformOptions } from './services/FormatTransformService'
 
+export { WriterService } from './services/WriterService'
+export type {
+  WriterServiceConfig,
+  WriteOptions,
+  ExpandTextOptions,
+  AdjustToneOptions,
+} from './services/WriterService'
+
+export { ProofreaderService } from './services/ProofreaderService'
+export type {
+  ProofreaderServiceConfig,
+  ProofreadOptions,
+  EnhancedProofreadResult,
+  CorrectionsByType,
+} from './services/ProofreaderService'
+
+export { WritingEnhancementService } from './services/WritingEnhancementService'
+export type {
+  WritingSuggestion,
+  KeyPoint,
+  WritingEnhancementResult,
+  EnhanceOptions,
+} from './services/WritingEnhancementService'
+
 // Core rewriter functions (Low-level API)
 export {
   checkRewriterAvailability,
@@ -62,6 +86,27 @@ export {
   cloneSession,
   destroySession,
 } from './prompt'
+
+// Core writer functions (Low-level API)
+export {
+  checkWriterAvailability,
+  isWriterReady,
+  createWriter,
+  writeText,
+  writeTextStreaming,
+  destroyWriter,
+  writeWithAutoCleanup,
+} from './writer'
+
+// Core proofreader functions (Low-level API)
+export {
+  checkProofreaderAvailability,
+  isProofreaderReady,
+  createProofreader,
+  proofreadText,
+  destroyProofreader,
+  proofreadWithAutoCleanup,
+} from './proofreader'
 
 // Utilities
 export type { ValidationResult, TextChunk, ChunkerOptions, RetryOptions } from './utils'
@@ -118,6 +163,20 @@ export type {
   AILanguageModelParams,
   AILanguageModelFactory,
   PromptErrorCode,
+  AIWriterTone,
+  AIWriterFormat,
+  AIWriterLength,
+  AIWriterCreateOptions,
+  AIWriteOptions,
+  AIWriter,
+  AIWriterFactory,
+  WriterErrorCode,
+  AIProofreaderCreateOptions,
+  Correction,
+  ProofreadResult,
+  AIProofreader,
+  AIProofreaderFactory,
+  ProofreaderErrorCode,
   FormatType,
   FormatConfig,
   FormatPreset,
@@ -141,6 +200,16 @@ export {
   isPromptError,
   isRetryablePromptError,
   isPromptAbortError,
+  WriterError,
+  isWriterError,
+  hasWriterErrorCode,
+  isRetryableWriterError,
+  isWriterAbortError,
+  ProofreaderError,
+  isProofreaderError,
+  hasProofreaderErrorCode,
+  isRetryableProofreaderError,
+  isProofreaderAbortError,
 } from './errors'
 
 // Constants and configurations

@@ -214,8 +214,16 @@ export const PromptTest = () => {
       })
     }
 
-    await imageServiceRef.current.initialize()
-    return imageServiceRef.current
+    try {
+      await imageServiceRef.current.initialize()
+      return imageServiceRef.current
+    } catch (error) {
+      if (imageServiceRef.current) {
+        imageServiceRef.current.destroy()
+        imageServiceRef.current = null
+      }
+      throw error
+    }
   }, [imageReadingLevel])
 
   const handleImageFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
@@ -245,6 +253,7 @@ export const PromptTest = () => {
         selectedFiles.map(async (file, index) => ({
           id: `${Date.now()}-${existingCount + index + 1}-${file.name}`,
           data: await readFileAsDataUrl(file),
+          binary: file,
           mimeType: file.type || undefined,
           description: '',
           filename: file.name,

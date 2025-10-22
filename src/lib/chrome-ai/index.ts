@@ -113,6 +113,7 @@ export type {
   AIPromptRole,
   AIPromptMessage,
   AIPromptMultimodalContent,
+  AIPromptContentValue,
   AIExpectedInput,
   AIExpectedOutput,
   AILanguageModelCreateOptions,

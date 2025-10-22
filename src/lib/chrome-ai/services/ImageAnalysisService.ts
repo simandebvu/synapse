@@ -54,16 +54,6 @@ const IMAGE_ANALYSIS_RESPONSE_SCHEMA: Record<string, unknown> = {
   additionalProperties: true,
 }
 
-const DEFAULT_EXPECTED_INPUTS: AIExpectedInput[] = [
-  { type: 'image' },
-  { type: 'text', languages: ['en'] },
-]
-
-const DEFAULT_EXPECTED_OUTPUT: AIExpectedOutput = {
-  languages: ['en'],
-  schema: IMAGE_ANALYSIS_RESPONSE_SCHEMA,
-}
-
 const IMAGE_ANALYSIS_SYSTEM_PROMPTS: AIPromptMessage[] = [
   {
     role: 'system',
@@ -76,6 +66,44 @@ const IMAGE_ANALYSIS_SYSTEM_PROMPTS: AIPromptMessage[] = [
       'For each image you receive: (1) generate concise alt text (max 2 sentences); (2) extract any legible on-screen text verbatim; (3) explain charts, graphs, or diagrams in 2-3 sentences when applicable; (4) provide a plain-language summary and optional tags. If a field has no content, return an empty string.',
   },
 ]
+
+const DEFAULT_EXPECTED_INPUTS: AIExpectedInput[] = [
+  { type: 'image' },
+  { type: 'text', languages: ['en'] },
+]
+
+const DEFAULT_EXPECTED_OUTPUTS: AIExpectedOutput[] = [
+  { type: 'text', languages: ['en'] },
+]
+
+const decodeBase64 = (base64: string): ArrayBuffer | null => {
+  if (typeof base64 !== 'string' || base64.length === 0) {
+    return null
+  }
+
+  if (typeof atob === 'function') {
+    const byteString = atob(base64)
+    const array = new Uint8Array(byteString.length)
+    for (let i = 0; i < byteString.length; i++) {
+      array[i] = byteString.charCodeAt(i)
+    }
+    return array.buffer
+  }
+
+  const bufferCtor = (globalThis as {
+    Buffer?: {
+      from(data: string, encoding: string): ArrayLike<number>
+    }
+  }).Buffer
+
+  if (bufferCtor) {
+    const bufferLike = bufferCtor.from(base64, 'base64')
+    const uint8 = bufferLike instanceof Uint8Array ? bufferLike : Uint8Array.from(bufferLike)
+    return uint8.buffer.slice(uint8.byteOffset, uint8.byteOffset + uint8.byteLength) as ArrayBuffer
+  }
+
+  return null
+}
 
 export interface ImageAnalysisServiceConfig {
   /**
@@ -101,14 +129,16 @@ export class ImageAnalysisService {
 
   constructor(config: ImageAnalysisServiceConfig = {}) {
     const promptConfig: PromptServiceConfig = {
-      enableRetry: config.promptConfig?.enableRetry ?? true,
+      enableRetry: config.promptConfig?.enableRetry ?? false,
       enableValidation: config.promptConfig?.enableValidation ?? false,
       retryOptions: config.promptConfig?.retryOptions,
       temperature: config.promptConfig?.temperature ?? 0.2,
       topK: config.promptConfig?.topK ?? 1,
       initialPrompts: config.promptConfig?.initialPrompts ?? IMAGE_ANALYSIS_SYSTEM_PROMPTS,
-      expectedInputs: config.promptConfig?.expectedInputs ?? DEFAULT_EXPECTED_INPUTS,
-      expectedOutputs: config.promptConfig?.expectedOutputs ?? DEFAULT_EXPECTED_OUTPUT,
+      expectedInputs:
+        config.promptConfig?.expectedInputs ?? DEFAULT_EXPECTED_INPUTS.map((input) => ({ ...input })),
+      expectedOutputs:
+        config.promptConfig?.expectedOutputs ?? DEFAULT_EXPECTED_OUTPUTS.map((output) => ({ ...output })),
       monitor: config.promptConfig?.monitor,
     }
 
@@ -122,7 +152,29 @@ export class ImageAnalysisService {
    */
   async initialize(): Promise<void> {
     if (!this.promptService.isServiceInitialized()) {
-      await this.promptService.initialize()
+      try {
+        await this.promptService.initialize()
+      } catch (error) {
+        if (error instanceof PromptError) {
+          if (error.code === 'NOT_SUPPORTED' || error.code === 'NOT_AVAILABLE') {
+            throw new PromptError(
+              'Image analysis requires Chrome Prompt API with multimodal support. Please use Chrome Canary 137+ and enable the prompt-api-for-gemini-nano flag.',
+              error.code,
+              error
+            )
+          }
+
+          if (error.code === 'INITIALIZATION_FAILED') {
+            throw new PromptError(
+              'Failed to create a multimodal Prompt session. Verify that image inputs are enabled in chrome://flags and retry after downloading the AI model.',
+              error.code,
+              error
+            )
+          }
+        }
+
+        throw error
+      }
     }
   }
 
@@ -145,7 +197,7 @@ export class ImageAnalysisService {
         READING_LEVELS.adult
       const readingLevel: ReadingLevel = readingLevelConfig.level
 
-      const composedContent = this.buildPromptContent(images, readingLevelConfig, options)
+      const composedContent = this.buildPromptMessages(images, readingLevelConfig, options)
       const responseConstraint = IMAGE_ANALYSIS_RESPONSE_SCHEMA
 
       const timeoutMs = options.maxProcessingTimeMs ?? this.maxProcessingTimeMs
@@ -192,21 +244,27 @@ export class ImageAnalysisService {
     this.promptService.destroy()
   }
 
-  private buildPromptContent(
+  private buildPromptMessages(
     images: PromptImageInput[],
     readingLevel: ReadingLevelConfig,
     options: ImageAnalysisOptions
-  ): AIPromptMultimodalContent[] {
-    const parts: AIPromptMultimodalContent[] = []
+  ): AIPromptMessage[] {
+    const messages: AIPromptMessage[] = []
 
     const instructions = this.composeInstructionText(images.length, readingLevel, options)
-    parts.push({ type: 'text', data: instructions })
+    messages.push({
+      role: 'user',
+      content: [
+        {
+          type: 'text',
+          value: instructions,
+          description: 'Batch analysis instructions',
+        },
+      ],
+    })
 
     images.forEach((image, index) => {
-      const metadataLines: string[] = [
-        `Image ${index + 1}`,
-        `id: ${image.id}`,
-      ]
+      const metadataLines: string[] = [`Image ${index + 1}`, `id: ${image.id}`]
 
       if (image.filename) {
         metadataLines.push(`filename: ${image.filename}`)
@@ -220,21 +278,57 @@ export class ImageAnalysisService {
         metadataLines.push(`existingAltText: ${image.existingAltText}`)
       }
 
-      parts.push({
-        type: 'text',
-        data: metadataLines.join('\n'),
-        description: `Metadata for image ${index + 1}`,
-      })
+      const content: AIPromptMultimodalContent[] = [
+        {
+          type: 'text',
+          value: metadataLines.join('\n'),
+          description: `Metadata for image ${index + 1}`,
+        },
+      ]
 
-      parts.push({
+      const imageValue = this.resolveImageValue(image)
+      content.push({
         type: 'image',
-        data: image.data,
+        value: imageValue,
         mimeType: image.mimeType,
         description: image.description ?? image.filename ?? `Image ${index + 1}`,
       })
+
+      messages.push({
+        role: 'user',
+        content,
+      })
     })
 
-    return parts
+    return messages
+  }
+
+  private resolveImageValue(image: PromptImageInput): AIPromptMultimodalContent['value'] {
+    if (image.binary) {
+      return image.binary
+    }
+
+    if (typeof image.data === 'string' && image.data.startsWith('data:')) {
+      try {
+        const [header, base64] = image.data.split(',')
+        const mimeMatch = header?.match(/data:(.*?);base64/)
+        const mimeType = image.mimeType ?? (mimeMatch ? mimeMatch[1] : undefined)
+
+        const base64Buffer = decodeBase64(base64)
+        if (base64Buffer && typeof Blob !== 'undefined') {
+          return new Blob([base64Buffer], { type: mimeType })
+        }
+      } catch (error) {
+        reportError({
+          error,
+          context: { operation: 'resolveImageValue', imageId: image.id },
+          severity: 'warning',
+          source: 'chrome-ai:image-analysis-service',
+        })
+      }
+    }
+
+    return image.data
   }
 
   private composeInstructionText(

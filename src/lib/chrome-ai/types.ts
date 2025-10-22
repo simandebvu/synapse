@@ -282,6 +282,8 @@ export interface AIPromptMessage {
   content: string | AIPromptMultimodalContent[]
 }
 
+export type AIPromptContentValue = string | Blob
+
 export interface AIPromptMultimodalContent {
   /**
    * Type of content
@@ -289,9 +291,9 @@ export interface AIPromptMultimodalContent {
   type: 'text' | 'image' | 'audio'
 
   /**
-   * Content data (text string or data URL for media)
+   * Content payload (text string or File/Blob for media)
    */
-  data: string
+  value: AIPromptContentValue
 
   /**
    * Optional MIME type for media content (e.g., 'image/png')
@@ -318,6 +320,11 @@ export interface AIExpectedInput {
 
 export interface AIExpectedOutput {
   /**
+   * Type of expected output modality
+   */
+  type: 'text' | 'json' | 'image' | 'audio'
+
+  /**
    * Expected output languages (BCP 47 codes)
    */
   languages?: string[]
@@ -337,7 +344,7 @@ export interface AILanguageModelCreateOptions {
   /**
    * Expected output configuration
    */
-  expectedOutputs?: AIExpectedOutput
+  expectedOutputs?: AIExpectedOutput[]
 
   /**
    * Initial conversation context (system prompts, examples)
@@ -388,7 +395,10 @@ export interface AILanguageModelSession {
    * @param options - Options for this specific prompt
    * @returns The model's response
    */
-  prompt(input: string | AIPromptMultimodalContent[], options?: AIPromptOptions): Promise<string>
+  prompt(
+    input: string | AIPromptMultimodalContent[] | AIPromptMessage[],
+    options?: AIPromptOptions
+  ): Promise<string>
 
   /**
    * Send a prompt and get a streaming response
@@ -397,7 +407,7 @@ export interface AILanguageModelSession {
    * @returns An async iterable that yields chunks of the response
    */
   promptStreaming(
-    input: string | AIPromptMultimodalContent[],
+    input: string | AIPromptMultimodalContent[] | AIPromptMessage[],
     options?: AIPromptOptions
   ): AsyncIterable<string>
 
@@ -578,9 +588,14 @@ export interface PromptImageInput {
   id: string
 
   /**
-   * Image payload as a data URL (base64) or remote URL
+   * Image payload as a data URL (base64) or remote preview URL
    */
   data: string
+
+  /**
+   * Raw binary reference (File or Blob) for multimodal prompts
+   */
+  binary?: Blob
 
   /**
    * Optional MIME type (e.g., 'image/png')

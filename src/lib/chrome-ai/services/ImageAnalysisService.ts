@@ -58,12 +58,7 @@ const IMAGE_ANALYSIS_SYSTEM_PROMPTS: AIPromptMessage[] = [
   {
     role: 'system',
     content:
-      'You are an accessibility assistant that analyzes images. Always respond with strict JSON that matches the provided schema. Never include markdown, prose outside JSON, or commentary.',
-  },
-  {
-    role: 'system',
-    content:
-      'For each image you receive: (1) generate concise alt text (max 2 sentences); (2) extract any legible on-screen text verbatim; (3) explain charts, graphs, or diagrams in 2-3 sentences when applicable; (4) provide a plain-language summary and optional tags. If a field has no content, return an empty string.',
+      'You are an accessibility assistant that analyzes images. Always respond with strict JSON that matches the provided schema. Never include markdown, prose outside JSON, or commentary. For each image you receive: (1) generate concise alt text (max 2 sentences); (2) extract any legible on-screen text verbatim; (3) explain charts, graphs, or diagrams in 2-3 sentences when applicable; (4) provide a plain-language summary and optional tags. If a field has no content, return an empty string.',
   },
 ]
 

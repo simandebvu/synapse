@@ -110,13 +110,64 @@ export const createSession = async (
       throw new PromptError(ErrorMessages.Prompt.notAvailable(), 'NOT_AVAILABLE')
     }
 
-    const availability = await LanguageModel.availability()
+    const availabilityOptions: Record<string, unknown> = {}
+
+    if (options?.expectedInputs) {
+      availabilityOptions.expectedInputs = options.expectedInputs
+    }
+
+    if (options?.expectedOutputs) {
+      availabilityOptions.expectedOutputs = options.expectedOutputs
+    }
+
+    if (typeof options?.temperature === 'number') {
+      availabilityOptions.temperature = options.temperature
+    }
+
+    if (typeof options?.topK === 'number') {
+      availabilityOptions.topK = options.topK
+    }
+
+    const availability =
+      Object.keys(availabilityOptions).length > 0
+        ? await LanguageModel.availability(availabilityOptions)
+        : await LanguageModel.availability()
 
     if (availability === 'unavailable') {
       throw new PromptError(ErrorMessages.Prompt.notSupported(), 'NOT_SUPPORTED')
     }
 
-    const session = await LanguageModel.create(options)
+    const createOptions: Record<string, unknown> = {}
+
+    if (options?.expectedInputs) {
+      createOptions.expectedInputs = options.expectedInputs
+    }
+
+    if (options?.expectedOutputs) {
+      createOptions.expectedOutputs = options.expectedOutputs
+    }
+
+    if (options?.initialPrompts) {
+      createOptions.initialPrompts = options.initialPrompts
+    }
+
+    if (typeof options?.temperature === 'number') {
+      createOptions.temperature = options.temperature
+    }
+
+    if (typeof options?.topK === 'number') {
+      createOptions.topK = options.topK
+    }
+
+    if (options?.monitor) {
+      createOptions.monitor = options.monitor
+    }
+
+    if (options?.signal) {
+      createOptions.signal = options.signal
+    }
+
+    const session = await LanguageModel.create(createOptions)
 
     return session
   } catch (error) {

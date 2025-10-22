@@ -29,6 +29,19 @@
   --border-color: 51 65 85; /* neutral-700 */
 }
 
+/*
+ * Note: Dark mode is currently partial implementation.
+ * CSS variables are defined above and applied to body/root elements,
+ * but most components still use hardcoded Tailwind classes (e.g., bg-white, text-neutral-900).
+ *
+ * To complete dark mode support, components need to:
+ * 1. Use CSS variables: bg-[rgb(var(--bg-primary))] instead of bg-neutral-50
+ * 2. Add dark: variants: dark:bg-neutral-800 dark:text-neutral-50
+ * 3. Replace hardcoded colors with theme-aware classes
+ *
+ * Current status: Theme selector works, CSS variables defined, but UI components not updated.
+ */
+
 body {
   @apply min-h-screen antialiased;
   background-color: rgb(var(--bg-primary));

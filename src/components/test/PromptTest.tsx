@@ -196,7 +196,7 @@ export const PromptTest = () => {
       setConversation([])
       addLog('Service destroyed')
     }
-  }, [])
+  }, [addLog])
 
   // Cleanup on unmount
   useEffect(() => {

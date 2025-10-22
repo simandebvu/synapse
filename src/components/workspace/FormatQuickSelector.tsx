@@ -1,0 +1,204 @@
+import { useState } from 'react'
+import type { FormatType } from '@/lib/chrome-ai/types'
+import { FORMAT_OPTIONS, FORMAT_PRESETS, getFormatLabels } from '@/constants/formats'
+
+interface FormatQuickSelectorProps {
+  selectedFormats: FormatType[]
+  onChangeFormats: (formats: FormatType[]) => void
+  className?: string
+}
+
+/**
+ * Quick format selector for the workspace - compact version for easy access
+ */
+export const FormatQuickSelector = ({
+  selectedFormats,
+  onChangeFormats,
+  className,
+}: FormatQuickSelectorProps) => {
+  const [isExpanded, setIsExpanded] = useState(false)
+
+  const handleFormatToggle = (type: FormatType) => {
+    const isSelected = selectedFormats.includes(type)
+
+    // If toggling summary
+    if (type === 'summary') {
+      if (isSelected) {
+        // Deselecting summary - default to bullets
+        onChangeFormats(['bullets'])
+      } else {
+        // Selecting summary - replace all other formats
+        onChangeFormats(['summary'])
+      }
+    } else {
+      // Toggling a non-summary format
+      if (isSelected) {
+        // Deselecting this format - prevent empty selection
+        const newFormats = selectedFormats.filter((f) => f !== type)
+        if (newFormats.length > 0) {
+          onChangeFormats(newFormats)
+        }
+      } else {
+        // Selecting this format - remove summary if present
+        const newFormats = selectedFormats.filter((f) => f !== 'summary')
+        onChangeFormats([...newFormats, type])
+      }
+    }
+  }
+
+  const handlePresetClick = (formats: FormatType[]) => {
+    onChangeFormats(formats)
+    setIsExpanded(false)
+  }
+
+  return (
+    <div className={className}>
+      {/* Compact selector button */}
+      <button
+        type="button"
+        onClick={() => setIsExpanded(!isExpanded)}
+        className="flex w-full items-center justify-between rounded-lg border border-neutral-300 bg-white px-4 py-3 text-left transition hover:border-neutral-400 hover:bg-neutral-50"
+      >
+        <div className="flex items-center gap-3">
+          <svg
+            className="h-5 w-5 text-neutral-600"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={2}
+              d="M4 6h16M4 10h16M4 14h16M4 18h16"
+            />
+          </svg>
+          <div>
+            <p className="text-sm font-medium text-neutral-900">Output Formats</p>
+            <p className="text-xs text-neutral-600">
+              {getFormatLabels(selectedFormats)}
+            </p>
+          </div>
+        </div>
+        <svg
+          className={`h-5 w-5 text-neutral-400 transition-transform ${isExpanded ? 'rotate-180' : ''}`}
+          fill="none"
+          viewBox="0 0 24 24"
+          stroke="currentColor"
+        >
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+        </svg>
+      </button>
+
+      {/* Expanded options */}
+      {isExpanded && (
+        <div className="mt-2 rounded-lg border border-neutral-200 bg-white p-4 shadow-lg">
+          {/* Quick presets */}
+          <div className="mb-4">
+            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-neutral-500">
+              Quick Presets
+            </p>
+            <div className="grid gap-2">
+              {FORMAT_PRESETS.map((preset) => (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={() => handlePresetClick(preset.formats)}
+                  className="flex items-center justify-between rounded-lg border border-neutral-200 bg-white px-3 py-2 text-left transition hover:border-primary-300 hover:bg-primary-50"
+                >
+                  <div>
+                    <p className="text-sm font-medium text-neutral-900">{preset.label}</p>
+                    <p className="text-xs text-neutral-600">{preset.description}</p>
+                  </div>
+                  {JSON.stringify(selectedFormats) === JSON.stringify(preset.formats) && (
+                    <svg
+                      className="h-5 w-5 text-primary-600"
+                      fill="currentColor"
+                      viewBox="0 0 20 20"
+                    >
+                      <path
+                        fillRule="evenodd"
+                        d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
+                        clipRule="evenodd"
+                      />
+                    </svg>
+                  )}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Divider */}
+          <div className="relative my-4">
+            <div className="absolute inset-0 flex items-center">
+              <div className="w-full border-t border-neutral-200" />
+            </div>
+            <div className="relative flex justify-center text-xs">
+              <span className="bg-white px-2 text-neutral-500">or customize</span>
+            </div>
+          </div>
+
+          {/* Individual format toggles */}
+          <div className="space-y-2">
+            {Object.values(FORMAT_OPTIONS).map((config) => {
+              const isSelected = selectedFormats.includes(config.type)
+              const isDisabled =
+                config.type !== 'summary' &&
+                selectedFormats.includes('summary') &&
+                !isSelected
+
+              return (
+                <button
+                  key={config.type}
+                  type="button"
+                  onClick={() => handleFormatToggle(config.type)}
+                  disabled={isDisabled}
+                  className={`flex w-full items-center justify-between rounded-lg border px-3 py-2 text-left transition ${
+                    isSelected
+                      ? 'border-primary-300 bg-primary-50'
+                      : isDisabled
+                        ? 'cursor-not-allowed border-neutral-100 bg-neutral-50 opacity-50'
+                        : 'border-neutral-200 bg-white hover:border-neutral-300 hover:bg-neutral-50'
+                  }`}
+                >
+                  <div className="flex items-center gap-3">
+                    <div
+                      className={`flex h-5 w-5 items-center justify-center rounded border-2 transition ${
+                        isSelected
+                          ? 'border-primary-600 bg-primary-600'
+                          : 'border-neutral-300 bg-white'
+                      }`}
+                    >
+                      {isSelected && (
+                        <svg className="h-3 w-3 text-white" fill="currentColor" viewBox="0 0 12 12">
+                          <path d="M3.707 5.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4a1 1 0 00-1.414-1.414L5 6.586 3.707 5.293z" />
+                        </svg>
+                      )}
+                    </div>
+                    <div>
+                      <p className={`text-sm font-medium ${isSelected ? 'text-primary-900' : 'text-neutral-900'}`}>
+                        {config.label}
+                      </p>
+                      <p className="text-xs text-neutral-600">{config.description}</p>
+                    </div>
+                  </div>
+                  {!config.supportsCombination && (
+                    <span className="text-xs font-medium text-neutral-500">Solo only</span>
+                  )}
+                </button>
+              )
+            })}
+          </div>
+
+          {/* Selected count */}
+          <div className="mt-4 rounded-lg border border-primary-200 bg-primary-50 px-3 py-2">
+            <p className="text-xs text-primary-900">
+              <span className="font-semibold">{selectedFormats.length}</span> format
+              {selectedFormats.length !== 1 ? 's' : ''} selected
+            </p>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

@@ -130,14 +130,16 @@ export const createSession = async (
 
     const availability =
       Object.keys(availabilityOptions).length > 0
-        ? await LanguageModel.availability(availabilityOptions)
+        ? await (LanguageModel as unknown as {
+            availability: (options?: Record<string, unknown>) => Promise<AICapabilityAvailability>
+          }).availability(availabilityOptions)
         : await LanguageModel.availability()
 
     if (availability === 'unavailable') {
       throw new PromptError(ErrorMessages.Prompt.notSupported(), 'NOT_SUPPORTED')
     }
 
-    const createOptions: Record<string, unknown> = {}
+    const createOptions: Record<string, unknown> = { ...(options ?? {}) }
 
     if (options?.expectedInputs) {
       createOptions.expectedInputs = options.expectedInputs
@@ -167,6 +169,13 @@ export const createSession = async (
       createOptions.signal = options.signal
     }
 
+    if (availability === 'downloadable') {
+      throw new PromptError(
+        'Model is not yet downloaded. Please wait for the download to complete.',
+        'MODEL_NOT_READY'
+      )
+    }
+
     const session = await LanguageModel.create(createOptions)
 
     return session
@@ -192,6 +201,9 @@ export const createSession = async (
       throw abortError
     }
 
+    // Log the actual error for debugging
+    console.error('[Prompt API] Session creation failed:', error)
+
     const wrappedError = new PromptError(
       ErrorMessages.Prompt.initFailed('create session'),
       'INITIALIZATION_FAILED',
@@ -199,7 +211,7 @@ export const createSession = async (
     )
     reportError({
       error: wrappedError,
-      context: { operation: 'createSession', options },
+      context: { operation: 'createSession', options, originalError: error },
       severity: 'error',
       source: 'chrome-ai:prompt',
     })

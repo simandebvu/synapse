@@ -10,6 +10,8 @@ import {
   getAllReadingLevels,
 } from '@/lib/chrome-ai'
 import { ChromeAiDiagnostics } from './ChromeAiDiagnostics'
+import { ImageUploadPanel } from '@/components/input/ImageUploadPanel'
+import type { UploadedImage } from '@/types/images'
 import { InlineSpinner, PulsingDot, ModelDownloadProgress, DownloadStatus } from '@/components/ui'
 
 /**
@@ -32,6 +34,7 @@ export const PromptTest = () => {
   const [logs, setLogs] = useState<string[]>([])
   const [downloadProgress, setDownloadProgress] = useState<AIModelDownloadProgress | null>(null)
   const [downloadStatus, setDownloadStatus] = useState<string>(DownloadStatus.CHECKING)
+  const [imageInputs, setImageInputs] = useState<UploadedImage[]>([])
 
   const [analysisImages, setAnalysisImages] = useState<PromptImageInput[]>([])
   const [imageAnalysis, setImageAnalysis] = useState<ImageAnalysisBatchResult | null>(null)
@@ -47,10 +50,14 @@ export const PromptTest = () => {
   const imageFileInputRef = useRef<HTMLInputElement | null>(null)
   const readingLevels = useMemo(() => getAllReadingLevels(), [])
 
-  const addLog = (message: string) => {
+  const handleImagesChange = useCallback((items: UploadedImage[]) => {
+    setImageInputs(items)
+  }, [])
+
+  const addLog = useCallback((message: string) => {
     const timestamp = new Date().toLocaleTimeString()
     setLogs((prev) => [`[${timestamp}] ${message}`, ...prev].slice(0, 30))
-  }
+  }, [])
 
   // Auto-scroll to bottom of conversation
   useEffect(() => {
@@ -205,7 +212,7 @@ export const PromptTest = () => {
       setConversation([])
       addLog('Service destroyed')
     }
-  }, [])
+  }, [addLog])
 
   const ensureImageService = useCallback(async () => {
     if (!imageServiceRef.current) {
@@ -502,6 +509,42 @@ export const PromptTest = () => {
             <strong>Error:</strong> {error}
           </div>
         )}
+      </div>
+
+      {/* Image Upload */}
+      <div className="rounded-lg border border-neutral-200 bg-white p-6 shadow-sm">
+        <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
+          <div>
+            <h2 className="text-lg font-semibold text-neutral-900">Image Upload & Preview</h2>
+            <p className="mt-1 text-sm text-neutral-600">
+              Prepare images for multimodal prompts. Supports PNG, JPG, GIF, and WEBP with live previews.
+            </p>
+          </div>
+          <div className="flex items-center gap-2 rounded-lg bg-neutral-100 px-3 py-1 text-xs font-medium text-neutral-600">
+            <svg
+              className="h-4 w-4 text-neutral-500"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              aria-hidden="true"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M3 7a4 4 0 014-4h10a4 4 0 014 4v10a4 4 0 01-4 4H7a4 4 0 01-4-4V7z"
+              />
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 11l3 3 5-5" />
+            </svg>
+            {imageInputs.length} image{imageInputs.length === 1 ? '' : 's'} selected
+          </div>
+        </div>
+        <div className="mt-6">
+          <ImageUploadPanel images={imageInputs} onImagesChange={handleImagesChange} />
+        </div>
+        <p className="mt-4 text-xs text-neutral-500">
+          Images stay on this device and will be included in upcoming Prompt API multimodal tests.
+        </p>
       </div>
 
       {/* Conversation */}

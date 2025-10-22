@@ -33,7 +33,7 @@ export const PromptTest = () => {
   const [downloadProgress, setDownloadProgress] = useState<AIModelDownloadProgress | null>(null)
   const [downloadStatus, setDownloadStatus] = useState<string>(DownloadStatus.CHECKING)
 
-  const [imageInputs, setImageInputs] = useState<PromptImageInput[]>([])
+  const [analysisImages, setAnalysisImages] = useState<PromptImageInput[]>([])
   const [imageAnalysis, setImageAnalysis] = useState<ImageAnalysisBatchResult | null>(null)
   const [imageReadingLevel, setImageReadingLevel] = useState<ReadingLevel>('adult')
   const [imageContext, setImageContext] = useState('')
@@ -232,7 +232,7 @@ export const PromptTest = () => {
       return
     }
 
-    const existingCount = imageInputs.length
+    const existingCount = analysisImages.length
     const availableSlots = Math.max(0, MAX_IMAGE_UPLOADS - existingCount)
     if (availableSlots === 0) {
       setImageError(`Maximum of ${MAX_IMAGE_UPLOADS} images reached.`)
@@ -260,7 +260,7 @@ export const PromptTest = () => {
         }))
       )
 
-      setImageInputs((prev) => [...prev, ...newInputs])
+      setAnalysisImages((prev) => [...prev, ...newInputs])
       setImageAnalysis(null)
       setImageError(null)
     } catch (err) {
@@ -272,7 +272,7 @@ export const PromptTest = () => {
   }
 
   const handleRemoveImage = (id: string) => {
-    setImageInputs((prev) => prev.filter((image) => image.id !== id))
+    setAnalysisImages((prev) => prev.filter((image) => image.id !== id))
     setImageAnalysis(null)
   }
 
@@ -282,7 +282,7 @@ export const PromptTest = () => {
       imageServiceRef.current = null
     }
 
-    setImageInputs([])
+    setAnalysisImages([])
     setImageAnalysis(null)
     setImageError(null)
     setIsImageAnalyzing(false)
@@ -299,7 +299,7 @@ export const PromptTest = () => {
   }
 
   const handleAnalyzeImages = async () => {
-    if (imageInputs.length === 0) {
+    if (analysisImages.length === 0) {
       setImageError('Add at least one image to analyze.')
       return
     }
@@ -308,11 +308,11 @@ export const PromptTest = () => {
       setIsImageAnalyzing(true)
       setImageError(null)
       addLog(
-        `Analyzing ${imageInputs.length} image${imageInputs.length === 1 ? '' : 's'} at ${imageReadingLevel} reading level.`
+        `Analyzing ${analysisImages.length} image${analysisImages.length === 1 ? '' : 's'} at ${imageReadingLevel} reading level.`
       )
 
       const service = await ensureImageService()
-      const batch = await service.analyze(imageInputs, {
+      const batch = await service.analyze(analysisImages, {
         readingLevel: imageReadingLevel,
         additionalContext: imageContext.trim() || undefined,
         focusHints: focusHints.length > 0 ? focusHints : undefined,
@@ -639,7 +639,7 @@ export const PromptTest = () => {
             <button
               type="button"
               onClick={handleResetImageAnalysis}
-              disabled={imageInputs.length === 0 && !imageAnalysis}
+              disabled={analysisImages.length === 0 && !imageAnalysis}
               className="rounded-lg border border-neutral-300 px-4 py-2 text-sm font-semibold text-neutral-700 hover:border-neutral-400 disabled:cursor-not-allowed disabled:opacity-50"
             >
               Reset
@@ -660,13 +660,13 @@ export const PromptTest = () => {
           <div>
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-semibold text-neutral-700">
-                Selected Images ({imageInputs.length}/{MAX_IMAGE_UPLOADS})
+                Selected Images ({analysisImages.length}/{MAX_IMAGE_UPLOADS})
               </h3>
-              {imageInputs.length > 0 && (
+              {analysisImages.length > 0 && (
                 <button
                   type="button"
                   onClick={() => {
-                    setImageInputs([])
+                    setAnalysisImages([])
                     setImageAnalysis(null)
                     setImageError(null)
                   }}
@@ -676,13 +676,13 @@ export const PromptTest = () => {
                 </button>
               )}
             </div>
-            {imageInputs.length === 0 ? (
+            {analysisImages.length === 0 ? (
               <p className="mt-2 rounded-lg border border-dashed border-neutral-300 p-4 text-sm text-neutral-500">
                 No images selected yet. Add screenshots, charts, or photos to analyze.
               </p>
             ) : (
               <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {imageInputs.map((image, index) => (
+                {analysisImages.map((image, index) => (
                   <div
                     key={image.id}
                     className="group relative overflow-hidden rounded-lg border border-neutral-200 bg-neutral-50"
@@ -780,7 +780,7 @@ export const PromptTest = () => {
             <button
               type="button"
               onClick={handleAnalyzeImages}
-              disabled={isImageAnalyzing || imageInputs.length === 0}
+              disabled={isImageAnalyzing || analysisImages.length === 0}
               className="flex items-center gap-2 rounded-lg bg-primary-600 px-5 py-2 text-sm font-semibold text-white hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {isImageAnalyzing && <InlineSpinner size="sm" variant="white" />}
@@ -789,7 +789,7 @@ export const PromptTest = () => {
             <button
               type="button"
               onClick={handleResetImageAnalysis}
-              disabled={imageInputs.length === 0 && !imageAnalysis}
+              disabled={analysisImages.length === 0 && !imageAnalysis}
               className="rounded-lg border border-neutral-300 px-4 py-2 text-sm font-semibold text-neutral-700 hover:border-neutral-400 disabled:cursor-not-allowed disabled:opacity-50"
             >
               Reset Analyzer
@@ -805,7 +805,7 @@ export const PromptTest = () => {
           {imageAnalysis && (
             <div className="space-y-4">
               {imageAnalysis.results.map((result) => {
-                const source = imageInputs.find((input) => input.id === result.id)
+                const source = analysisImages.find((input) => input.id === result.id)
                 return (
                   <div
                     key={result.id}

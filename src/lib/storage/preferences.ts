@@ -8,6 +8,9 @@ export const PreferenceKey = {
   HighContrast: 'high-contrast',
   FormatSelection: 'format-selection',
   FormatPreset: 'format-preset',
+  Theme: 'theme',
+  FavoriteLanguages: 'favorite-languages',
+  ShowComparison: 'show-comparison',
 } as const
 
 export type PreferencesSchema = {
@@ -17,19 +20,37 @@ export type PreferencesSchema = {
   [PreferenceKey.HighContrast]: boolean
   [PreferenceKey.FormatSelection]: FormatType[]
   [PreferenceKey.FormatPreset]: string | null
+  [PreferenceKey.Theme]: 'light' | 'dark' | 'system'
+  [PreferenceKey.FavoriteLanguages]: string[]
+  [PreferenceKey.ShowComparison]: boolean
 }
 
 export const preferencesStorage = createLocalStorageNamespace('synapse.preferences')
 
 export const loadPreferences = () => ({
-  readingLevel: preferencesStorage.get<string>(PreferenceKey.ReadingLevel, 'adult'),
-  targetLanguage: preferencesStorage.get<string>(PreferenceKey.TargetLanguage, 'en'),
-  outputFormat: preferencesStorage.get<string>(PreferenceKey.OutputFormat, 'structured'),
-  highContrast: preferencesStorage.get<boolean>(PreferenceKey.HighContrast, false),
-  formatSelection: preferencesStorage.get<FormatType[]>(PreferenceKey.FormatSelection, [
-    'paragraphs',
-  ]),
+  readingLevel: preferencesStorage.get<string>(PreferenceKey.ReadingLevel, 'adult') ?? 'adult',
+  targetLanguage: preferencesStorage.get<string>(PreferenceKey.TargetLanguage, 'en') ?? 'en',
+  outputFormat:
+    preferencesStorage.get<string>(PreferenceKey.OutputFormat, 'structured') ?? 'structured',
+  highContrast: preferencesStorage.get<boolean>(PreferenceKey.HighContrast, false) ?? false,
+  formatSelection:
+    preferencesStorage.get<FormatType[]>(PreferenceKey.FormatSelection, ['paragraphs']) ?? [
+      'paragraphs',
+    ],
   formatPreset: preferencesStorage.get<string | null>(PreferenceKey.FormatPreset, null),
+  theme:
+    preferencesStorage.get<'light' | 'dark' | 'system'>(PreferenceKey.Theme, 'light') ?? 'light',
+  favoriteLanguages:
+    preferencesStorage.get<string[]>(PreferenceKey.FavoriteLanguages, [
+      'en',
+      'es',
+      'fr',
+      'de',
+      'ja',
+      'zh-CN',
+    ]) ?? ['en', 'es', 'fr', 'de', 'ja', 'zh-CN'],
+  showComparison:
+    preferencesStorage.get<boolean>(PreferenceKey.ShowComparison, false) ?? false,
 })
 
 export const persistPreferences = (updates: Partial<PreferencesSchema>) => {
@@ -39,6 +60,9 @@ export const persistPreferences = (updates: Partial<PreferencesSchema>) => {
   const highContrast = updates[PreferenceKey.HighContrast]
   const formatSelection = updates[PreferenceKey.FormatSelection]
   const formatPreset = updates[PreferenceKey.FormatPreset]
+  const theme = updates[PreferenceKey.Theme]
+  const favoriteLanguages = updates[PreferenceKey.FavoriteLanguages]
+  const showComparison = updates[PreferenceKey.ShowComparison]
 
   if (typeof readingLevel === 'string') {
     preferencesStorage.set(PreferenceKey.ReadingLevel, readingLevel)
@@ -57,5 +81,14 @@ export const persistPreferences = (updates: Partial<PreferencesSchema>) => {
   }
   if (formatPreset !== undefined) {
     preferencesStorage.set(PreferenceKey.FormatPreset, formatPreset)
+  }
+  if (typeof theme === 'string') {
+    preferencesStorage.set(PreferenceKey.Theme, theme)
+  }
+  if (Array.isArray(favoriteLanguages)) {
+    preferencesStorage.set(PreferenceKey.FavoriteLanguages, favoriteLanguages)
+  }
+  if (typeof showComparison === 'boolean') {
+    preferencesStorage.set(PreferenceKey.ShowComparison, showComparison)
   }
 }

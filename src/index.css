@@ -3,16 +3,36 @@
 @tailwind utilities;
 
 :root {
-  color-scheme: light only;
+  color-scheme: light dark;
   font-family: 'Inter Variable', system-ui, -apple-system, BlinkMacSystemFont,
     'Segoe UI', sans-serif;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+
+  /* Light theme colors (default) */
+  --bg-primary: 248 250 252; /* neutral-50 */
+  --bg-secondary: 255 255 255; /* white */
+  --text-primary: 15 23 42; /* neutral-900 */
+  --text-secondary: 100 116 139; /* neutral-500 */
+  --border-color: 226 232 240; /* neutral-200 */
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  /* Dark theme colors */
+  --bg-primary: 15 23 42; /* neutral-900 */
+  --bg-secondary: 30 41 59; /* neutral-800 */
+  --text-primary: 248 250 252; /* neutral-50 */
+  --text-secondary: 148 163 184; /* neutral-400 */
+  --border-color: 51 65 85; /* neutral-700 */
 }
 
 body {
-  @apply min-h-screen bg-neutral-50 text-neutral-900 antialiased;
+  @apply min-h-screen antialiased;
+  background-color: rgb(var(--bg-primary));
+  color: rgb(var(--text-primary));
 }
 
 #root {

@@ -28,11 +28,14 @@ export const WorkspacePage = () => {
   const [processingError, setProcessingError] = useState<Error | null>(null)
   const [extractedText, setExtractedText] = useState<string>('')
   const [textInputKey, setTextInputKey] = useState(0) // Key to force re-render
+  // Loaded but not yet used - will be used when language selector is added to workspace
+  const [, setTargetLanguage] = useState<string>('en')
 
-  // Load format preferences on mount
+  // Load preferences on mount
   useEffect(() => {
     const prefs = loadPreferences()
     setSelectedFormats(prefs.formatSelection || ['paragraphs'])
+    setTargetLanguage(prefs.targetLanguage || 'en')
   }, [])
 
   // File upload hook

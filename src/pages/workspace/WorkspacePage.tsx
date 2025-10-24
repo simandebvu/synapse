@@ -7,12 +7,13 @@ import { ExtractedContent } from '@/components/content/ExtractedContent'
 import { FormattedOutput } from '@/components/output'
 import { FormatQuickSelector } from '@/components/workspace/FormatQuickSelector'
 import { ComparisonView } from '@/components/content/ComparisonView'
+import { WritingToolsPanel } from '@/components/writing'
 import { useFileUpload } from '@/hooks/useFileUpload'
 import { useContentExtraction } from '@/hooks/useContentExtraction'
 import { loadPreferences, persistPreferences, PreferenceKey } from '@/lib/storage/preferences'
 import type { FormatType } from '@/lib/chrome-ai/types'
 
-type InputMode = 'text' | 'file' | 'url'
+type InputMode = 'text' | 'file' | 'url' | 'writing-tools'
 type ViewMode = 'output' | 'comparison'
 
 export const WorkspacePage = () => {
@@ -270,6 +271,34 @@ export const WorkspacePage = () => {
               URL Extraction
             </span>
           </button>
+          <button
+            type="button"
+            onClick={() => {
+              if (inputMode !== 'writing-tools') {
+                setProcessedResult(null)
+                setOriginalText('')
+                setViewMode('output')
+              }
+              setInputMode('writing-tools')
+            }}
+            className={`flex-1 rounded-lg px-4 py-2 text-sm font-semibold transition ${
+              inputMode === 'writing-tools'
+                ? 'bg-primary-600 text-white shadow-sm'
+                : 'text-neutral-600 hover:bg-neutral-50 hover:text-neutral-900'
+            }`}
+          >
+            <span className="flex items-center justify-center gap-2">
+              <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"
+                />
+              </svg>
+              Writing Tools
+            </span>
+          </button>
         </div>
       </section>
 
@@ -277,7 +306,12 @@ export const WorkspacePage = () => {
       <div className="grid gap-8 lg:grid-cols-2">
         {/* Input panel */}
         <section className="rounded-3xl border border-neutral-200 bg-white p-8 shadow-soft">
-          {inputMode === 'text' ? (
+          {inputMode === 'writing-tools' ? (
+            <WritingToolsPanel
+              initialText={extractedText}
+              onProcessingComplete={handleProcessingComplete}
+            />
+          ) : inputMode === 'text' ? (
             <TextInputPanel
               key={textInputKey}
               onProcessingComplete={handleProcessingComplete}
@@ -501,6 +535,8 @@ export const WorkspacePage = () => {
                 <p className="mt-1 text-sm text-neutral-600">
                   {inputMode === 'text'
                     ? 'Your transformed text will appear here after processing'
+                    : inputMode === 'writing-tools'
+                    ? 'Writing tool results will appear here'
                     : 'Process extracted content with Chrome AI to see results'}
                 </p>
               </div>
@@ -540,11 +576,13 @@ export const WorkspacePage = () => {
               )}
             </div>
 
-            {/* Format quick selector */}
-            <FormatQuickSelector
-              selectedFormats={selectedFormats}
-              onChangeFormats={handleFormatChange}
-            />
+            {/* Format quick selector (hide in writing-tools mode) */}
+            {inputMode !== 'writing-tools' && (
+              <FormatQuickSelector
+                selectedFormats={selectedFormats}
+                onChangeFormats={handleFormatChange}
+              />
+            )}
 
             {/* Output content with transitions */}
             <div className="transition-opacity duration-300 ease-in-out">
@@ -672,6 +710,8 @@ export const WorkspacePage = () => {
                   <p className="mt-1 text-xs text-neutral-500">
                     {inputMode === 'text'
                       ? 'Process some text to see results here'
+                      : inputMode === 'writing-tools'
+                      ? 'Select a writing tool and process your text'
                       : 'Extract and process content to see results here'}
                   </p>
                 </div>
@@ -703,7 +743,13 @@ export const WorkspacePage = () => {
           </div>
           <div className="flex-1">
             <h3 className="font-semibold text-neutral-900">
-              {inputMode === 'text' ? 'Keyboard shortcuts' : inputMode === 'file' ? 'Supported formats' : 'Note about CORS'}
+              {inputMode === 'text'
+                ? 'Keyboard shortcuts'
+                : inputMode === 'file'
+                ? 'Supported formats'
+                : inputMode === 'writing-tools'
+                ? 'Available writing tools'
+                : 'Note about CORS'}
             </h3>
             {inputMode === 'text' ? (
               <div className="mt-2 grid gap-2 text-sm text-neutral-700 sm:grid-cols-2">
@@ -723,6 +769,10 @@ export const WorkspacePage = () => {
             ) : inputMode === 'file' ? (
               <p className="mt-2 text-sm text-neutral-700">
                 Supported: TXT, PDF, DOCX files up to 10MB. Files are processed securely with content validation and automatic retry for failed extractions.
+              </p>
+            ) : inputMode === 'writing-tools' ? (
+              <p className="mt-2 text-sm text-neutral-700">
+                Proofread for errors, adjust tone (professional, casual, friendly, confident), summarize content, or expand text with additional detail. All tools use Chrome built-in AI for fast, local processing.
               </p>
             ) : (
               <p className="mt-2 text-sm text-neutral-700">

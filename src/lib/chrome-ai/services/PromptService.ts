@@ -19,7 +19,11 @@ import type {
   AIPromptOptions,
   AILanguageModelParams,
   AIModelDownloadProgress,
+  AIExpectedInput,
+  AIExpectedOutput,
 } from '../types'
+
+type PromptPayload = string | AIPromptMultimodalContent[] | AIPromptMessage[]
 
 export interface PromptServiceConfig {
   /**
@@ -61,13 +65,23 @@ export interface PromptServiceConfig {
    * Callback receives download progress updates
    */
   monitor?: (progress: AIModelDownloadProgress) => void
+
+  /**
+   * Expected input modalities and languages for the session
+   */
+  expectedInputs?: AIExpectedInput[]
+
+  /**
+   * Expected output configuration (language/schema)
+   */
+  expectedOutputs?: AIExpectedOutput[]
 }
 
 export interface PromptInput {
   /**
    * The prompt text or multimodal content
    */
-  input: string | AIPromptMultimodalContent[]
+  input: string | AIPromptMultimodalContent[] | AIPromptMessage[]
 
   /**
    * Additional options for this prompt
@@ -105,14 +119,17 @@ export interface PromptInput {
  */
 export class PromptService {
   private config: Required<
-    Omit<PromptServiceConfig, 'initialPrompts' | 'temperature' | 'topK' | 'monitor'>
+    Omit<
+      PromptServiceConfig,
+      'initialPrompts' | 'temperature' | 'topK' | 'monitor' | 'expectedInputs' | 'expectedOutputs'
+    >
   >
   private session: AILanguageModelSession | null = null
   private isInitialized = false
   private conversationHistory: AIPromptMessage[] = []
   private sessionConfig: Pick<
     PromptServiceConfig,
-    'initialPrompts' | 'temperature' | 'topK' | 'monitor'
+    'initialPrompts' | 'temperature' | 'topK' | 'monitor' | 'expectedInputs' | 'expectedOutputs'
   >
 
   constructor(config: PromptServiceConfig = {}) {
@@ -127,6 +144,8 @@ export class PromptService {
       temperature: config.temperature,
       topK: config.topK,
       monitor: config.monitor,
+      expectedInputs: config.expectedInputs,
+      expectedOutputs: config.expectedOutputs,
     }
   }
 
@@ -143,6 +162,8 @@ export class PromptService {
         initialPrompts: this.sessionConfig.initialPrompts,
         temperature: this.sessionConfig.temperature,
         topK: this.sessionConfig.topK,
+        expectedInputs: this.sessionConfig.expectedInputs,
+        expectedOutputs: this.sessionConfig.expectedOutputs,
       }
 
       // Add monitor if provided
@@ -201,10 +222,7 @@ export class PromptService {
    * @param options - Options for this specific prompt
    * @returns The model's response
    */
-  async prompt(
-    input: string | AIPromptMultimodalContent[],
-    options?: AIPromptOptions
-  ): Promise<string> {
+  async prompt(input: PromptPayload, options?: AIPromptOptions): Promise<string> {
     if (!this.session) {
       throw new PromptError(
         'Service not initialized. Call initialize() first.',
@@ -212,14 +230,16 @@ export class PromptService {
       )
     }
 
+    let payload: PromptPayload = input
+
     // Validate and sanitize text input
-    if (typeof input === 'string') {
+    if (typeof payload === 'string') {
       if (this.config.enableValidation) {
-        const validation = validateTextInput(input)
+        const validation = validateTextInput(payload)
         if (!validation.valid) {
           throw validation.error
         }
-        input = sanitizeText(input)
+        payload = sanitizeText(payload)
       }
     }
 
@@ -228,18 +248,16 @@ export class PromptService {
 
       if (this.config.enableRetry) {
         result = await withRetry(
-          () => sendPrompt(this.session!, input, options),
+          () => sendPrompt(this.session!, payload, options),
           this.config.retryOptions
         )
       } else {
-        result = await sendPrompt(this.session, input, options)
+        result = await sendPrompt(this.session, payload, options)
       }
 
       // Update conversation history
-      this.conversationHistory.push({
-        role: 'user',
-        content: typeof input === 'string' ? input : input,
-      })
+      const historyMessages = this.normalizeMessagesFromPayload(payload)
+      this.conversationHistory.push(...historyMessages)
       this.conversationHistory.push({
         role: 'assistant',
         content: result,
@@ -249,7 +267,7 @@ export class PromptService {
     } catch (error) {
       reportError({
         error,
-        context: { operation: 'prompt', inputType: typeof input },
+        context: { operation: 'prompt', inputType: this.describePayload(payload) },
         severity: 'error',
         source: 'chrome-ai:prompt-service',
       })
@@ -263,10 +281,7 @@ export class PromptService {
    * @param options - Options for this specific prompt
    * @returns AsyncIterable that yields chunks of the response
    */
-  async *promptStream(
-    input: string | AIPromptMultimodalContent[],
-    options?: AIPromptOptions
-  ): AsyncIterable<string> {
+  async *promptStream(input: PromptPayload, options?: AIPromptOptions): AsyncIterable<string> {
     if (!this.session) {
       throw new PromptError(
         'Service not initialized. Call initialize() first.',
@@ -274,19 +289,21 @@ export class PromptService {
       )
     }
 
+    let payload: PromptPayload = input
+
     // Validate and sanitize text input
-    if (typeof input === 'string') {
+    if (typeof payload === 'string') {
       if (this.config.enableValidation) {
-        const validation = validateTextInput(input)
+        const validation = validateTextInput(payload)
         if (!validation.valid) {
           throw validation.error
         }
-        input = sanitizeText(input)
+        payload = sanitizeText(payload)
       }
     }
 
     try {
-      const stream = sendPromptStreaming(this.session, input, options)
+      const stream = sendPromptStreaming(this.session, payload, options)
 
       let fullResponse = ''
       for await (const chunk of stream) {
@@ -295,10 +312,8 @@ export class PromptService {
       }
 
       // Update conversation history after streaming completes
-      this.conversationHistory.push({
-        role: 'user',
-        content: typeof input === 'string' ? input : input,
-      })
+      const historyMessages = this.normalizeMessagesFromPayload(payload)
+      this.conversationHistory.push(...historyMessages)
       this.conversationHistory.push({
         role: 'assistant',
         content: fullResponse,
@@ -306,12 +321,60 @@ export class PromptService {
     } catch (error) {
       reportError({
         error,
-        context: { operation: 'promptStream', inputType: typeof input },
+        context: { operation: 'promptStream', inputType: this.describePayload(payload) },
         severity: 'error',
         source: 'chrome-ai:prompt-service',
       })
       throw error
     }
+  }
+
+  private describePayload(payload: PromptPayload): 'string' | 'message-array' | 'content-array' {
+    if (typeof payload === 'string') {
+      return 'string'
+    }
+
+    if (Array.isArray(payload) && payload.length > 0) {
+      const candidate = payload[0] as AIPromptMessage | AIPromptMultimodalContent
+      if (candidate && typeof candidate === 'object' && 'role' in candidate) {
+        return 'message-array'
+      }
+    }
+
+    return 'content-array'
+  }
+
+  private normalizeMessagesFromPayload(payload: PromptPayload): AIPromptMessage[] {
+    if (typeof payload === 'string') {
+      return [{ role: 'user', content: payload }]
+    }
+
+    if (Array.isArray(payload) && payload.length > 0) {
+      const candidate = payload[0] as AIPromptMessage | AIPromptMultimodalContent
+      if (candidate && typeof candidate === 'object' && 'role' in candidate) {
+        return (payload as AIPromptMessage[]).map((message) => ({
+          ...message,
+          content: this.cloneMessageContent(message.content),
+        }))
+      }
+
+      return [
+        {
+          role: 'user',
+          content: (payload as AIPromptMultimodalContent[]).map((item) => ({ ...item })),
+        },
+      ]
+    }
+
+    return []
+  }
+
+  private cloneMessageContent(content: AIPromptMessage['content']): AIPromptMessage['content'] {
+    if (typeof content === 'string') {
+      return content
+    }
+
+    return content.map((item) => ({ ...item }))
   }
 
   /**
@@ -346,7 +409,17 @@ export class PromptService {
       const clonedSession = await cloneSession(this.session)
 
       // Create a new service instance with the cloned session
-      const clonedService = new PromptService(this.config)
+      const clonedService = new PromptService({
+        enableRetry: this.config.enableRetry,
+        retryOptions: this.config.retryOptions,
+        enableValidation: this.config.enableValidation,
+        initialPrompts: this.sessionConfig.initialPrompts,
+        temperature: this.sessionConfig.temperature,
+        topK: this.sessionConfig.topK,
+        monitor: this.sessionConfig.monitor,
+        expectedInputs: this.sessionConfig.expectedInputs?.map((input) => ({ ...input })),
+        expectedOutputs: this.sessionConfig.expectedOutputs?.map((output) => ({ ...output })),
+      })
       clonedService.session = clonedSession
       clonedService.isInitialized = true
       clonedService.conversationHistory = [...this.conversationHistory]

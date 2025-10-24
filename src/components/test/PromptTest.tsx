@@ -1,8 +1,13 @@
-import { useState, useRef, useEffect, useCallback } from 'react'
+import { useState, useRef, useEffect, useCallback, useMemo, type ChangeEvent } from 'react'
 import {
   PromptService,
+  ImageAnalysisService,
   type AIPromptMessage,
   type AIModelDownloadProgress,
+  type ImageAnalysisBatchResult,
+  type PromptImageInput,
+  type ReadingLevel,
+  getAllReadingLevels,
 } from '@/lib/chrome-ai'
 import { ChromeAiDiagnostics } from './ChromeAiDiagnostics'
 import { ImageUploadPanel } from '@/components/input/ImageUploadPanel'
@@ -31,8 +36,19 @@ export const PromptTest = () => {
   const [downloadStatus, setDownloadStatus] = useState<string>(DownloadStatus.CHECKING)
   const [imageInputs, setImageInputs] = useState<UploadedImage[]>([])
 
+  const [analysisImages, setAnalysisImages] = useState<PromptImageInput[]>([])
+  const [imageAnalysis, setImageAnalysis] = useState<ImageAnalysisBatchResult | null>(null)
+  const [imageReadingLevel, setImageReadingLevel] = useState<ReadingLevel>('adult')
+  const [imageContext, setImageContext] = useState('')
+  const [focusHints, setFocusHints] = useState<string[]>(['accessibility'])
+  const [isImageAnalyzing, setIsImageAnalyzing] = useState(false)
+  const [imageError, setImageError] = useState<string | null>(null)
+
   const serviceRef = useRef<PromptService | null>(null)
   const conversationEndRef = useRef<HTMLDivElement>(null)
+  const imageServiceRef = useRef<ImageAnalysisService | null>(null)
+  const imageFileInputRef = useRef<HTMLInputElement | null>(null)
+  const readingLevels = useMemo(() => getAllReadingLevels(), [])
 
   const handleImagesChange = useCallback((items: UploadedImage[]) => {
     setImageInputs(items)
@@ -196,7 +212,131 @@ export const PromptTest = () => {
       setConversation([])
       addLog('Service destroyed')
     }
-  }, [])
+  }, [addLog])
+
+  const ensureImageService = useCallback(async () => {
+    if (!imageServiceRef.current) {
+      imageServiceRef.current = new ImageAnalysisService({
+        defaultReadingLevel: imageReadingLevel,
+      })
+    }
+
+    try {
+      await imageServiceRef.current.initialize()
+      return imageServiceRef.current
+    } catch (error) {
+      if (imageServiceRef.current) {
+        imageServiceRef.current.destroy()
+        imageServiceRef.current = null
+      }
+      throw error
+    }
+  }, [imageReadingLevel])
+
+  const handleImageFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
+    const files = event.target.files
+    if (!files || files.length === 0) {
+      return
+    }
+
+    const existingCount = analysisImages.length
+    const availableSlots = Math.max(0, MAX_IMAGE_UPLOADS - existingCount)
+    if (availableSlots === 0) {
+      setImageError(`Maximum of ${MAX_IMAGE_UPLOADS} images reached.`)
+      event.target.value = ''
+      return
+    }
+
+    const selectedFiles = Array.from(files).slice(0, availableSlots)
+
+    if (files.length > availableSlots) {
+      addLog(
+        `⚠️ Only ${availableSlots} image${availableSlots === 1 ? '' : 's'} added (max ${MAX_IMAGE_UPLOADS}).`
+      )
+    }
+
+    try {
+      const newInputs = await Promise.all(
+        selectedFiles.map(async (file, index) => ({
+          id: `${Date.now()}-${existingCount + index + 1}-${file.name}`,
+          data: await readFileAsDataUrl(file),
+          binary: file,
+          mimeType: file.type || undefined,
+          description: '',
+          filename: file.name,
+        }))
+      )
+
+      setAnalysisImages((prev) => [...prev, ...newInputs])
+      setImageAnalysis(null)
+      setImageError(null)
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Failed to load image.'
+      setImageError(message)
+    } finally {
+      event.target.value = ''
+    }
+  }
+
+  const handleRemoveImage = (id: string) => {
+    setAnalysisImages((prev) => prev.filter((image) => image.id !== id))
+    setImageAnalysis(null)
+  }
+
+  const handleResetImageAnalysis = () => {
+    if (imageServiceRef.current) {
+      imageServiceRef.current.destroy()
+      imageServiceRef.current = null
+    }
+
+    setAnalysisImages([])
+    setImageAnalysis(null)
+    setImageError(null)
+    setIsImageAnalyzing(false)
+    if (imageFileInputRef.current) {
+      imageFileInputRef.current.value = ''
+    }
+    addLog('Image analysis session reset')
+  }
+
+  const handleToggleFocusHint = (key: string) => {
+    setFocusHints((prev) =>
+      prev.includes(key) ? prev.filter((hint) => hint !== key) : [...prev, key]
+    )
+  }
+
+  const handleAnalyzeImages = async () => {
+    if (analysisImages.length === 0) {
+      setImageError('Add at least one image to analyze.')
+      return
+    }
+
+    try {
+      setIsImageAnalyzing(true)
+      setImageError(null)
+      addLog(
+        `Analyzing ${analysisImages.length} image${analysisImages.length === 1 ? '' : 's'} at ${imageReadingLevel} reading level.`
+      )
+
+      const service = await ensureImageService()
+      const batch = await service.analyze(analysisImages, {
+        readingLevel: imageReadingLevel,
+        additionalContext: imageContext.trim() || undefined,
+        focusHints: focusHints.length > 0 ? focusHints : undefined,
+      })
+
+      setImageAnalysis(batch)
+      addLog(
+        `✓ Image analysis complete (${batch.totalImages} image${batch.totalImages === 1 ? '' : 's'} in ${batch.processingTimeMs ?? 0}ms)`
+      )
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Image analysis failed.'
+      setImageError(message)
+      addLog(`✗ Image analysis failed: ${message}`)
+    } finally {
+      setIsImageAnalyzing(false)
+    }
+  }
 
   // Cleanup on unmount
   useEffect(() => {
@@ -204,6 +344,15 @@ export const PromptTest = () => {
       handleDestroy()
     }
   }, [handleDestroy])
+
+  useEffect(() => {
+    return () => {
+      if (imageServiceRef.current) {
+        imageServiceRef.current.destroy()
+        imageServiceRef.current = null
+      }
+    }
+  }, [])
 
   // Handle Enter key to send
   const handleKeyPress = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -512,6 +661,280 @@ export const PromptTest = () => {
         </div>
       </div>
 
+      {/* Image Analysis */}
+      <div className="rounded-lg border border-neutral-200 bg-white p-6 shadow-sm">
+        <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+          <div>
+            <h2 className="text-lg font-semibold text-neutral-900">Multimodal Image Analysis</h2>
+            <p className="mt-1 text-sm text-neutral-600">
+              Generate alt text, extract on-screen text, and explain visual data using Chrome&apos;s
+              multimodal Prompt API. Processing is limited to 10 seconds per batch.
+            </p>
+          </div>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => imageFileInputRef.current?.click()}
+              className="rounded-lg border border-primary-600 bg-white px-4 py-2 text-sm font-semibold text-primary-600 hover:bg-primary-50"
+            >
+              Add Images
+            </button>
+            <button
+              type="button"
+              onClick={handleResetImageAnalysis}
+              disabled={analysisImages.length === 0 && !imageAnalysis}
+              className="rounded-lg border border-neutral-300 px-4 py-2 text-sm font-semibold text-neutral-700 hover:border-neutral-400 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Reset
+            </button>
+          </div>
+        </div>
+
+        <input
+          ref={imageFileInputRef}
+          type="file"
+          className="hidden"
+          accept="image/*"
+          multiple
+          onChange={handleImageFileChange}
+        />
+
+        <div className="mt-4 space-y-5">
+          <div>
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-semibold text-neutral-700">
+                Selected Images ({analysisImages.length}/{MAX_IMAGE_UPLOADS})
+              </h3>
+              {analysisImages.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAnalysisImages([])
+                    setImageAnalysis(null)
+                    setImageError(null)
+                  }}
+                  className="text-xs font-semibold text-neutral-500 hover:text-neutral-800"
+                >
+                  Clear list
+                </button>
+              )}
+            </div>
+            {analysisImages.length === 0 ? (
+              <p className="mt-2 rounded-lg border border-dashed border-neutral-300 p-4 text-sm text-neutral-500">
+                No images selected yet. Add screenshots, charts, or photos to analyze.
+              </p>
+            ) : (
+              <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {analysisImages.map((image, index) => (
+                  <div
+                    key={image.id}
+                    className="group relative overflow-hidden rounded-lg border border-neutral-200 bg-neutral-50"
+                  >
+                    <img
+                      src={image.data}
+                      alt={image.filename ?? `Image ${index + 1}`}
+                      className="h-40 w-full object-cover"
+                    />
+                    <div className="flex items-start justify-between gap-2 p-3 text-xs text-neutral-600">
+                      <div className="min-w-0">
+                        <p className="truncate font-semibold text-neutral-700">
+                          {image.filename ?? `Image ${index + 1}`}
+                        </p>
+                        <p className="mt-1 text-[10px] uppercase tracking-wide text-neutral-500">
+                          {image.mimeType || 'Unknown type'}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveImage(image.id)}
+                        className="rounded-md border border-neutral-300 px-2 py-1 text-[11px] font-semibold text-neutral-600 hover:border-neutral-400"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="grid gap-4 lg:grid-cols-3">
+            <div>
+              <label className="block text-sm font-semibold text-neutral-700">Reading Level</label>
+              <select
+                value={imageReadingLevel}
+                onChange={(e) => setImageReadingLevel(e.target.value as ReadingLevel)}
+                className="mt-1 w-full rounded-lg border border-neutral-300 p-2 text-sm text-neutral-800"
+              >
+                {readingLevels.map((level) => (
+                  <option key={level.level} value={level.level}>
+                    {level.label}
+                  </option>
+                ))}
+              </select>
+              <p className="mt-1 text-xs text-neutral-500">
+                {readingLevels.find((level) => level.level === imageReadingLevel)?.description}
+              </p>
+            </div>
+            <div className="lg:col-span-2">
+              <label className="block text-sm font-semibold text-neutral-700">
+                Additional Context (optional)
+              </label>
+              <textarea
+                value={imageContext}
+                onChange={(e) => setImageContext(e.target.value)}
+                rows={3}
+                className="mt-1 w-full rounded-lg border border-neutral-300 p-2 text-sm text-neutral-800"
+                placeholder="Provide any background information that applies to all images in this batch."
+              />
+            </div>
+          </div>
+
+          <div>
+            <span className="block text-sm font-semibold text-neutral-700">Focus Hints</span>
+            <p className="mt-1 text-xs text-neutral-500">
+              Toggle what the model should prioritize. Hints are additive and help steer the
+              analysis.
+            </p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {FOCUS_HINT_OPTIONS.map((option) => {
+                const isActive = focusHints.includes(option.key)
+                return (
+                  <button
+                    key={option.key}
+                    type="button"
+                    onClick={() => handleToggleFocusHint(option.key)}
+                    className={`rounded-full border px-3 py-1 text-xs font-semibold transition ${isActive ? 'border-primary-600 bg-primary-50 text-primary-700' : 'border-neutral-300 bg-white text-neutral-600 hover:border-neutral-400'}`}
+                  >
+                    {option.label}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+
+          {imageError && (
+            <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+              {imageError}
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={handleAnalyzeImages}
+              disabled={isImageAnalyzing || analysisImages.length === 0}
+              className="flex items-center gap-2 rounded-lg bg-primary-600 px-5 py-2 text-sm font-semibold text-white hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {isImageAnalyzing && <InlineSpinner size="sm" variant="white" />}
+              {isImageAnalyzing ? 'Analyzing...' : 'Analyze Images'}
+            </button>
+            <button
+              type="button"
+              onClick={handleResetImageAnalysis}
+              disabled={analysisImages.length === 0 && !imageAnalysis}
+              className="rounded-lg border border-neutral-300 px-4 py-2 text-sm font-semibold text-neutral-700 hover:border-neutral-400 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Reset Analyzer
+            </button>
+            {imageAnalysis && (
+              <span className="text-xs text-neutral-500">
+                Last run: {imageAnalysis.processingTimeMs ?? 0} ms · Target level:{' '}
+                {imageAnalysis.readingLevel}
+              </span>
+            )}
+          </div>
+
+          {imageAnalysis && (
+            <div className="space-y-4">
+              {imageAnalysis.results.map((result) => {
+                const source = analysisImages.find((input) => input.id === result.id)
+                return (
+                  <div
+                    key={result.id}
+                    className="rounded-lg border border-neutral-200 bg-white p-4 shadow-sm"
+                  >
+                    <div className="flex flex-col gap-4 lg:flex-row">
+                      {source && (
+                        <div className="lg:w-48">
+                          <img
+                            src={source.data}
+                            alt={source.filename ?? result.id}
+                            className="w-full rounded-md border border-neutral-200 object-cover"
+                          />
+                          <p className="mt-2 text-xs text-neutral-500">
+                            {source.filename ?? result.id}
+                          </p>
+                        </div>
+                      )}
+                      <div className="flex-1 space-y-3">
+                        <div>
+                          <h3 className="text-sm font-semibold text-neutral-900">Alt Text</h3>
+                          <p className="mt-1 text-sm text-neutral-700">{result.altText}</p>
+                        </div>
+                        <div>
+                          <h3 className="text-sm font-semibold text-neutral-900">Summary</h3>
+                          <p className="mt-1 text-sm text-neutral-700">{result.summary}</p>
+                        </div>
+                        <div>
+                          <h3 className="text-sm font-semibold text-neutral-900">Extracted Text</h3>
+                          <pre className="mt-1 max-h-32 overflow-y-auto rounded-md bg-neutral-50 p-2 text-xs text-neutral-700">
+                            {result.extractedText || '—'}
+                          </pre>
+                        </div>
+                        <div>
+                          <h3 className="text-sm font-semibold text-neutral-900">Chart Explanation</h3>
+                          <p className="mt-1 text-sm text-neutral-700">
+                            {result.chartExplanation || 'Not applicable'}
+                          </p>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2 text-xs text-neutral-500">
+                          <span className="rounded-full bg-neutral-100 px-2 py-1 font-semibold text-neutral-700">
+                            Reading level: {result.readingLevel}
+                          </span>
+                          {result.tags && result.tags.length > 0 && (
+                            <div className="flex flex-wrap items-center gap-1">
+                              <span className="font-semibold text-neutral-600">Tags:</span>
+                              {result.tags.map((tag) => (
+                                <span
+                                  key={tag}
+                                  className="rounded-full bg-primary-50 px-2 py-0.5 text-primary-700"
+                                >
+                                  {tag}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                        {result.warnings && result.warnings.length > 0 && (
+                          <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+                            <strong>Notes:</strong>
+                            <ul className="mt-1 list-disc space-y-1 pl-4">
+                              {result.warnings.map((warning, idx) => (
+                                <li key={idx}>{warning}</li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                )
+              })}
+
+              <details className="rounded-lg border border-neutral-200 bg-neutral-50 p-4 text-sm text-neutral-700">
+                <summary className="cursor-pointer select-none font-semibold text-neutral-900">
+                  View raw JSON response
+                </summary>
+                <pre className="mt-2 max-h-64 overflow-y-auto rounded-md bg-black p-3 font-mono text-xs text-green-200">
+                  {imageAnalysis.rawResponse}
+                </pre>
+              </details>
+            </div>
+          )}
+        </div>
+      </div>
+
       {/* Quick Prompts */}
       <div className="rounded-lg border border-neutral-200 bg-white p-6 shadow-sm">
         <h2 className="mb-4 text-lg font-semibold text-neutral-900">Quick Prompts</h2>
@@ -560,3 +983,28 @@ const QUICK_PROMPTS = [
   'Explain the concept of recursion with an example',
   'What are the benefits of regular exercise?',
 ]
+
+const MAX_IMAGE_UPLOADS = 6
+
+const FOCUS_HINT_OPTIONS = [
+  { key: 'accessibility', label: 'Accessibility Alt Text' },
+  { key: 'ocr', label: 'Text Extraction (OCR)' },
+  { key: 'chart-insight', label: 'Charts & Diagrams' },
+  { key: 'tone-match', label: 'Match Reading Level Tone' },
+]
+
+const readFileAsDataUrl = (file: File): Promise<string> =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        resolve(reader.result)
+      } else {
+        reject(new Error('Unsupported file result type.'))
+      }
+    }
+    reader.onerror = () => {
+      reject(reader.error ?? new Error('Failed to read file.'))
+    }
+    reader.readAsDataURL(file)
+  })

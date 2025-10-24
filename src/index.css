@@ -3,16 +3,49 @@
 @tailwind utilities;
 
 :root {
-  color-scheme: light only;
+  color-scheme: light dark;
   font-family: 'Inter Variable', system-ui, -apple-system, BlinkMacSystemFont,
     'Segoe UI', sans-serif;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+
+  /* Light theme colors (default) */
+  --bg-primary: 248 250 252; /* neutral-50 */
+  --bg-secondary: 255 255 255; /* white */
+  --text-primary: 15 23 42; /* neutral-900 */
+  --text-secondary: 100 116 139; /* neutral-500 */
+  --border-color: 226 232 240; /* neutral-200 */
 }
 
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  /* Dark theme colors */
+  --bg-primary: 15 23 42; /* neutral-900 */
+  --bg-secondary: 30 41 59; /* neutral-800 */
+  --text-primary: 248 250 252; /* neutral-50 */
+  --text-secondary: 148 163 184; /* neutral-400 */
+  --border-color: 51 65 85; /* neutral-700 */
+}
+
+/*
+ * Note: Dark mode is currently partial implementation.
+ * CSS variables are defined above and applied to body/root elements,
+ * but most components still use hardcoded Tailwind classes (e.g., bg-white, text-neutral-900).
+ *
+ * To complete dark mode support, components need to:
+ * 1. Use CSS variables: bg-[rgb(var(--bg-primary))] instead of bg-neutral-50
+ * 2. Add dark: variants: dark:bg-neutral-800 dark:text-neutral-50
+ * 3. Replace hardcoded colors with theme-aware classes
+ *
+ * Current status: Theme selector works, CSS variables defined, but UI components not updated.
+ */
+
 body {
-  @apply min-h-screen bg-neutral-50 text-neutral-900 antialiased;
+  @apply min-h-screen antialiased;
+  background-color: rgb(var(--bg-primary));
+  color: rgb(var(--text-primary));
 }
 
 #root {

@@ -162,12 +162,9 @@ export class PromptService {
         initialPrompts: this.sessionConfig.initialPrompts,
         temperature: this.sessionConfig.temperature,
         topK: this.sessionConfig.topK,
-<<<<<<< HEAD
-        ...overrideOptions,
-=======
         expectedInputs: this.sessionConfig.expectedInputs,
         expectedOutputs: this.sessionConfig.expectedOutputs,
->>>>>>> main
+        ...overrideOptions,
       }
 
       // Add monitor if provided

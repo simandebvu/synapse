@@ -8,6 +8,7 @@ import type {
   AILanguageModelParams,
   AIPromptOptions,
   AIPromptMultimodalContent,
+  AIPromptMessage,
 } from './types'
 
 /**
@@ -109,10 +110,63 @@ export const createSession = async (
       throw new PromptError(ErrorMessages.Prompt.notAvailable(), 'NOT_AVAILABLE')
     }
 
-    const availability = await LanguageModel.availability()
+    const availabilityOptions: Record<string, unknown> = {}
+
+    if (options?.expectedInputs) {
+      availabilityOptions.expectedInputs = options.expectedInputs
+    }
+
+    if (options?.expectedOutputs) {
+      availabilityOptions.expectedOutputs = options.expectedOutputs
+    }
+
+    if (typeof options?.temperature === 'number') {
+      availabilityOptions.temperature = options.temperature
+    }
+
+    if (typeof options?.topK === 'number') {
+      availabilityOptions.topK = options.topK
+    }
+
+    const availability =
+      Object.keys(availabilityOptions).length > 0
+        ? await (LanguageModel as unknown as {
+            availability: (options?: Record<string, unknown>) => Promise<AICapabilityAvailability>
+          }).availability(availabilityOptions)
+        : await LanguageModel.availability()
 
     if (availability === 'unavailable') {
       throw new PromptError(ErrorMessages.Prompt.notSupported(), 'NOT_SUPPORTED')
+    }
+
+    const createOptions: Record<string, unknown> = { ...(options ?? {}) }
+
+    if (options?.expectedInputs) {
+      createOptions.expectedInputs = options.expectedInputs
+    }
+
+    if (options?.expectedOutputs) {
+      createOptions.expectedOutputs = options.expectedOutputs
+    }
+
+    if (options?.initialPrompts) {
+      createOptions.initialPrompts = options.initialPrompts
+    }
+
+    if (typeof options?.temperature === 'number') {
+      createOptions.temperature = options.temperature
+    }
+
+    if (typeof options?.topK === 'number') {
+      createOptions.topK = options.topK
+    }
+
+    if (options?.monitor) {
+      createOptions.monitor = options.monitor
+    }
+
+    if (options?.signal) {
+      createOptions.signal = options.signal
     }
 
     if (availability === 'downloadable') {
@@ -122,7 +176,7 @@ export const createSession = async (
       )
     }
 
-    const session = await LanguageModel.create(options)
+    const session = await LanguageModel.create(createOptions)
 
     return session
   } catch (error) {
@@ -175,21 +229,27 @@ export const createSession = async (
  */
 export const sendPrompt = async (
   session: AILanguageModelSession,
-  input: string | AIPromptMultimodalContent[],
+  input: string | AIPromptMultimodalContent[] | AIPromptMessage[],
   options?: AIPromptOptions
 ): Promise<string> => {
   try {
-    if (!input || (typeof input === 'string' && input.trim().length === 0)) {
+    if (
+      !input ||
+      (typeof input === 'string' && input.trim().length === 0) ||
+      (Array.isArray(input) && input.length === 0)
+    ) {
       throw new PromptError(ErrorMessages.Prompt.emptyInput(), 'INVALID_INPUT')
     }
 
     const result = await session.prompt(input, options)
     return result
   } catch (error) {
+    const inputType = determineInputType(input)
+
     if (isPromptError(error)) {
       reportError({
         error,
-        context: { operation: 'sendPrompt', inputType: typeof input },
+        context: { operation: 'sendPrompt', inputType },
         severity: error.code === 'ABORTED' ? 'info' : 'error',
         source: 'chrome-ai:prompt',
       })
@@ -200,7 +260,7 @@ export const sendPrompt = async (
       const abortError = new PromptError(ErrorMessages.Prompt.aborted(), 'ABORTED', error)
       reportError({
         error: abortError,
-        context: { operation: 'sendPrompt', inputType: typeof input },
+        context: { operation: 'sendPrompt', inputType },
         severity: 'info',
         source: 'chrome-ai:prompt',
       })
@@ -210,7 +270,7 @@ export const sendPrompt = async (
     const wrappedError = new PromptError(ErrorMessages.Prompt.promptFailed(), 'PROMPT_FAILED', error)
     reportError({
       error: wrappedError,
-      context: { operation: 'sendPrompt', inputType: typeof input },
+      context: { operation: 'sendPrompt', inputType },
       severity: 'error',
       source: 'chrome-ai:prompt',
     })
@@ -227,11 +287,15 @@ export const sendPrompt = async (
  */
 export const sendPromptStreaming = async function* (
   session: AILanguageModelSession,
-  input: string | AIPromptMultimodalContent[],
+  input: string | AIPromptMultimodalContent[] | AIPromptMessage[],
   options?: AIPromptOptions
 ): AsyncIterable<string> {
   try {
-    if (!input || (typeof input === 'string' && input.trim().length === 0)) {
+    if (
+      !input ||
+      (typeof input === 'string' && input.trim().length === 0) ||
+      (Array.isArray(input) && input.length === 0)
+    ) {
       throw new PromptError(ErrorMessages.Prompt.emptyInput(), 'INVALID_INPUT')
     }
 
@@ -241,10 +305,12 @@ export const sendPromptStreaming = async function* (
       yield chunk
     }
   } catch (error) {
+    const inputType = determineInputType(input)
+
     if (isPromptError(error)) {
       reportError({
         error,
-        context: { operation: 'sendPromptStreaming', inputType: typeof input },
+        context: { operation: 'sendPromptStreaming', inputType },
         severity: error.code === 'ABORTED' ? 'info' : 'error',
         source: 'chrome-ai:prompt',
       })
@@ -255,7 +321,7 @@ export const sendPromptStreaming = async function* (
       const abortError = new PromptError(ErrorMessages.Prompt.aborted(), 'ABORTED', error)
       reportError({
         error: abortError,
-        context: { operation: 'sendPromptStreaming', inputType: typeof input },
+        context: { operation: 'sendPromptStreaming', inputType },
         severity: 'info',
         source: 'chrome-ai:prompt',
       })
@@ -269,12 +335,29 @@ export const sendPromptStreaming = async function* (
     )
     reportError({
       error: wrappedError,
-      context: { operation: 'sendPromptStreaming', inputType: typeof input },
+      context: { operation: 'sendPromptStreaming', inputType },
       severity: 'error',
       source: 'chrome-ai:prompt',
     })
     throw wrappedError
   }
+}
+
+function determineInputType(
+  input: string | AIPromptMultimodalContent[] | AIPromptMessage[]
+): 'string' | 'message-array' | 'content-array' {
+  if (typeof input === 'string') {
+    return 'string'
+  }
+
+  if (Array.isArray(input) && input.length > 0) {
+    const candidate = input[0] as AIPromptMessage | AIPromptMultimodalContent
+    if (candidate && typeof candidate === 'object' && 'role' in candidate) {
+      return 'message-array'
+    }
+  }
+
+  return 'content-array'
 }
 
 /**

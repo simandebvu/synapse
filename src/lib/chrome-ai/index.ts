@@ -22,6 +22,9 @@ export type {
 export { PromptService } from './services/PromptService'
 export type { PromptServiceConfig, PromptInput } from './services/PromptService'
 
+export { ImageAnalysisService } from './services/ImageAnalysisService'
+export type { ImageAnalysisServiceConfig } from './services/ImageAnalysisService'
+
 export { FormatTransformService } from './services/FormatTransformService'
 export type { FormatTransformConfig, TransformOptions } from './services/FormatTransformService'
 
@@ -155,6 +158,7 @@ export type {
   AIPromptRole,
   AIPromptMessage,
   AIPromptMultimodalContent,
+  AIPromptContentValue,
   AIExpectedInput,
   AIExpectedOutput,
   AILanguageModelCreateOptions,
@@ -162,6 +166,10 @@ export type {
   AILanguageModelSession,
   AILanguageModelParams,
   AILanguageModelFactory,
+  PromptImageInput,
+  ImageAnalysisOptions,
+  ImageAnalysisResult,
+  ImageAnalysisBatchResult,
   PromptErrorCode,
   AIWriterTone,
   AIWriterFormat,

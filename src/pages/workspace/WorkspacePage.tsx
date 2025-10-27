@@ -6,11 +6,14 @@ import { URLInput } from '@/components/content/URLInput'
 import { ExtractedContent } from '@/components/content/ExtractedContent'
 import { FormattedOutput } from '@/components/output'
 import { FormatQuickSelector } from '@/components/workspace/FormatQuickSelector'
+import { ProcessingHistoryPanel } from '@/components/history/ProcessingHistoryPanel'
 import { ComparisonView } from '@/components/content/ComparisonView'
 import { useFileUpload } from '@/hooks/useFileUpload'
 import { useContentExtraction } from '@/hooks/useContentExtraction'
+import { useProcessingHistory } from '@/hooks/useProcessingHistory'
 import { loadPreferences, persistPreferences, PreferenceKey } from '@/lib/storage/preferences'
 import type { FormatType } from '@/lib/chrome-ai/types'
+import type { ProcessingHistoryEntry, ProcessingHistorySource } from '@/lib/storage/history'
 
 type InputMode = 'text' | 'file' | 'url'
 type ViewMode = 'output' | 'comparison'
@@ -20,7 +23,8 @@ export const WorkspacePage = () => {
   const [viewMode, setViewMode] = useState<ViewMode>('output')
   const [processedResult, setProcessedResult] = useState<string | null>(null)
   const [originalText, setOriginalText] = useState<string>('')
-  const [processedResults, setProcessedResults] = useState<Record<FormatType, string> | null>(null)
+  const [processedResults, setProcessedResults] =
+    useState<Partial<Record<FormatType, string>> | null>(null)
   const [streamingResults, setStreamingResults] = useState<Partial<Record<FormatType, string>>>({})
   const [completedFormats, setCompletedFormats] = useState<Set<FormatType>>(new Set())
   const [isStreaming, setIsStreaming] = useState(false)
@@ -28,6 +32,16 @@ export const WorkspacePage = () => {
   const [processingError, setProcessingError] = useState<Error | null>(null)
   const [extractedText, setExtractedText] = useState<string>('')
   const [textInputKey, setTextInputKey] = useState(0) // Key to force re-render
+  const [lastProcessingSource, setLastProcessingSource] =
+    useState<ProcessingHistorySource>('text')
+
+  const {
+    entries: historyEntries,
+    addEntry: addHistoryEntry,
+    toggleFavorite: toggleHistoryFavorite,
+    clearHistory: clearHistoryEntries,
+    getExportPayload: getHistoryExportPayload,
+  } = useProcessingHistory()
   // Loaded but not yet used - will be used when language selector is added to workspace
   const [, setTargetLanguage] = useState<string>('en')
 
@@ -57,15 +71,55 @@ export const WorkspacePage = () => {
     setOriginalText(original)
     setProcessedResults(null)
     setProcessingError(null)
+
+    const formats = selectedFormats.length > 0 ? selectedFormats : []
+    if (formats.length === 0) {
+      return
+    }
+    const resultsRecord: ProcessingHistoryEntry['results'] = {
+      [formats[0]]: result,
+    }
+
+    addHistoryEntry({
+      source: lastProcessingSource,
+      inputText: original,
+      formats,
+      results: resultsRecord,
+      metadata: {
+        readingLevel: loadPreferences().readingLevel || undefined,
+      },
+    })
   }
 
-  const handleMultiFormatComplete = (results: Record<FormatType, string>) => {
+  const handleMultiFormatComplete = (
+    results: Partial<Record<FormatType, string>>,
+    original: string
+  ) => {
     setProcessedResults(results)
     setProcessedResult(null)
     setProcessingError(null)
     setIsStreaming(false)
     setStreamingResults({})
     setCompletedFormats(new Set())
+    setOriginalText(original)
+
+    const orderedFormats = selectedFormats.filter((format) => results[format] !== undefined)
+    const formats =
+      orderedFormats.length > 0 ? orderedFormats : (Object.keys(results) as FormatType[])
+
+    if (formats.length === 0) {
+      return
+    }
+
+    addHistoryEntry({
+      source: lastProcessingSource,
+      inputText: original,
+      formats,
+      results,
+      metadata: {
+        readingLevel: loadPreferences().readingLevel || undefined,
+      },
+    })
   }
 
   const handleStreamingUpdate = (format: FormatType, content: string, isComplete: boolean) => {
@@ -79,24 +133,11 @@ export const WorkspacePage = () => {
 
     // Mark format as complete
     if (isComplete) {
-      setCompletedFormats((prev) => new Set([...prev, format]))
-
-      // Check if all formats are complete
-      const allComplete = selectedFormats.every(
-        (f) => f === format || completedFormats.has(f)
-      )
-
-      if (allComplete) {
-        // All formats done - move to final results
-        const finalResults: Record<FormatType, string> = {} as Record<FormatType, string>
-        selectedFormats.forEach((f) => {
-          finalResults[f] = (f === format ? content : streamingResults[f]) || ''
-        })
-        setProcessedResults(finalResults)
-        setIsStreaming(false)
-        setStreamingResults({})
-        setCompletedFormats(new Set())
-      }
+      setCompletedFormats((prev) => {
+        const next = new Set(prev)
+        next.add(format)
+        return next
+      })
     }
   }
 
@@ -124,6 +165,47 @@ export const WorkspacePage = () => {
     })
   }
 
+  const handleHistoryRestore = (entry: ProcessingHistoryEntry) => {
+    const restoredFormats = entry.formats.length > 0 ? entry.formats : selectedFormats
+    if (restoredFormats.length > 0) {
+      setSelectedFormats(restoredFormats)
+      persistPreferences({
+        [PreferenceKey.FormatSelection]: restoredFormats,
+      })
+    }
+
+    setExtractedText(entry.input.text)
+    setTextInputKey((prev) => prev + 1)
+    setInputMode('text')
+    setViewMode('output')
+    setOriginalText(entry.input.text)
+    setProcessedResult(null)
+    const hasSavedResults = Object.keys(entry.results).length > 0
+    setProcessedResults(hasSavedResults ? entry.results : null)
+    setStreamingResults({})
+    setCompletedFormats(new Set())
+    setProcessingError(null)
+    setIsStreaming(false)
+    setLastProcessingSource(entry.source === 'unknown' ? 'text' : entry.source)
+  }
+
+  const handleHistoryExport = () => {
+    if (typeof window === 'undefined') return
+    const payload = getHistoryExportPayload()
+    if (!payload) return
+
+    const blob = new Blob([payload], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const anchor = document.createElement('a')
+    const timestamp = new Date().toISOString().replace(/[:.]/g, '-')
+    anchor.href = url
+    anchor.download = `synapse-processing-history-${timestamp}.json`
+    document.body.appendChild(anchor)
+    anchor.click()
+    document.body.removeChild(anchor)
+    URL.revokeObjectURL(url)
+  }
+
   const handleFilesSelected = (files: FileList) => {
     fileUpload.addFiles(files)
   }
@@ -140,6 +222,7 @@ export const WorkspacePage = () => {
     const allText = fileUpload.getAllExtractedText()
     setExtractedText(allText)
     setTextInputKey(prev => prev + 1) // Force TextInputPanel to re-render with new text
+    setLastProcessingSource('file')
     setInputMode('text')
   }
 
@@ -198,6 +281,7 @@ export const WorkspacePage = () => {
                 setViewMode('output')
               }
               setInputMode('text')
+              setLastProcessingSource('text')
             }}
             className={`flex-1 rounded-lg px-4 py-2 text-sm font-semibold transition ${
               inputMode === 'text'
@@ -684,6 +768,14 @@ export const WorkspacePage = () => {
           </div>
         </section>
       </div>
+
+      <ProcessingHistoryPanel
+        entries={historyEntries}
+        onToggleFavorite={toggleHistoryFavorite}
+        onClearHistory={clearHistoryEntries}
+        onExportHistory={handleHistoryExport}
+        onRestoreEntry={handleHistoryRestore}
+      />
 
       {/* Info section */}
       <section className="rounded-2xl border border-dashed border-primary-200 bg-primary-50/50 p-6">

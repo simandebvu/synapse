@@ -261,6 +261,83 @@ The URL extraction feature uses Mozilla Readability to extract clean article con
 - **Supported Sites**: Works best with article-based content (blogs, news sites, documentation)
 - **Content Sanitization**: All extracted HTML is sanitized with DOMPurify to prevent XSS attacks
 
+## Privacy & Data Handling
+
+Synapse is designed with privacy-first principles:
+
+### Client-Side Only Processing
+- **All text processing happens locally** using Chrome's built-in AI APIs
+- **No data is sent to external servers** (we don't have any!)
+- Chrome AI models (Gemini Nano) run entirely on your device
+- Your content never leaves your browser
+
+### Data Storage
+- **Only localStorage is used** for storing preferences
+- **No cookies, no analytics, no tracking**
+- All stored data is prefixed with `synapse` for easy identification
+- You can export or delete your data at any time via the Data & Privacy page (`/data`)
+
+### What Data is Stored Locally
+- **User Preferences**: Format selections, language choices, reading level, theme settings
+- **Favorite Languages**: Language pairs marked for quick access
+- **Privacy Settings**: Record of privacy notice acknowledgment
+
+### External Requests
+Synapse makes external requests only in these scenarios:
+
+1. **URL Content Extraction (Optional Feature)**
+   - When you explicitly provide a URL to extract content
+   - Your browser makes a direct request to that website
+   - The target site sees your IP address
+   - No intermediary servers involved
+   - Privacy disclosure shown before extraction
+
+2. **PDF Standard Fonts (Optional, Disabled by Default)**
+   - When enabled, standard fonts load from jsDelivr CDN
+   - Only triggered during PDF file processing
+   - Can be disabled in Data & Privacy settings
+   - **Default: Disabled for privacy**
+
+### Your Privacy Rights
+- **Export Your Data**: Download all preferences as JSON (`/data`)
+- **Clear Your Data**: Delete all stored preferences and settings
+- **Review What's Stored**: View detailed breakdown of stored data
+- **Read Privacy Policy**: Full disclosure at `/privacy`
+
+**Example Export Data:**
+```json
+{
+  "version": "1.0",
+  "exportDate": "2025-10-27T18:30:00.000Z",
+  "data": {
+    "synapse.preferences:theme": "dark",
+    "synapse.preferences:reading-level": "high-school",
+    "synapse.preferences:target-language": "es",
+    "synapse.preferences:use-external-pdf-fonts": false,
+    "synapse.translator:favorites": ["en", "es", "fr", "de"],
+    "synapse.privacy:notice-accepted": "true"
+  }
+}
+
+### Privacy Tools
+- Navigate to **Data & Privacy** (`/data`) to manage your stored data
+- All privacy controls are accessible from the footer
+- Privacy banner shown on first visit with clear explanation
+
+### GDPR & CCPA Compliance
+Because Synapse doesn't collect any personal data, we exceed GDPR and CCPA requirements:
+- No data to process, so no data processing agreements needed
+- No data to breach, so no data breach risk
+- No tracking or profiling
+- Complete data sovereignty for users
+
+### Verification
+You can verify our privacy claims by:
+- Inspecting the source code (fully open source)
+- Monitoring network requests in browser DevTools
+- Checking localStorage in DevTools Application tab
+- Reviewing the privacy policy at `/privacy`
+
 ## Next Steps
 
 - Expand Workspace page with multi-API processing pipelines

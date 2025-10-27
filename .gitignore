@@ -26,3 +26,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+chrome-ai-diagnostics.md
+public/diagnostic.html
+.plans/*

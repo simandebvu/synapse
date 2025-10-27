@@ -1,47 +1,31 @@
 import { Link } from 'react-router-dom'
 import { BrowserCompatibilityBanner } from '@/components/common/BrowserCompatibilityBanner'
 
-/**
- * Demos landing page - Central hub for all Chrome AI API demos
- */
 export const DemosPage = () => {
   return (
-    <div className="mx-auto max-w-7xl space-y-8 p-6">
-      {/* Header */}
+    <div className="mx-auto max-w-7xl space-y-10 p-6">
       <div className="space-y-4">
-        <h1 className="text-4xl font-bold text-neutral-900">Chrome AI API Demos</h1>
-        <p className="text-lg text-neutral-600">
-          Interactive demonstrations of Chrome's Built-in AI APIs. Test each API's capabilities and
-          see diagnostic information.
+        <h1 className="font-display text-4xl font-semibold text-neutral-900 dark:text-neutral-100">
+          Explore Chrome AI experiences
+        </h1>
+        <p className="max-w-2xl text-base text-neutral-600 dark:text-neutral-300">
+          Try guided demos that mirror the Synapse workspace. Each experience showcases how Chrome’s
+          built-in AI can adapt content directly in your browser—no additional tools required.
         </p>
       </div>
 
-      {/* Browser Compatibility Banner */}
-      <BrowserCompatibilityBanner compact alwaysShow />
+      <BrowserCompatibilityBanner compact />
 
-      {/* Requirements Banner */}
-      <div className="rounded-lg border-2 border-blue-200 bg-blue-50 p-4">
-        <h2 className="mb-2 text-sm font-semibold text-blue-900">Requirements</h2>
-        <ul className="space-y-1 text-sm text-blue-800">
-          <li>• Chrome Canary 137+ (or Dev channel)</li>
-          <li>• Chrome AI flags enabled in chrome://flags</li>
-          <li>• AI model downloaded (~2GB)</li>
-          <li>
-            • See{' '}
-            <a
-              href="https://developer.chrome.com/docs/ai/built-in-apis"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="underline hover:text-blue-900"
-            >
-              Chrome AI documentation
-            </a>{' '}
-            for setup
-          </li>
-        </ul>
+      <div className="rounded-2xl border border-neutral-200 bg-white/80 p-6 dark:border-neutral-700 dark:bg-neutral-900/60">
+        <h2 className="text-lg font-semibold text-neutral-900 dark:text-neutral-100">
+          Pick a demo to jump in
+        </h2>
+        <p className="mt-2 max-w-3xl text-sm text-neutral-600 dark:text-neutral-300">
+          Use these demos to practice before running a full workspace session. Each card highlights
+          a specific transformation and what it unlocks for your team.
+        </p>
       </div>
 
-      {/* API Demos Grid */}
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
         {/* Rewriter API Demo */}
         <DemoCard
@@ -134,31 +118,15 @@ export const DemosPage = () => {
         />
       </div>
 
-      {/* Quick Links */}
-      <div className="rounded-lg border border-neutral-200 bg-neutral-50 p-6">
-        <h2 className="mb-4 text-lg font-semibold text-neutral-900">Quick Links</h2>
-        <div className="grid gap-3 md:grid-cols-2">
-          <QuickLink
-            href="https://developer.chrome.com/docs/ai/built-in-apis"
-            title="Chrome AI Documentation"
-            external
-          />
-          <QuickLink
-            href="https://developer.chrome.com/docs/ai/rewriter-api"
-            title="Rewriter API Docs"
-            external
-          />
-          <QuickLink
-            href="https://developer.chrome.com/docs/ai/translator-api"
-            title="Translator API Docs"
-            external
-          />
-          <QuickLink
-            href="https://developer.chrome.com/docs/ai/language-detection"
-            title="Language Detector Docs"
-            external
-          />
-        </div>
+      <div className="rounded-2xl border border-neutral-200 bg-white/80 p-6 text-sm text-neutral-600 dark:border-neutral-700 dark:bg-neutral-900/60 dark:text-neutral-300">
+        <h2 className="mb-2 text-lg font-semibold text-neutral-900 dark:text-neutral-100">
+          Tip for team pilots
+        </h2>
+        <p>
+          Start with the Rewriter or Translator demos to get a feel for the outputs Synapse can
+          produce. Once Chrome AI is enabled on your device, the full workspace offers the same flow
+          with history, sharing, and export options baked in.
+        </p>
       </div>
     </div>
   )
@@ -249,31 +217,4 @@ const DemoCard = ({ title, description, status, link, features }: DemoCardProps)
   }
 
   return <CardContent />
-}
-
-interface QuickLinkProps {
-  href: string
-  title: string
-  external?: boolean
-}
-
-const QuickLink = ({ href, title, external }: QuickLinkProps) => {
-  const className =
-    'flex items-center justify-between rounded-lg border border-neutral-300 bg-white px-4 py-3 text-sm font-medium text-neutral-700 transition-colors hover:border-primary-300 hover:bg-primary-50 hover:text-primary-700'
-
-  if (external) {
-    return (
-      <a href={href} target="_blank" rel="noopener noreferrer" className={className}>
-        <span>{title}</span>
-        <span className="text-neutral-400">↗</span>
-      </a>
-    )
-  }
-
-  return (
-    <Link to={href} className={className}>
-      <span>{title}</span>
-      <span className="text-neutral-400">→</span>
-    </Link>
-  )
 }

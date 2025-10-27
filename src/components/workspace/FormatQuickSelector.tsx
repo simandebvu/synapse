@@ -57,11 +57,11 @@ export const FormatQuickSelector = ({
       <button
         type="button"
         onClick={() => setIsExpanded(!isExpanded)}
-        className="flex w-full items-center justify-between rounded-lg border border-neutral-300 bg-white px-4 py-3 text-left transition hover:border-neutral-400 hover:bg-neutral-50"
+        className="flex w-full items-center justify-between rounded-lg border border-neutral-300 bg-white px-4 py-3 text-left transition hover:border-neutral-400 hover:bg-neutral-50 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:border-neutral-500 dark:hover:bg-neutral-800"
       >
         <div className="flex items-center gap-3">
           <svg
-            className="h-5 w-5 text-neutral-600"
+            className="h-5 w-5 text-neutral-600 dark:text-neutral-300"
             fill="none"
             viewBox="0 0 24 24"
             stroke="currentColor"
@@ -74,14 +74,14 @@ export const FormatQuickSelector = ({
             />
           </svg>
           <div>
-            <p className="text-sm font-medium text-neutral-900">Output Formats</p>
-            <p className="text-xs text-neutral-600">
+            <p className="text-sm font-medium text-neutral-900 dark:text-neutral-100">Output Formats</p>
+            <p className="text-xs text-neutral-600 dark:text-neutral-400">
               {getFormatLabels(selectedFormats)}
             </p>
           </div>
         </div>
         <svg
-          className={`h-5 w-5 text-neutral-400 transition-transform ${isExpanded ? 'rotate-180' : ''}`}
+          className={`h-5 w-5 text-neutral-400 transition-transform dark:text-neutral-500 ${isExpanded ? 'rotate-180' : ''}`}
           fill="none"
           viewBox="0 0 24 24"
           stroke="currentColor"
@@ -92,10 +92,10 @@ export const FormatQuickSelector = ({
 
       {/* Expanded options */}
       {isExpanded && (
-        <div className="mt-2 rounded-lg border border-neutral-200 bg-white p-4 shadow-lg">
+        <div className="mt-2 rounded-lg border border-neutral-200 bg-white p-4 shadow-lg dark:border-neutral-700 dark:bg-neutral-900">
           {/* Quick presets */}
           <div className="mb-4">
-            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-neutral-500">
+            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
               Quick Presets
             </p>
             <div className="grid gap-2">
@@ -104,15 +104,15 @@ export const FormatQuickSelector = ({
                   key={preset.id}
                   type="button"
                   onClick={() => handlePresetClick(preset.formats)}
-                  className="flex items-center justify-between rounded-lg border border-neutral-200 bg-white px-3 py-2 text-left transition hover:border-primary-300 hover:bg-primary-50"
+                  className="flex items-center justify-between rounded-lg border border-neutral-200 bg-white px-3 py-2 text-left transition hover:border-primary-300 hover:bg-primary-50 dark:border-neutral-700 dark:bg-neutral-900 dark:hover:border-neutral-500 dark:hover:bg-neutral-800"
                 >
                   <div>
-                    <p className="text-sm font-medium text-neutral-900">{preset.label}</p>
-                    <p className="text-xs text-neutral-600">{preset.description}</p>
+                    <p className="text-sm font-medium text-neutral-900 dark:text-neutral-100">{preset.label}</p>
+                    <p className="text-xs text-neutral-600 dark:text-neutral-400">{preset.description}</p>
                   </div>
                   {JSON.stringify(selectedFormats) === JSON.stringify(preset.formats) && (
                     <svg
-                      className="h-5 w-5 text-primary-600"
+                      className="h-5 w-5 text-primary-600 dark:text-primary-300"
                       fill="currentColor"
                       viewBox="0 0 20 20"
                     >
@@ -131,10 +131,10 @@ export const FormatQuickSelector = ({
           {/* Divider */}
           <div className="relative my-4">
             <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-neutral-200" />
+              <div className="w-full border-t border-neutral-200 dark:border-neutral-700" />
             </div>
             <div className="relative flex justify-center text-xs">
-              <span className="bg-white px-2 text-neutral-500">or customize</span>
+              <span className="bg-white px-2 text-neutral-500 dark:bg-neutral-900 dark:text-neutral-400">or customize</span>
             </div>
           </div>
 
@@ -155,10 +155,10 @@ export const FormatQuickSelector = ({
                   disabled={isDisabled}
                   className={`flex w-full items-center justify-between rounded-lg border px-3 py-2 text-left transition ${
                     isSelected
-                      ? 'border-primary-300 bg-primary-50'
+                      ? 'border-primary-300 bg-primary-50 dark:border-primary-400/50 dark:bg-primary-500/10'
                       : isDisabled
-                        ? 'cursor-not-allowed border-neutral-100 bg-neutral-50 opacity-50'
-                        : 'border-neutral-200 bg-white hover:border-neutral-300 hover:bg-neutral-50'
+                        ? 'cursor-not-allowed border-neutral-100 bg-neutral-50 opacity-50 dark:border-neutral-800 dark:bg-neutral-900'
+                        : 'border-neutral-200 bg-white hover:border-neutral-300 hover:bg-neutral-50 dark:border-neutral-700 dark:bg-neutral-900 dark:hover:border-neutral-600 dark:hover:bg-neutral-800'
                   }`}
                 >
                   <div className="flex items-center gap-3">
@@ -166,7 +166,7 @@ export const FormatQuickSelector = ({
                       className={`flex h-5 w-5 items-center justify-center rounded border-2 transition ${
                         isSelected
                           ? 'border-primary-600 bg-primary-600'
-                          : 'border-neutral-300 bg-white'
+                          : 'border-neutral-300 bg-white dark:border-neutral-600 dark:bg-neutral-800'
                       }`}
                     >
                       {isSelected && (
@@ -176,14 +176,18 @@ export const FormatQuickSelector = ({
                       )}
                     </div>
                     <div>
-                      <p className={`text-sm font-medium ${isSelected ? 'text-primary-900' : 'text-neutral-900'}`}>
+                      <p
+                        className={`text-sm font-medium ${
+                          isSelected ? 'text-primary-900 dark:text-primary-100' : 'text-neutral-900 dark:text-neutral-100'
+                        }`}
+                      >
                         {config.label}
                       </p>
-                      <p className="text-xs text-neutral-600">{config.description}</p>
+                      <p className="text-xs text-neutral-600 dark:text-neutral-400">{config.description}</p>
                     </div>
                   </div>
                   {!config.supportsCombination && (
-                    <span className="text-xs font-medium text-neutral-500">Solo only</span>
+                    <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">Solo only</span>
                   )}
                 </button>
               )
@@ -191,8 +195,8 @@ export const FormatQuickSelector = ({
           </div>
 
           {/* Selected count */}
-          <div className="mt-4 rounded-lg border border-primary-200 bg-primary-50 px-3 py-2">
-            <p className="text-xs text-primary-900">
+          <div className="mt-4 rounded-lg border border-primary-200 bg-primary-50 px-3 py-2 dark:border-primary-400/50 dark:bg-primary-500/10">
+            <p className="text-xs text-primary-900 dark:text-primary-100">
               <span className="font-semibold">{selectedFormats.length}</span> format
               {selectedFormats.length !== 1 ? 's' : ''} selected
             </p>

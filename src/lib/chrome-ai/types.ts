@@ -515,6 +515,18 @@ declare global {
    */
   const Summarizer: { availability: () => Promise<AICapabilityAvailability> } | undefined
 
+  /**
+   * The global Writer API factory
+   * @see https://developer.chrome.com/docs/ai/writer-api
+   */
+  const Writer: AIWriterFactory | undefined
+
+  /**
+   * The global Proofreader API factory
+   * @see https://developer.chrome.com/docs/ai/proofreader-api
+   */
+  const Proofreader: AIProofreaderFactory | undefined
+
   interface Window {
     /**
      * Legacy window.ai namespace - may be deprecated in future versions
@@ -813,4 +825,251 @@ export type PromptErrorCode =
   | 'DOWNLOAD_FAILED'
   | 'INVALID_INPUT'
   | 'RESPONSE_ERROR'
+  | 'UNKNOWN_ERROR'
+
+// Writer API Types
+export type AIWriterTone = 'formal' | 'neutral' | 'casual'
+export type AIWriterFormat = 'markdown' | 'plain-text'
+export type AIWriterLength = 'short' | 'medium' | 'long'
+
+export interface AIWriterCreateOptions {
+  /**
+   * The tone for generated text
+   * @default 'neutral'
+   */
+  tone?: AIWriterTone
+
+  /**
+   * The format of generated text
+   * @default 'plain-text'
+   */
+  format?: AIWriterFormat
+
+  /**
+   * Target length for generated text
+   * @default 'medium'
+   */
+  length?: AIWriterLength
+
+  /**
+   * Shared context that applies to all writing operations
+   * Provides background information for better results
+   */
+  sharedContext?: string
+
+  /**
+   * Expected input languages (BCP 47 codes)
+   */
+  expectedInputLanguages?: string[]
+
+  /**
+   * Expected context languages (BCP 47 codes)
+   */
+  expectedContextLanguages?: string[]
+
+  /**
+   * Output language for generated text
+   */
+  outputLanguage?: string
+
+  /**
+   * Signal to abort ongoing operations
+   */
+  signal?: AbortSignal
+
+  /**
+   * Monitor download progress when model needs to be downloaded
+   */
+  monitor?: (progress: AIModelDownloadProgress) => void
+}
+
+export interface AIWriteOptions {
+  /**
+   * Additional context specific to this writing operation
+   * Complements the sharedContext from create()
+   */
+  context?: string
+
+  /**
+   * Signal to abort this specific write operation
+   */
+  signal?: AbortSignal
+}
+
+export interface AIWriter {
+  /**
+   * Generate text without streaming
+   * @param input - The prompt or text to expand/generate from
+   * @param options - Options for this specific write operation
+   * @returns The generated text
+   */
+  write(input: string, options?: AIWriteOptions): Promise<string>
+
+  /**
+   * Generate text with streaming output
+   * @param input - The prompt or text to expand/generate from
+   * @param options - Options for this specific write operation
+   * @returns An async iterable that yields chunks of the generated text
+   */
+  writeStreaming(input: string, options?: AIWriteOptions): AsyncIterable<string>
+
+  /**
+   * Destroy the writer instance and free up resources
+   */
+  destroy(): void
+}
+
+export interface AIWriterFactory {
+  /**
+   * Create a new writer instance
+   * @param options - Configuration options for the writer
+   * @returns A promise that resolves to a writer instance
+   */
+  create(options?: AIWriterCreateOptions): Promise<AIWriter>
+
+  /**
+   * Check if the writer API is available
+   * @returns A promise that resolves to the availability status
+   */
+  availability(): Promise<AICapabilityAvailability>
+}
+
+// Proofreader API Types
+export interface AIProofreaderCreateOptions {
+  /**
+   * Expected input languages (BCP 47 codes)
+   * @default ['en']
+   */
+  expectedInputLanguages?: string[]
+
+  /**
+   * Signal to abort ongoing operations
+   */
+  signal?: AbortSignal
+
+  /**
+   * Monitor download progress when model needs to be downloaded
+   */
+  monitor?: (progress: AIModelDownloadProgress) => void
+}
+
+export interface Correction {
+  /**
+   * Start position of the error in the original text
+   */
+  startIndex: number
+
+  /**
+   * End position of the error in the original text
+   */
+  endIndex: number
+
+  /**
+   * The original text that needs correction
+   */
+  originalText: string
+
+  /**
+   * The suggested corrected text
+   */
+  suggestedText: string
+
+  /**
+   * Type of error detected
+   */
+  errorType?: 'grammar' | 'spelling' | 'punctuation' | 'style'
+
+  /**
+   * Explanation of why this correction is suggested
+   */
+  explanation?: string
+}
+
+export interface ProofreadResult {
+  /**
+   * The fully corrected text
+   */
+  corrected: string
+
+  /**
+   * Array of individual corrections made
+   */
+  corrections: Correction[]
+}
+
+export interface AIProofreader {
+  /**
+   * Proofread text and return corrections
+   * @param input - The text to proofread
+   * @returns The corrected text and list of corrections
+   */
+  proofread(input: string): Promise<ProofreadResult>
+
+  /**
+   * Destroy the proofreader instance and free up resources
+   */
+  destroy(): void
+}
+
+export interface AIProofreaderFactory {
+  /**
+   * Create a new proofreader instance
+   * @param options - Configuration options for the proofreader
+   * @returns A promise that resolves to a proofreader instance
+   */
+  create(options?: AIProofreaderCreateOptions): Promise<AIProofreader>
+
+  /**
+   * Check if the proofreader API is available
+   * @returns A promise that resolves to the availability status
+   */
+  availability(): Promise<AICapabilityAvailability>
+}
+
+/**
+ * Error codes for Writer API operations
+ *
+ * @remarks
+ * Error code semantics:
+ * - **NOT_AVAILABLE**: API exists in browser but cannot be initialized (needs flags enabled or model download)
+ * - **NOT_SUPPORTED**: API doesn't exist in current browser/version (wrong browser or version too old)
+ * - **INITIALIZATION_FAILED**: API available but writer creation failed (runtime error, invalid options)
+ * - **WRITE_FAILED**: Write operation failed during execution (processing error, context issues)
+ * - **ABORTED**: Operation was cancelled by user via AbortSignal
+ * - **DOWNLOAD_FAILED**: Model download failed (network error, insufficient space)
+ * - **INVALID_INPUT**: User provided invalid input parameters (empty text, invalid options)
+ * - **UNKNOWN_ERROR**: Unexpected error not matching other categories
+ */
+export type WriterErrorCode =
+  | 'NOT_AVAILABLE'
+  | 'NOT_SUPPORTED'
+  | 'INITIALIZATION_FAILED'
+  | 'WRITE_FAILED'
+  | 'ABORTED'
+  | 'DOWNLOAD_FAILED'
+  | 'INVALID_INPUT'
+  | 'UNKNOWN_ERROR'
+
+/**
+ * Error codes for Proofreader API operations
+ *
+ * @remarks
+ * Error code semantics:
+ * - **NOT_AVAILABLE**: API exists in browser but cannot be initialized (needs flags enabled or model download)
+ * - **NOT_SUPPORTED**: API doesn't exist in current browser/version (wrong browser or version too old)
+ * - **INITIALIZATION_FAILED**: API available but proofreader creation failed (runtime error, invalid options)
+ * - **PROOFREAD_FAILED**: Proofread operation failed during execution (processing error, unsupported language)
+ * - **ABORTED**: Operation was cancelled by user via AbortSignal
+ * - **DOWNLOAD_FAILED**: Model download failed (network error, insufficient space)
+ * - **INVALID_INPUT**: User provided invalid input parameters (empty text, invalid options)
+ * - **UNKNOWN_ERROR**: Unexpected error not matching other categories
+ */
+export type ProofreaderErrorCode =
+  | 'NOT_AVAILABLE'
+  | 'NOT_SUPPORTED'
+  | 'INITIALIZATION_FAILED'
+  | 'PROOFREAD_FAILED'
+  | 'ABORTED'
+  | 'DOWNLOAD_FAILED'
+  | 'INVALID_INPUT'
   | 'UNKNOWN_ERROR'

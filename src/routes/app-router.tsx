@@ -9,6 +9,7 @@ import { RewriterTestPage } from '@/pages/test/RewriterTestPage'
 import { TranslatorTestPage } from '@/pages/test/TranslatorTestPage'
 import { PromptTestPage } from '@/pages/test/PromptTestPage'
 import { ContentExtractionTest } from '@/pages/test/ContentExtractionTest'
+import { WritingEnhancementTestPage } from '@/pages/test/WritingEnhancementTestPage'
 import { RouteErrorBoundary } from '@/routes/route-error-boundary'
 
 export const appRouter = createBrowserRouter(
@@ -22,6 +23,7 @@ export const appRouter = createBrowserRouter(
       <Route path="demos/rewriter" element={<RewriterTestPage />} />
       <Route path="demos/translator" element={<TranslatorTestPage />} />
       <Route path="demos/prompt" element={<PromptTestPage />} />
+      <Route path="demos/writing-enhancement" element={<WritingEnhancementTestPage />} />
       {/* Legacy test routes (redirect to demos) */}
       <Route path="test/rewriter" element={<RewriterTestPage />} />
       <Route path="test/content-extraction" element={<ContentExtractionTest />} />

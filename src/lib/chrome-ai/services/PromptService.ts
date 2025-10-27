@@ -152,7 +152,7 @@ export class PromptService {
   /**
    * Initialize the Prompt service and create a session
    */
-  async initialize(): Promise<void> {
+  async initialize(overrideOptions?: AILanguageModelCreateOptions): Promise<void> {
     if (this.session) {
       return
     }
@@ -164,6 +164,7 @@ export class PromptService {
         topK: this.sessionConfig.topK,
         expectedInputs: this.sessionConfig.expectedInputs,
         expectedOutputs: this.sessionConfig.expectedOutputs,
+        ...overrideOptions,
       }
 
       // Add monitor if provided

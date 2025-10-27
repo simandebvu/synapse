@@ -180,4 +180,24 @@ export const ErrorMessages = {
     promptFailed: (reason?: string) => buildOperationFailedMessage('Prompt', reason),
     aborted: () => buildAbortMessage('Prompt operation'),
   },
+
+  Writer: {
+    notAvailable: () => buildNotAvailableMessage('Writer API', 'writer-api'),
+    notSupported: () => buildNotSupportedMessage('Writer API'),
+    browserOnly: () => buildBrowserOnlyMessage('Writer API'),
+    initFailed: (operation?: string) => buildInitializationFailedMessage('Writer API', operation),
+    emptyInput: () => buildInvalidInputMessage('Input text', 'cannot be empty'),
+    writeFailed: (reason?: string) => buildOperationFailedMessage('Write', reason),
+    aborted: () => buildAbortMessage('Write operation'),
+  },
+
+  Proofreader: {
+    notAvailable: () => buildNotAvailableMessage('Proofreader API', 'proofreader-api'),
+    notSupported: () => buildNotSupportedMessage('Proofreader API'),
+    browserOnly: () => buildBrowserOnlyMessage('Proofreader API'),
+    initFailed: (operation?: string) => buildInitializationFailedMessage('Proofreader API', operation),
+    emptyInput: () => buildInvalidInputMessage('Input text', 'cannot be empty'),
+    proofreadFailed: (reason?: string) => buildOperationFailedMessage('Proofread', reason),
+    aborted: () => buildAbortMessage('Proofread operation'),
+  },
 }

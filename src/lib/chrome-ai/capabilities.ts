@@ -11,6 +11,7 @@ export type ChromeAiCapabilities = {
   translator: boolean
   summarizer: boolean
   proofreader: boolean
+  writer: boolean
 }
 
 /**
@@ -22,6 +23,8 @@ export type ChromeAiAvailabilityStatus = {
   rewriter: AICapabilityAvailability
   translator: AICapabilityAvailability
   languageDetector: AICapabilityAvailability
+  proofreader: AICapabilityAvailability
+  writer: AICapabilityAvailability
 }
 
 /**
@@ -41,6 +44,7 @@ const defaultCapabilities: ChromeAiCapabilities = {
   translator: false,
   summarizer: false,
   proofreader: false,
+  writer: false,
 }
 
 /**
@@ -51,6 +55,8 @@ const defaultCapabilities: ChromeAiCapabilities = {
  * - Rewriter API: global `Rewriter` object (self.Rewriter)
  * - Translator API: global `Translator` object (self.Translator)
  * - Language Detector API: global `LanguageDetector` object (self.LanguageDetector)
+ * - Writer API: global `Writer` object (self.Writer) [Chrome 137+]
+ * - Proofreader API: global `Proofreader` object (self.Proofreader) [Chrome 137+]
  * - Summarizer API: global `Summarizer` object (self.Summarizer) [future]
  *
  * @returns Object indicating which APIs are available
@@ -59,18 +65,21 @@ export const detectChromeAiCapabilities = (): ChromeAiCapabilities => {
   if (typeof self === 'undefined') return defaultCapabilities
 
   // Check for each API using global objects
-  const hasPrompt = 'LanguageModel' in self && typeof LanguageModel !== 'undefined'
-  const hasRewriter = 'Rewriter' in self && typeof Rewriter !== 'undefined'
-  const hasTranslator = 'Translator' in self && typeof Translator !== 'undefined'
-  const hasSummarizer = 'Summarizer' in self && typeof Summarizer !== 'undefined'
+  const hasPrompt = 'LanguageModel' in self && typeof self.LanguageModel !== 'undefined'
+  const hasRewriter = 'Rewriter' in self && typeof self.Rewriter !== 'undefined'
+  const hasTranslator = 'Translator' in self && typeof self.Translator !== 'undefined'
+  const hasSummarizer = 'Summarizer' in self && typeof self.Summarizer !== 'undefined'
+  const hasWriter = 'Writer' in self && typeof self.Writer !== 'undefined'
+  const hasProofreader = 'Proofreader' in self && typeof self.Proofreader !== 'undefined'
 
   return {
-    available: hasPrompt || hasRewriter || hasTranslator || hasSummarizer,
+    available: hasPrompt || hasRewriter || hasTranslator || hasSummarizer || hasWriter || hasProofreader,
     prompt: hasPrompt,
     rewriter: hasRewriter,
     translator: hasTranslator,
     summarizer: hasSummarizer,
-    proofreader: false, // Not yet available
+    proofreader: hasProofreader,
+    writer: hasWriter,
   }
 }
 
@@ -89,6 +98,8 @@ export const detectChromeAiAvailabilityStatus = async (): Promise<ChromeAiAvaila
     rewriter: 'unavailable',
     translator: 'unavailable',
     languageDetector: 'unavailable',
+    proofreader: 'unavailable',
+    writer: 'unavailable',
   }
 
   // Early return if not in browser environment
@@ -131,6 +142,26 @@ export const detectChromeAiAvailabilityStatus = async (): Promise<ChromeAiAvaila
   try {
     if ('LanguageDetector' in self && typeof LanguageDetector !== 'undefined') {
       status.languageDetector = await LanguageDetector.availability()
+    }
+  } catch {
+    // Keep default 'unavailable' status on error
+  }
+
+  // Check Writer API (Chrome 137+)
+  try {
+    if ('Writer' in self && typeof self.Writer !== 'undefined' && self.Writer) {
+      const writerAPI = self.Writer as { availability: () => Promise<AICapabilityAvailability> }
+      status.writer = await writerAPI.availability()
+    }
+  } catch {
+    // Keep default 'unavailable' status on error
+  }
+
+  // Check Proofreader API (Chrome 137+)
+  try {
+    if ('Proofreader' in self && typeof self.Proofreader !== 'undefined' && self.Proofreader) {
+      const proofreaderAPI = self.Proofreader as { availability: () => Promise<AICapabilityAvailability> }
+      status.proofreader = await proofreaderAPI.availability()
     }
   } catch {
     // Keep default 'unavailable' status on error

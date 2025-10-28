@@ -14,5 +14,8 @@ export type {
 export { PromptService } from './PromptService'
 export type { PromptServiceConfig, PromptInput } from './PromptService'
 
+export { WritingToolsService } from './WritingToolsService'
+export type { WritingToolsServiceConfig, WritingToolOptions } from './WritingToolsService'
 export { ImageAnalysisService } from './ImageAnalysisService'
 export type { ImageAnalysisServiceConfig } from './ImageAnalysisService'
+

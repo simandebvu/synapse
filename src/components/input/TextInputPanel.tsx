@@ -11,7 +11,10 @@ import type { FormatType } from '@/lib/chrome-ai/types'
 
 interface TextInputPanelProps {
   onProcessingComplete?: (result: string, originalText: string) => void
-  onMultiFormatComplete?: (results: Record<FormatType, string>) => void
+  onMultiFormatComplete?: (
+    results: Partial<Record<FormatType, string>>,
+    originalText: string
+  ) => void
   onStreamingUpdate?: (format: FormatType, content: string, isComplete: boolean) => void
   onProcessingError?: (error: Error) => void
   initialText?: string
@@ -20,6 +23,7 @@ interface TextInputPanelProps {
 
 export const TextInputPanel = ({
   onProcessingComplete,
+  onMultiFormatComplete,
   onStreamingUpdate,
   onProcessingError,
   initialText = '',
@@ -189,11 +193,16 @@ export const TextInputPanel = ({
         setStatus('success')
         onProcessingComplete?.(result, originalTextSnapshot)
       } else {
+        const aggregatedResults: Partial<Record<FormatType, string>> = {}
+
         // Multiple formats - use streaming for better UX
         await formatTransform.transformToMultipleFormatsStreaming(
           text,
           selectedFormats,
           (format, content, isComplete) => {
+            if (isComplete) {
+              aggregatedResults[format] = content
+            }
             // Pass streaming updates to parent
             onStreamingUpdate?.(format, content, isComplete)
           },
@@ -204,6 +213,7 @@ export const TextInputPanel = ({
 
         // Success
         setStatus('success')
+        onMultiFormatComplete?.(aggregatedResults, originalTextSnapshot)
       }
 
       // Reset after a delay

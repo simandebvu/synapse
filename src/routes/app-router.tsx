@@ -3,18 +3,6 @@ import { createBrowserRouter, createRoutesFromElements, Route } from 'react-rout
 import { AppLayout } from '@/components/layout/AppLayout'
 import { HomePage } from '@/pages/home/HomePage'
 import { NotFoundPage } from '@/pages/not-found/NotFoundPage'
-<<<<<<< HEAD
-import { PreferencesPage } from '@/pages/preferences/PreferencesPage'
-import { WorkspacePage } from '@/pages/workspace/WorkspacePage'
-import { DemosPage } from '@/pages/DemosPage'
-import { RewriterTestPage } from '@/pages/test/RewriterTestPage'
-import { TranslatorTestPage } from '@/pages/test/TranslatorTestPage'
-import { PromptTestPage } from '@/pages/test/PromptTestPage'
-import { ContentExtractionTest } from '@/pages/test/ContentExtractionTest'
-import { UnsupportedBrowserPage } from '@/pages/unsupported-browser/UnsupportedBrowserPage'
-import { OriginTrialSetupPage } from '@/pages/setup/OriginTrialSetupPage'
-=======
->>>>>>> main
 import { RouteErrorBoundary } from '@/routes/route-error-boundary'
 
 const WorkspacePage = lazy(() =>
@@ -40,6 +28,16 @@ const ContentExtractionTest = lazy(() =>
     default: mod.ContentExtractionTest,
   }))
 )
+const UnsupportedBrowserPage = lazy(() =>
+  import('@/pages/unsupported-browser/UnsupportedBrowserPage').then((mod) => ({
+    default: mod.UnsupportedBrowserPage,
+  }))
+)
+const OriginTrialSetupPage = lazy(() =>
+  import('@/pages/setup/OriginTrialSetupPage').then((mod) => ({
+    default: mod.OriginTrialSetupPage,
+  }))
+)
 const PrivacyPolicyPage = lazy(() =>
   import('@/pages/privacy/PrivacyPolicyPage').then((mod) => ({
     default: mod.PrivacyPolicyPage,
@@ -61,13 +59,6 @@ export const appRouter = createBrowserRouter(
   createRoutesFromElements(
     <Route path="/" element={<AppLayout />} errorElement={<RouteErrorBoundary />}>
       <Route index element={<HomePage />} />
-<<<<<<< HEAD
-      <Route path="workspace" element={<WorkspacePage />} />
-      <Route path="preferences" element={<PreferencesPage />} />
-      {/* Browser Compatibility */}
-      <Route path="unsupported-browser" element={<UnsupportedBrowserPage />} />
-      <Route path="setup/origin-trial" element={<OriginTrialSetupPage />} />
-=======
       <Route
         path="workspace"
         element={
@@ -81,6 +72,23 @@ export const appRouter = createBrowserRouter(
         element={
           <Suspense fallback={RouteFallback}>
             <PreferencesPage />
+          </Suspense>
+        }
+      />
+      {/* Browser Compatibility */}
+      <Route
+        path="unsupported-browser"
+        element={
+          <Suspense fallback={RouteFallback}>
+            <UnsupportedBrowserPage />
+          </Suspense>
+        }
+      />
+      <Route
+        path="setup/origin-trial"
+        element={
+          <Suspense fallback={RouteFallback}>
+            <OriginTrialSetupPage />
           </Suspense>
         }
       />
@@ -101,7 +109,6 @@ export const appRouter = createBrowserRouter(
           </Suspense>
         }
       />
->>>>>>> main
       {/* Demos */}
       <Route
         path="demos"

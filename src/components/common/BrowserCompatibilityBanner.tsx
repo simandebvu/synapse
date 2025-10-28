@@ -1,5 +1,11 @@
 import { useEffect, useState } from 'react'
-import { detectBrowser, isBrowserSupported, formatBrowserInfo, type BrowserInfo } from '@/lib/chrome-ai'
+import {
+  detectBrowser,
+  isBrowserSupported,
+  formatBrowserInfo,
+  getCompatibilityRecommendations,
+  type BrowserInfo,
+} from '@/lib/chrome-ai'
 
 interface BrowserCompatibilityBannerProps {
   /**
@@ -83,7 +89,6 @@ export const BrowserCompatibilityBanner = ({
     return null
   }
 
-<<<<<<< HEAD
   // Show minimized restore button if dismissed
   if (isDismissed && dismissible) {
     return (
@@ -102,9 +107,7 @@ export const BrowserCompatibilityBanner = ({
   }
 
   const recommendations = getCompatibilityRecommendations()
-
-=======
->>>>>>> main
+  const hasRecommendations = recommendations.length > 0
   if (compact) {
     return (
       <CompactBanner
@@ -113,6 +116,7 @@ export const BrowserCompatibilityBanner = ({
         title={title}
         dismissible={dismissible}
         onDismiss={handleDismiss}
+        recommendations={recommendations}
       />
     )
   }
@@ -192,6 +196,50 @@ export const BrowserCompatibilityBanner = ({
           </li>
         ))}
       </ul>
+
+      {hasRecommendations && (
+        <div className="mt-6 rounded-lg border border-yellow-200 bg-yellow-100/60 p-4">
+          <div className="text-sm font-semibold text-yellow-900">Detailed setup guidance</div>
+          <div className="mt-3 space-y-3">
+            {recommendations.map((rec) => (
+              <div
+                key={rec.title}
+                className="rounded-md border border-yellow-200 bg-white p-3 shadow-sm"
+              >
+                <div className="text-sm font-semibold text-yellow-900">{rec.title}</div>
+                <p className="mt-1 text-xs text-yellow-800">{rec.description}</p>
+
+                {rec.steps && rec.steps.length > 0 && (
+                  <ol className="mt-3 list-decimal space-y-1 pl-4 text-xs text-yellow-700">
+                    {rec.steps.map((step, stepIndex) => (
+                      <li key={`${rec.title}-step-${stepIndex}`}>{step}</li>
+                    ))}
+                  </ol>
+                )}
+
+                {rec.action && (
+                  <a
+                    href={rec.action.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-3 inline-flex items-center gap-2 text-xs font-semibold text-yellow-900 hover:underline"
+                  >
+                    {rec.action.text}
+                    <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={2}
+                        d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"
+                      />
+                    </svg>
+                  </a>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   )
 }
@@ -202,13 +250,18 @@ const CompactBanner = ({
   title,
   dismissible,
   onDismiss,
+  recommendations,
 }: {
   browser: BrowserInfo
   isSupported: boolean
   title?: string
   dismissible?: boolean
   onDismiss?: () => void
+  recommendations: ReturnType<typeof getCompatibilityRecommendations>
 }) => {
+  const [isExpanded, setIsExpanded] = useState(false)
+  const hasRecommendations = recommendations.length > 0
+
   return (
     <div className="rounded-lg border-2 border-yellow-300 bg-yellow-50 p-4">
       <div className="flex items-center justify-between">
@@ -221,18 +274,19 @@ const CompactBanner = ({
             <p className="text-xs text-yellow-700">{formatBrowserInfo(browser)}</p>
           </div>
         </div>
-<<<<<<< HEAD
         <div className="flex items-center gap-2">
-          <button
-            onClick={() => setIsExpanded(!isExpanded)}
-            className="rounded-lg border border-yellow-400 bg-white px-3 py-1.5 text-xs font-semibold text-yellow-900 hover:bg-yellow-100"
-          >
-            {isExpanded ? 'Hide Details' : 'Show Details'}
-          </button>
+          {hasRecommendations && (
+            <button
+              onClick={() => setIsExpanded((prev) => !prev)}
+              className="rounded-lg border border-yellow-400 bg-white px-3 py-1.5 text-xs font-semibold text-yellow-900 transition hover:bg-yellow-100"
+            >
+              {isExpanded ? 'Hide Details' : 'Show Details'}
+            </button>
+          )}
           {dismissible && onDismiss && (
             <button
               onClick={onDismiss}
-              className="rounded-lg p-1.5 text-yellow-600 hover:bg-yellow-100 hover:text-yellow-900"
+              className="rounded-lg p-1.5 text-yellow-600 transition hover:bg-yellow-100 hover:text-yellow-900"
               aria-label="Dismiss banner"
             >
               <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -246,8 +300,6 @@ const CompactBanner = ({
             </button>
           )}
         </div>
-=======
->>>>>>> main
       </div>
 
       <p className="mt-3 text-xs text-yellow-800">
@@ -255,6 +307,46 @@ const CompactBanner = ({
           ? 'Enable built-in AI under Chrome settings to unlock Synapse features.'
           : 'Update Chrome to a build with built-in AI enabled, then refresh Synapse.'}
       </p>
+
+      {isExpanded && hasRecommendations && (
+        <div className="mt-3 space-y-3 rounded-lg border border-yellow-200 bg-white p-3 text-xs text-yellow-800">
+          {recommendations.map((rec) => (
+            <div key={rec.title} className="space-y-2">
+              <div className="font-semibold text-yellow-900">{rec.title}</div>
+              <p>{rec.description}</p>
+
+              {rec.steps && rec.steps.length > 0 && (
+                <ul className="space-y-1 rounded-md bg-yellow-50 p-2 pl-4 text-[11px]">
+                  {rec.steps.map((step, stepIndex) => (
+                    <li key={`${rec.title}-compact-step-${stepIndex}`} className="list-disc">
+                      {step}
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              {rec.action && (
+                <a
+                  href={rec.action.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 font-semibold text-yellow-900 hover:underline"
+                >
+                  {rec.action.text}
+                  <svg className="h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"
+                    />
+                  </svg>
+                </a>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   )
 }

@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { motion } from 'framer-motion'
 import { useChromeAiCapabilities } from '@/hooks/useChromeAiCapabilities'
 
 export const HomePage = () => {
@@ -6,11 +7,18 @@ export const HomePage = () => {
 
   return (
     <div className="space-y-16 pb-8">
-      <section className="relative overflow-hidden rounded-3xl border border-neutral-200 bg-white/80 p-10 shadow-soft transition dark:border-neutral-700 dark:bg-neutral-900/70 sm:p-16">
-        <div className="absolute inset-0 -z-10 bg-[radial-gradient(circle_at_top,rgba(59,130,246,0.18),transparent_45%)] dark:bg-[radial-gradient(circle_at_top,rgba(56,189,248,0.25),transparent_45%)]" />
-        <div className="flex flex-col gap-8 lg:flex-row lg:items-center lg:justify-between">
+      <motion.section
+        className="relative overflow-hidden rounded-3xl border border-synapse-100 bg-gradient-to-br from-synapse-50 via-white to-synapse-100 p-12 shadow-brand transition dark:border-synapse-700/40 dark:from-neutral-900 dark:via-neutral-900 dark:to-neutral-950 sm:p-16"
+        initial={{ opacity: 0, transform: 'translateY(24px)' }}
+        animate={{ opacity: 1, transform: 'translateY(0)' }}
+        transition={{ duration: 0.6, ease: 'easeOut' }}
+      >
+        <div className="absolute inset-0 -z-10 bg-grid-synapse opacity-70 dark:opacity-30" />
+        <div className="absolute -right-24 -top-24 h-72 w-72 rounded-full bg-synapse-200/60 blur-3xl dark:bg-synapse-500/20" aria-hidden />
+        <div className="absolute -left-32 bottom-0 h-64 w-64 rounded-full bg-synapse-200/40 blur-3xl dark:bg-synapse-600/20" aria-hidden />
+        <div className="relative flex flex-col gap-10 lg:flex-row lg:items-center lg:justify-between">
           <div className="space-y-6">
-            <span className="inline-flex w-max items-center gap-2 rounded-full bg-primary-100/80 px-4 py-1 text-xs font-semibold uppercase tracking-wide text-primary-700 dark:bg-primary-500/20 dark:text-primary-100">
+            <span className="inline-flex w-max items-center gap-2 rounded-full bg-synapse-100 px-4 py-1 text-xs font-semibold uppercase tracking-wide text-synapse-700 dark:bg-synapse-500/20 dark:text-synapse-200">
               Built for accessibility teams
             </span>
             <div className="space-y-4">
@@ -26,7 +34,7 @@ export const HomePage = () => {
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
               <Link
                 to="/workspace"
-                className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-primary-600 px-6 py-3 text-sm font-semibold text-white shadow-soft transition hover:bg-primary-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 sm:w-auto"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-synapse-600 px-6 py-3 text-sm font-semibold text-white shadow-brand transition hover:-translate-y-0.5 hover:bg-synapse-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-synapse-500 sm:w-auto"
               >
                 <svg
                   className="h-4 w-4"
@@ -42,52 +50,38 @@ export const HomePage = () => {
               </Link>
               <Link
                 to="/demos"
-                className="inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-neutral-300 px-6 py-3 text-sm font-semibold text-neutral-700 transition hover:border-primary-200 hover:text-primary-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:border-neutral-600 dark:text-neutral-200 dark:hover:border-primary-500/40 dark:hover:text-primary-200 sm:w-auto"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-synapse-200 bg-white/70 px-6 py-3 text-sm font-semibold text-synapse-700 transition hover:-translate-y-0.5 hover:border-synapse-300 hover:bg-synapse-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-synapse-500 dark:border-synapse-500/40 dark:bg-neutral-900/40 dark:text-synapse-200 dark:hover:border-synapse-400 dark:hover:bg-neutral-900/60 sm:w-auto"
               >
                 View Chrome AI demos
               </Link>
             </div>
-            <dl className="grid gap-4 text-sm text-neutral-600 dark:text-neutral-300 sm:grid-cols-2 lg:grid-cols-3">
-              {heroHighlights.map((highlight) => (
-                <div
-                  key={highlight.title}
-                  className="rounded-2xl border border-neutral-200 bg-white/80 px-4 py-3 dark:border-neutral-700 dark:bg-neutral-900/70"
-                >
-                  <dt className="text-xs font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
-                    {highlight.title}
-                  </dt>
-                  <dd className="mt-1 flex items-baseline gap-2">
-                    <span className="text-lg font-semibold text-neutral-900 dark:text-neutral-100">
-                      {highlight.value}
-                    </span>
-                    <span className="text-xs text-neutral-500 dark:text-neutral-400">
-                      {highlight.caption}
-                    </span>
-                  </dd>
-                </div>
-              ))}
-            </dl>
           </div>
-          <div className="grid w-full max-w-md gap-3 rounded-3xl border border-neutral-200 bg-white/70 p-6 dark:border-neutral-700 dark:bg-neutral-900/50">
+          <div className="grid w-full max-w-md gap-3 rounded-3xl border border-synapse-100 bg-white/80 p-6 shadow-soft backdrop-blur dark:border-synapse-600/30 dark:bg-neutral-900/50">
             <p className="text-xs font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
               Start in seconds
             </p>
             <ul className="space-y-3 text-sm text-neutral-600 dark:text-neutral-300">
-              {quickStart.map((step) => (
-                <li key={step.title} className="flex gap-3 rounded-2xl border border-neutral-200 bg-white/80 p-3 dark:border-neutral-700 dark:bg-neutral-900/60">
-                  <span className="mt-1 flex h-6 w-6 items-center justify-center rounded-full bg-primary-100 text-xs font-semibold text-primary-700 dark:bg-primary-500/20 dark:text-primary-100">
+              {quickStart.map((step, index) => (
+                <motion.li
+                  key={step.title}
+                  className="flex gap-3 rounded-2xl border border-neutral-200 bg-white/80 p-3 transition hover:-translate-y-0.5 hover:border-synapse-200 hover:shadow-brand dark:border-neutral-700 dark:bg-neutral-900/60"
+                  initial={{ opacity: 0, transform: 'translateY(10px)' }}
+                  animate={{ opacity: 1, transform: 'translateY(0)' }}
+                  transition={{ duration: 0.45, ease: 'easeOut', delay: 0.32 + index * 0.08 }}
+                >
+                  <span className="mt-1 flex h-6 w-6 items-center justify-center rounded-full bg-synapse-100 text-xs font-semibold text-synapse-700 dark:bg-synapse-500/20 dark:text-synapse-200">
                     {step.step}
                   </span>
                   <div>
                     <p className="font-semibold text-neutral-900 dark:text-neutral-100">{step.title}</p>
                     <p className="text-xs text-neutral-500 dark:text-neutral-400">{step.description}</p>
                   </div>
-                </li>
+                </motion.li>
               ))}
             </ul>
             <Link
               to="/preferences"
-              className="inline-flex items-center justify-center gap-2 rounded-xl border border-neutral-300 px-4 py-2 text-xs font-semibold text-neutral-700 transition hover:border-primary-200 hover:text-primary-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:border-neutral-600 dark:text-neutral-200 dark:hover:border-primary-500/40 dark:hover:text-primary-200"
+              className="inline-flex items-center justify-center gap-2 rounded-xl border border-synapse-200 px-4 py-2 text-xs font-semibold text-synapse-700 transition hover:border-synapse-300 hover:bg-synapse-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-synapse-500 dark:border-synapse-500/40 dark:text-synapse-200 dark:hover:border-synapse-400 dark:hover:bg-neutral-900/60"
             >
               Customize workspace defaults
               <svg
@@ -103,9 +97,14 @@ export const HomePage = () => {
             </Link>
           </div>
         </div>
-      </section>
+      </motion.section>
 
-      <section className="grid gap-10">
+      <motion.section
+        className="grid gap-10"
+        initial={{ opacity: 0, transform: 'translateY(24px)' }}
+        animate={{ opacity: 1, transform: 'translateY(0)' }}
+        transition={{ duration: 0.6, ease: 'easeOut', delay: 0.1 }}
+      >
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="font-display text-2xl font-semibold text-neutral-900 dark:text-neutral-100">
@@ -118,7 +117,7 @@ export const HomePage = () => {
           </div>
           <Link
             to="/workspace"
-            className="inline-flex items-center gap-2 rounded-xl border border-neutral-300 px-4 py-2 text-xs font-semibold text-neutral-700 transition hover:border-primary-200 hover:text-primary-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:border-neutral-600 dark:text-neutral-200 dark:hover:border-primary-500/40 dark:hover:text-primary-200"
+            className="inline-flex items-center gap-2 rounded-xl border border-neutral-300 px-4 py-2 text-xs font-semibold text-neutral-700 transition hover:border-synapse-200 hover:text-synapse-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-synapse-500 dark:border-neutral-600 dark:text-neutral-200 dark:hover:border-synapse-400/60 dark:hover:text-synapse-200"
           >
             Jump to workspace overview
             <svg
@@ -134,24 +133,33 @@ export const HomePage = () => {
           </Link>
         </div>
         <div className="grid gap-4 md:grid-cols-3">
-          {audienceBenefits.map((item) => (
-            <article
+          {audienceBenefits.map((item, index) => (
+            <motion.article
               key={item.title}
-              className="flex flex-col gap-3 rounded-2xl border border-neutral-200 bg-white/80 p-6 transition hover:-translate-y-1 hover:border-primary-200 hover:shadow-soft dark:border-neutral-700 dark:bg-neutral-900/60"
+              className="flex flex-col gap-3 rounded-2xl border border-neutral-200 bg-white/80 p-6 transition hover:-translate-y-1 hover:border-synapse-200 hover:shadow-brand dark:border-neutral-700 dark:bg-neutral-900/60"
+              initial={{ opacity: 0, transform: 'translateY(14px)' }}
+              animate={{ opacity: 1, transform: 'translateY(0)' }}
+              transition={{ duration: 0.5, ease: 'easeOut', delay: 0.1 * index }}
+              whileHover={{ transform: 'translateY(-8px)' }}
             >
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-100 text-primary-700 dark:bg-primary-500/20 dark:text-primary-200">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-synapse-100 text-synapse-700 dark:bg-synapse-500/20 dark:text-synapse-200">
                 {item.icon}
               </span>
               <h3 className="text-lg font-semibold text-neutral-900 dark:text-neutral-100">
                 {item.title}
               </h3>
               <p className="text-sm text-neutral-600 dark:text-neutral-300">{item.description}</p>
-            </article>
+            </motion.article>
           ))}
         </div>
-      </section>
+      </motion.section>
 
-      <section className="grid gap-10 rounded-3xl border border-neutral-200 bg-white/80 p-10 shadow-soft transition dark:border-neutral-700 dark:bg-neutral-900/60">
+      <motion.section
+        className="grid gap-10 rounded-3xl border border-neutral-200 bg-white/80 p-10 shadow-soft transition dark:border-neutral-700 dark:bg-neutral-900/60"
+        initial={{ opacity: 0, transform: 'translateY(24px)' }}
+        animate={{ opacity: 1, transform: 'translateY(0)' }}
+        transition={{ duration: 0.6, ease: 'easeOut', delay: 0.12 }}
+      >
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="font-display text-2xl font-semibold text-neutral-900 dark:text-neutral-100">
@@ -164,10 +172,14 @@ export const HomePage = () => {
           </div>
         </div>
         <div className="grid gap-4 md:grid-cols-3">
-          {workflowSteps.map((step) => (
-            <div
+          {workflowSteps.map((step, index) => (
+            <motion.div
               key={step.title}
               className="flex flex-col gap-3 rounded-2xl border border-dashed border-neutral-300 bg-white/80 p-6 dark:border-neutral-600 dark:bg-neutral-900/50"
+              initial={{ opacity: 0, transform: 'translateY(14px)' }}
+              animate={{ opacity: 1, transform: 'translateY(0)' }}
+              transition={{ duration: 0.5, ease: 'easeOut', delay: 0.1 * index }}
+              whileHover={{ transform: 'translateY(-8px)' }}
             >
               <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
                 <span className="flex h-6 w-6 items-center justify-center rounded-full border border-neutral-300 text-neutral-700 dark:border-neutral-600 dark:text-neutral-200">
@@ -182,17 +194,22 @@ export const HomePage = () => {
               <ul className="space-y-2 text-xs text-neutral-500 dark:text-neutral-400">
                 {step.actions.map((action) => (
                   <li key={action} className="flex items-center gap-2">
-                    <span className="h-1.5 w-1.5 rounded-full bg-primary-500 dark:bg-primary-300" />
+                    <span className="h-1.5 w-1.5 rounded-full bg-synapse-500 dark:bg-synapse-300" />
                     {action}
                   </li>
                 ))}
               </ul>
-            </div>
+            </motion.div>
           ))}
         </div>
-      </section>
+      </motion.section>
 
-      <section className="grid gap-8 rounded-3xl border border-neutral-200 bg-white/80 p-10 shadow-soft transition dark:border-neutral-700 dark:bg-neutral-900/60">
+      <motion.section
+        className="grid gap-8 rounded-3xl border border-synapse-100 bg-white/80 p-10 shadow-brand transition dark:border-synapse-600/30 dark:bg-neutral-900/60"
+        initial={{ opacity: 0, transform: 'translateY(28px)' }}
+        animate={{ opacity: 1, transform: 'translateY(0)' }}
+        transition={{ duration: 0.6, ease: 'easeOut', delay: 0.12 }}
+      >
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="font-display text-2xl font-semibold text-neutral-900 dark:text-neutral-100">
@@ -205,13 +222,17 @@ export const HomePage = () => {
           </div>
         </div>
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {workflowCatalog.map((workflow) => (
-            <div
+          {workflowCatalog.map((workflow, index) => (
+            <motion.div
               key={workflow.title}
-              className="flex flex-col gap-4 rounded-2xl border border-neutral-200 bg-white/70 p-6 dark:border-neutral-700 dark:bg-neutral-900/50"
+              className="flex flex-col gap-4 rounded-2xl border border-neutral-200 bg-white/75 p-6 shadow-soft transition hover:-translate-y-1 hover:border-synapse-200 hover:shadow-brand dark:border-neutral-700 dark:bg-neutral-900/60"
+              initial={{ opacity: 0, transform: 'translateY(18px)' }}
+              animate={{ opacity: 1, transform: 'translateY(0)' }}
+              transition={{ duration: 0.55, ease: 'easeOut', delay: 0.12 * index }}
+              whileHover={{ transform: 'translateY(-10px)' }}
             >
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wide text-primary-600 dark:text-primary-300">
+                <p className="text-xs font-semibold uppercase tracking-wide text-synapse-600 dark:text-synapse-300">
                   {workflow.tag}
                 </p>
                 <h3 className="mt-2 text-lg font-semibold text-neutral-900 dark:text-neutral-100">
@@ -227,7 +248,7 @@ export const HomePage = () => {
                   {workflow.outputs.map((output) => (
                     <span
                       key={output}
-                      className="inline-flex items-center rounded-full bg-neutral-100 px-3 py-1 text-xs font-medium text-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
+                      className="inline-flex items-center rounded-full bg-synapse-50 px-3 py-1 text-xs font-medium text-synapse-700 dark:bg-neutral-800 dark:text-neutral-200"
                     >
                       {output}
                     </span>
@@ -236,7 +257,7 @@ export const HomePage = () => {
               </div>
               <Link
                 to="/workspace"
-                className="inline-flex items-center gap-2 text-sm font-semibold text-primary-600 transition hover:text-primary-700 dark:text-primary-300 dark:hover:text-primary-200"
+                className="inline-flex items-center gap-2 text-sm font-semibold text-synapse-600 transition hover:text-synapse-700 dark:text-synapse-300 dark:hover:text-synapse-200"
               >
                 Open in workspace
                 <svg
@@ -250,12 +271,17 @@ export const HomePage = () => {
                   <path strokeLinecap="round" strokeLinejoin="round" d="M13 7h8m0 0v8m0-8L5 23" />
                 </svg>
               </Link>
-            </div>
+            </motion.div>
           ))}
         </div>
-      </section>
+      </motion.section>
 
-      <section className="grid gap-4 rounded-3xl border border-dashed border-primary-200 bg-primary-50/60 p-8 transition dark:border-primary-400/40 dark:bg-primary-500/10 sm:p-10">
+      <motion.section
+        className="grid gap-4 rounded-3xl border border-dashed border-synapse-200 bg-synapse-50/70 p-8 transition dark:border-synapse-500/30 dark:bg-neutral-900/50 sm:p-10"
+        initial={{ opacity: 0, transform: 'translateY(24px)' }}
+        animate={{ opacity: 1, transform: 'translateY(0)' }}
+        transition={{ duration: 0.6, ease: 'easeOut', delay: 0.14 }}
+      >
         <h2 className="font-display text-2xl font-semibold text-neutral-900 dark:text-neutral-100">
           Chrome Built-in AI readiness
         </h2>
@@ -264,10 +290,10 @@ export const HomePage = () => {
           whether Chrome is prepared to run content transformations locally.
         </p>
         <div className="grid gap-4 text-sm text-neutral-700 dark:text-neutral-300 sm:grid-cols-2">
-          <ul className="grid gap-3 rounded-2xl border border-primary-200 bg-white/80 p-4 dark:border-primary-400/40 dark:bg-neutral-900/60">
+          <ul className="grid gap-3 rounded-2xl border border-synapse-200 bg-white/80 p-4 dark:border-synapse-500/30 dark:bg-neutral-900/60">
             {readinessNotes.map((note) => (
               <li key={note} className="flex items-start gap-2">
-                <span className="mt-1 h-2.5 w-2.5 rounded-full bg-primary-500 dark:bg-primary-300" aria-hidden />
+                <span className="mt-1 h-2.5 w-2.5 rounded-full bg-synapse-500 dark:bg-synapse-300" aria-hidden />
                 {note}
               </li>
             ))}
@@ -281,13 +307,13 @@ export const HomePage = () => {
                 <span>{label}</span>
                 <span
                   className={`flex items-center gap-2 text-xs font-semibold uppercase tracking-wide ${
-                    capabilities[key] ? 'text-primary-600 dark:text-primary-300' : 'text-neutral-400 dark:text-neutral-500'
+                    capabilities[key] ? 'text-synapse-600 dark:text-synapse-300' : 'text-neutral-400 dark:text-neutral-500'
                   }`}
                 >
                   <span
                     aria-hidden
                     className={`h-2.5 w-2.5 rounded-full ${
-                      capabilities[key] ? 'bg-primary-500 dark:bg-primary-300' : 'bg-neutral-300 dark:bg-neutral-600'
+                      capabilities[key] ? 'bg-synapse-500 dark:bg-synapse-300' : 'bg-neutral-300 dark:bg-neutral-600'
                     }`}
                   />
                   {capabilities[key] ? 'Ready' : 'Pending'}
@@ -296,28 +322,10 @@ export const HomePage = () => {
             ))}
           </ul>
         </div>
-      </section>
+      </motion.section>
     </div>
   )
 }
-
-const heroHighlights = [
-  {
-    title: 'Teams onboarded',
-    value: '12+',
-    caption: 'Accessibility, localization, support, and docs partners',
-  },
-  {
-    title: 'Formats generated',
-    value: '30k+',
-    caption: 'Summaries, guidance, plain language, and translations',
-  },
-  {
-    title: 'On-device processing',
-    value: '100%',
-    caption: 'Keeps sensitive material in your browser session',
-  },
-] as const
 
 const quickStart = [
   {

@@ -52,6 +52,13 @@ body {
   @apply flex min-h-screen flex-col;
 }
 
+.bg-grid-synapse {
+  background-image:
+    linear-gradient(to right, rgba(14, 165, 233, 0.12) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(14, 165, 233, 0.12) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
 /* Dark theme overrides for common utility classes to ensure theme parity */
 [data-theme='dark'] .bg-white {
   background-color: rgb(15 23 42 / var(--tw-bg-opacity, 1)) !important;

@@ -20,6 +20,7 @@ interface TextInputPanelProps {
   initialText?: string
   selectedFormats?: FormatType[]
   onInputStateChange?: (hasText: boolean) => void
+  onProcessingStart?: () => void
 }
 
 export const TextInputPanel = ({
@@ -30,6 +31,7 @@ export const TextInputPanel = ({
   initialText = '',
   selectedFormats: propSelectedFormats,
   onInputStateChange,
+  onProcessingStart,
 }: TextInputPanelProps) => {
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const [showClearConfirm, setShowClearConfirm] = useState(false)
@@ -184,6 +186,7 @@ export const TextInputPanel = ({
 
       // Start transformation
       setStatus('processing')
+      onProcessingStart?.()
 
       if (selectedFormats.length === 1) {
         // Single format - use legacy callback (non-streaming for simplicity)

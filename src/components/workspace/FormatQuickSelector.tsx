@@ -104,7 +104,7 @@ export const FormatQuickSelector = ({
                   key={preset.id}
                   type="button"
                   onClick={() => handlePresetClick(preset.formats)}
-                  className="flex items-center justify-between rounded-lg border border-neutral-200 bg-white px-3 py-2 text-left transition hover:border-primary-300 hover:bg-primary-50 dark:border-neutral-700 dark:bg-neutral-900 dark:hover:border-neutral-500 dark:hover:bg-neutral-800"
+                  className="flex items-center justify-between rounded-lg border border-neutral-200 bg-white px-3 py-2 text-left transition hover:border-synapse-300 hover:bg-synapse-50 dark:border-neutral-700 dark:bg-neutral-900 dark:hover:border-synapse-500/40 dark:hover:bg-neutral-800"
                 >
                   <div>
                     <p className="text-sm font-medium text-neutral-900 dark:text-neutral-100">{preset.label}</p>
@@ -112,7 +112,7 @@ export const FormatQuickSelector = ({
                   </div>
                   {JSON.stringify(selectedFormats) === JSON.stringify(preset.formats) && (
                     <svg
-                      className="h-5 w-5 text-primary-600 dark:text-primary-300"
+                      className="h-5 w-5 text-synapse-600 dark:text-synapse-300"
                       fill="currentColor"
                       viewBox="0 0 20 20"
                     >
@@ -155,17 +155,17 @@ export const FormatQuickSelector = ({
                   disabled={isDisabled}
                   className={`flex w-full items-center justify-between rounded-lg border px-3 py-2 text-left transition ${
                     isSelected
-                      ? 'border-primary-300 bg-primary-50 dark:border-primary-400/50 dark:bg-primary-500/10'
+                      ? 'border-synapse-300 bg-synapse-50 dark:border-synapse-500/40 dark:bg-synapse-500/10'
                       : isDisabled
                         ? 'cursor-not-allowed border-neutral-100 bg-neutral-50 opacity-50 dark:border-neutral-800 dark:bg-neutral-900'
-                        : 'border-neutral-200 bg-white hover:border-neutral-300 hover:bg-neutral-50 dark:border-neutral-700 dark:bg-neutral-900 dark:hover:border-neutral-600 dark:hover:bg-neutral-800'
+                        : 'border-neutral-200 bg-white hover:border-neutral-300 hover:bg-neutral-50 dark:border-neutral-700 dark:bg-neutral-900 dark:hover:border-synapse-500/40 dark:hover:bg-neutral-800'
                   }`}
                 >
                   <div className="flex items-center gap-3">
                     <div
                       className={`flex h-5 w-5 items-center justify-center rounded border-2 transition ${
                         isSelected
-                          ? 'border-primary-600 bg-primary-600'
+                          ? 'border-synapse-600 bg-synapse-600'
                           : 'border-neutral-300 bg-white dark:border-neutral-600 dark:bg-neutral-800'
                       }`}
                     >
@@ -178,7 +178,7 @@ export const FormatQuickSelector = ({
                     <div>
                       <p
                         className={`text-sm font-medium ${
-                          isSelected ? 'text-primary-900 dark:text-primary-100' : 'text-neutral-900 dark:text-neutral-100'
+                          isSelected ? 'text-synapse-900 dark:text-synapse-100' : 'text-neutral-900 dark:text-neutral-100'
                         }`}
                       >
                         {config.label}
@@ -195,8 +195,8 @@ export const FormatQuickSelector = ({
           </div>
 
           {/* Selected count */}
-          <div className="mt-4 rounded-lg border border-primary-200 bg-primary-50 px-3 py-2 dark:border-primary-400/50 dark:bg-primary-500/10">
-            <p className="text-xs text-primary-900 dark:text-primary-100">
+          <div className="mt-4 rounded-lg border border-synapse-200 bg-synapse-50 px-3 py-2 dark:border-synapse-500/40 dark:bg-synapse-500/10">
+            <p className="text-xs text-synapse-900 dark:text-synapse-100">
               <span className="font-semibold">{selectedFormats.length}</span> format
               {selectedFormats.length !== 1 ? 's' : ''} selected
             </p>

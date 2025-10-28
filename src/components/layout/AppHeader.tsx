@@ -6,9 +6,9 @@ import { primaryNavigation, secondaryNavigation, type NavItem } from '@/config/n
 
 const desktopNavClassName = ({ isActive }: { isActive: boolean }) =>
   [
-    'flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500',
+    'flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-synapse-500',
     isActive
-      ? 'bg-primary-50 text-primary-700 shadow-sm dark:bg-primary-500/15 dark:text-primary-100'
+      ? 'bg-synapse-50 text-synapse-700 shadow-soft dark:bg-synapse-500/15 dark:text-synapse-100'
       : 'text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-white',
   ].join(' ')
 
@@ -46,9 +46,9 @@ const renderDesktopNav = (item: NavItem) => {
 
 const mobileNavLinkClass = ({ isActive }: { isActive: boolean }) =>
   [
-    'block rounded-xl px-4 py-3 text-sm font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500',
+    'block rounded-xl px-4 py-3 text-sm font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-synapse-500',
     isActive
-      ? 'bg-primary-100 text-primary-700 dark:bg-primary-500/20 dark:text-primary-100'
+      ? 'bg-synapse-100 text-synapse-700 dark:bg-synapse-500/20 dark:text-synapse-100'
       : 'text-neutral-800 hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-100 dark:hover:bg-neutral-800 dark:hover:text-neutral-50',
   ].join(' ')
 
@@ -112,7 +112,7 @@ export const AppHeader = () => {
           <button
             type="button"
             onClick={() => setIsMobileMenuOpen(true)}
-            className="flex h-10 w-10 items-center justify-center rounded-xl border border-neutral-200 text-neutral-600 transition hover:border-neutral-400 hover:text-neutral-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:border-neutral-700 dark:text-neutral-300 dark:hover:border-neutral-500 dark:hover:text-white lg:hidden"
+            className="flex h-10 w-10 items-center justify-center rounded-xl border border-neutral-200 text-neutral-600 transition hover:border-neutral-400 hover:text-neutral-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-synapse-500 dark:border-neutral-700 dark:text-neutral-300 dark:hover:border-neutral-500 dark:hover:text-white lg:hidden"
             aria-label="Open navigation"
           >
             <svg
@@ -140,7 +140,7 @@ export const AppHeader = () => {
         <div className="flex items-center gap-2 sm:gap-3">
           <NavLink
             to="/workspace"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-primary-600 text-white shadow-soft transition hover:bg-primary-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 lg:hidden"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-synapse-600 text-white shadow-brand transition hover:bg-synapse-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-synapse-500 lg:hidden"
             aria-label="Open workspace"
           >
             <svg
@@ -157,7 +157,7 @@ export const AppHeader = () => {
           <ThemeToggle />
           <NavLink
             to="/workspace"
-            className="hidden items-center gap-2 rounded-xl bg-primary-600 px-4 py-2 text-sm font-semibold text-white shadow-soft transition hover:bg-primary-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 lg:inline-flex"
+            className="hidden items-center gap-2 rounded-xl bg-synapse-600 px-4 py-2 text-sm font-semibold text-white shadow-brand transition hover:bg-synapse-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-synapse-500 lg:inline-flex"
           >
             <svg
               className="h-4 w-4"

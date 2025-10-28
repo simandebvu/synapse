@@ -1,4 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react'
+import { motion } from 'framer-motion'
 import type { FormatType } from '@/lib/chrome-ai/types'
 import {
   MAX_HISTORY_ENTRIES,
@@ -25,7 +26,7 @@ const sourceMeta: Record<
 > = {
   text: {
     label: 'Direct input',
-    accentClass: 'bg-primary-100 text-primary-700',
+    accentClass: 'bg-synapse-100 text-synapse-700',
     icon: (
       <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor">
         <path
@@ -175,7 +176,12 @@ export const ProcessingHistoryPanel = ({
   }
 
   return (
-    <section className="rounded-3xl border border-neutral-200 bg-white p-8 shadow-soft">
+    <motion.section
+      className="rounded-3xl border border-neutral-200 bg-white p-8 shadow-soft transition dark:border-neutral-700 dark:bg-neutral-900/70"
+      initial={{ opacity: 0, transform: 'translateY(20px)' }}
+      animate={{ opacity: 1, transform: 'translateY(0)' }}
+      transition={{ duration: 0.5, ease: 'easeOut' }}
+    >
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h2 className="font-display text-2xl font-semibold text-neutral-900">
@@ -192,7 +198,7 @@ export const ProcessingHistoryPanel = ({
             type="button"
             onClick={handleExportHistory}
             disabled={!entries.length}
-            className="flex items-center gap-2 rounded-xl border border-neutral-300 px-4 py-2 text-sm font-medium text-neutral-700 transition hover:border-neutral-400 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex items-center gap-2 rounded-xl border border-synapse-200 px-4 py-2 text-sm font-semibold text-synapse-700 transition hover:-translate-y-0.5 hover:border-synapse-300 hover:bg-synapse-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-synapse-500 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:border-synapse-200 disabled:hover:bg-white dark:border-synapse-500/40 dark:text-synapse-200 dark:hover:border-synapse-400/60 dark:hover:bg-neutral-900/60"
           >
             <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor">
               <path
@@ -208,7 +214,7 @@ export const ProcessingHistoryPanel = ({
             type="button"
             onClick={handleClearHistory}
             disabled={!entries.length}
-            className="flex items-center gap-2 rounded-xl border border-red-200 px-4 py-2 text-sm font-medium text-red-700 transition hover:border-red-300 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex items-center gap-2 rounded-xl border border-accessibility-error/30 px-4 py-2 text-sm font-semibold text-accessibility-error transition hover:-translate-y-0.5 hover:border-accessibility-error/50 hover:bg-accessibility-error/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-accessibility-error/60 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:border-accessibility-error/30 disabled:hover:bg-transparent dark:border-accessibility-error/40 dark:text-accessibility-error"
           >
             <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor">
               <path
@@ -225,13 +231,13 @@ export const ProcessingHistoryPanel = ({
 
       <div className="mt-6 grid gap-4">
         <div className="flex flex-wrap items-center gap-3">
-          <div className="relative flex-1 min-w-[200px]">
+          <div className="relative min-w-[200px] flex-1">
             <input
               type="search"
               value={searchTerm}
               onChange={(event) => setSearchTerm(event.target.value)}
               placeholder="Search original or transformed text"
-              className="w-full rounded-xl border border-neutral-300 bg-white py-2.5 pl-10 pr-3 text-sm text-neutral-800 shadow-sm transition focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-200"
+              className="w-full rounded-xl border border-neutral-300 bg-white py-2.5 pl-10 pr-3 text-sm text-neutral-800 shadow-sm transition focus:border-synapse-500 focus:outline-none focus:ring-2 focus:ring-synapse-200 dark:border-neutral-700 dark:bg-neutral-900/70 dark:text-neutral-200 dark:focus:border-synapse-400/70 dark:focus:ring-synapse-400/40"
             />
             <div className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400">
               <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor">
@@ -248,10 +254,10 @@ export const ProcessingHistoryPanel = ({
           <button
             type="button"
             onClick={() => setShowFavoritesOnly((prev) => !prev)}
-            className={`flex items-center gap-2 rounded-xl border px-4 py-2 text-sm font-medium transition ${
+            className={`flex items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-synapse-500 ${
               showFavoritesOnly
-                ? 'border-amber-300 bg-amber-50 text-amber-700'
-                : 'border-neutral-300 text-neutral-700 hover:border-neutral-400 hover:bg-neutral-50'
+                ? 'border-amber-300 bg-amber-50 text-amber-700 dark:border-amber-400/40 dark:bg-amber-500/10 dark:text-amber-200'
+                : 'border-synapse-200 text-neutral-700 hover:border-synapse-300 hover:bg-synapse-50 dark:border-synapse-500/40 dark:text-neutral-200 dark:hover:border-synapse-400/60 dark:hover:bg-neutral-900/60'
             }`}
             aria-pressed={showFavoritesOnly}
           >
@@ -274,19 +280,27 @@ export const ProcessingHistoryPanel = ({
 
         <div className="flex flex-wrap items-center gap-2">
           {formatFilters.map((filter) => (
-              <button
-                key={filter}
-                type="button"
-                onClick={() => setFormatFilter(filter)}
-                className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+            <button
+              key={filter}
+              type="button"
+              onClick={() => setFormatFilter(filter)}
+              className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-synapse-500 ${
+                formatFilter === filter
+                  ? 'border-synapse-300 bg-synapse-600 text-white shadow-brand dark:border-synapse-500 dark:bg-synapse-500 dark:text-neutral-50'
+                  : 'border-neutral-300 text-neutral-600 hover:border-synapse-300 hover:bg-synapse-50 dark:border-neutral-700 dark:text-neutral-300 dark:hover:border-synapse-400/60 dark:hover:bg-neutral-900/60'
+              }`}
+            >
+              <span
+                aria-hidden
+                className={`h-1.5 w-1.5 rounded-full ${
                   formatFilter === filter
-                    ? 'bg-primary-600 text-white shadow-sm'
-                    : 'border border-neutral-300 text-neutral-600 hover:border-neutral-400 hover:bg-neutral-50'
+                    ? 'bg-white/80'
+                    : 'bg-synapse-400 dark:bg-synapse-300/80'
                 }`}
-              >
-                {filter === 'all' ? 'All formats' : formatLabel(filter as FormatType)}
-              </button>
-            ))}
+              />
+              {filter === 'all' ? 'All formats' : formatLabel(filter as FormatType)}
+            </button>
+          ))}
         </div>
       </div>
 
@@ -319,7 +333,7 @@ export const ProcessingHistoryPanel = ({
               return (
                 <li
                   key={entry.id}
-                  className="rounded-2xl border border-neutral-200 bg-white p-5 transition hover:border-primary-200 hover:shadow-sm"
+                  className="rounded-2xl border border-neutral-200 bg-white p-5 transition hover:border-synapse-200 hover:shadow-brand"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-4">
                     <div className="grid gap-2">
@@ -338,7 +352,7 @@ export const ProcessingHistoryPanel = ({
                             key={`${entry.id}-${format}`}
                             className="inline-flex items-center gap-1 rounded-full border border-neutral-200 bg-neutral-50 px-2.5 py-1 text-xs font-medium text-neutral-700"
                           >
-                            <svg className="h-3.5 w-3.5 text-primary-500" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                            <svg className="h-3.5 w-3.5 text-synapse-500" viewBox="0 0 24 24" fill="none" stroke="currentColor">
                               <path
                                 strokeLinecap="round"
                                 strokeLinejoin="round"
@@ -404,9 +418,9 @@ export const ProcessingHistoryPanel = ({
                       <button
                         type="button"
                         onClick={() => onRestoreEntry(entry)}
-                        className="flex items-center gap-2 rounded-xl border border-primary-500 px-4 py-2 text-sm font-semibold text-primary-600 transition hover:bg-primary-50"
+                        className="flex items-center gap-2 rounded-xl border border-synapse-500 px-4 py-2 text-sm font-semibold text-synapse-600 transition hover:bg-synapse-50"
                       >
-                        <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                        <svg className="h-4 w-4 text-synapse-600" viewBox="0 0 24 24" fill="none" stroke="currentColor">
                           <path
                             strokeLinecap="round"
                             strokeLinejoin="round"
@@ -485,6 +499,6 @@ export const ProcessingHistoryPanel = ({
           </ul>
         )}
       </div>
-    </section>
+    </motion.section>
   )
 }

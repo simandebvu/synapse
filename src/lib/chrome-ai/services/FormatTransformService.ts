@@ -1,7 +1,14 @@
 import type { FormatType } from '../types'
 import { PromptService, type PromptServiceConfig } from './PromptService'
 import { getFormatConfig, isValidFormatCombination } from '@/constants/formats'
-import { validateTextInput, sanitizeText } from '../utils'
+import {
+  validateTextInput,
+  sanitizeText,
+  chunkText,
+  needsChunking,
+  reassembleChunks,
+  type TextChunk,
+} from '../utils'
 import { PromptError } from '../errors'
 
 export interface FormatTransformConfig extends Omit<PromptServiceConfig, 'initialPrompts'> {
@@ -21,6 +28,12 @@ export interface TransformOptions {
    * Override reading level for this specific transformation
    */
   readingLevel?: string
+}
+
+interface ChunkPromptContext {
+  index: number
+  total: number
+  previousContext?: string
 }
 
 /**
@@ -57,17 +70,11 @@ export class FormatTransformService {
     format: FormatType,
     options?: TransformOptions
   ): Promise<string> {
-    // Validate input
-    const validation = validateTextInput(content)
-    if (!validation.valid) {
-      throw new PromptError(
-        `Invalid input content: ${validation.error?.message || 'Validation failed'}`,
-        'INVALID_INPUT'
-      )
-    }
-
-    // Sanitize content
     const sanitizedContent = sanitizeText(content)
+
+    if (!sanitizedContent) {
+      throw new PromptError('Input text cannot be empty after sanitization.', 'INVALID_INPUT')
+    }
 
     const formatConfig = getFormatConfig(format)
     if (!formatConfig) {
@@ -75,6 +82,20 @@ export class FormatTransformService {
     }
 
     const readingLevel = options?.readingLevel || this.config.readingLevel
+
+    if (needsChunking(sanitizedContent)) {
+      return this.transformToFormatChunked(sanitizedContent, format, readingLevel, options)
+    }
+
+    const validation = validateTextInput(sanitizedContent)
+    if (!validation.valid) {
+      throw new PromptError(
+        `Invalid input content: ${validation.error?.message || 'Validation failed'}`,
+        'INVALID_INPUT',
+        validation.error
+      )
+    }
+
     const prompt = this.buildFormatPrompt(sanitizedContent, format, readingLevel)
 
     const result = await this.promptService.prompt(prompt, {
@@ -92,17 +113,11 @@ export class FormatTransformService {
     format: FormatType,
     options?: TransformOptions
   ): AsyncIterable<string> {
-    // Validate input
-    const validation = validateTextInput(content)
-    if (!validation.valid) {
-      throw new PromptError(
-        `Invalid input content: ${validation.error?.message || 'Validation failed'}`,
-        'INVALID_INPUT'
-      )
-    }
-
-    // Sanitize content
     const sanitizedContent = sanitizeText(content)
+
+    if (!sanitizedContent) {
+      throw new PromptError('Input text cannot be empty after sanitization.', 'INVALID_INPUT')
+    }
 
     const formatConfig = getFormatConfig(format)
     if (!formatConfig) {
@@ -110,11 +125,143 @@ export class FormatTransformService {
     }
 
     const readingLevel = options?.readingLevel || this.config.readingLevel
+
+    if (needsChunking(sanitizedContent)) {
+      yield* this.transformToFormatStreamingChunked(
+        sanitizedContent,
+        format,
+        readingLevel,
+        options
+      )
+      return
+    }
+
+    const validation = validateTextInput(sanitizedContent)
+    if (!validation.valid) {
+      throw new PromptError(
+        `Invalid input content: ${validation.error?.message || 'Validation failed'}`,
+        'INVALID_INPUT',
+        validation.error
+      )
+    }
+
     const prompt = this.buildFormatPrompt(sanitizedContent, format, readingLevel)
 
     yield* this.promptService.promptStream(prompt, {
       signal: options?.signal,
     })
+  }
+
+  private async transformToFormatChunked(
+    content: string,
+    format: FormatType,
+    readingLevel: string | undefined,
+    options?: TransformOptions
+  ): Promise<string> {
+    const chunks = chunkText(content)
+
+    if (chunks.length === 0) {
+      throw new PromptError('Input text cannot be empty after sanitization.', 'INVALID_INPUT')
+    }
+
+    const processedChunks: TextChunk[] = []
+
+    for (const chunk of chunks) {
+      if (options?.signal?.aborted) {
+        throw new PromptError('Content transformation was cancelled by user', 'ABORTED')
+      }
+
+      const validation = validateTextInput(chunk.text)
+      if (!validation.valid) {
+        throw new PromptError(
+          `Invalid input content in chunk ${chunk.index + 1}: ${validation.error?.message || 'Validation failed'}`,
+          'INVALID_INPUT',
+          validation.error
+        )
+      }
+
+      const prompt = this.buildFormatPrompt(chunk.text, format, readingLevel, {
+        index: chunk.index,
+        total: chunks.length,
+        previousContext: chunk.context,
+      })
+
+      const result = await this.promptService.prompt(prompt, {
+        signal: options?.signal,
+      })
+
+      processedChunks.push({
+        text: result,
+        index: chunk.index,
+      })
+    }
+
+    return reassembleChunks(processedChunks)
+  }
+
+  private async *transformToFormatStreamingChunked(
+    content: string,
+    format: FormatType,
+    readingLevel: string | undefined,
+    options?: TransformOptions
+  ): AsyncIterable<string> {
+    const chunks = chunkText(content)
+
+    if (chunks.length === 0) {
+      return
+    }
+
+    const processedChunks: TextChunk[] = []
+    let emittedLength = 0
+
+    for (const chunk of chunks) {
+      if (options?.signal?.aborted) {
+        throw new PromptError('Content transformation was cancelled by user', 'ABORTED')
+      }
+
+      const validation = validateTextInput(chunk.text)
+      if (!validation.valid) {
+        throw new PromptError(
+          `Invalid input content in chunk ${chunk.index + 1}: ${validation.error?.message || 'Validation failed'}`,
+          'INVALID_INPUT',
+          validation.error
+        )
+      }
+
+      const prompt = this.buildFormatPrompt(chunk.text, format, readingLevel, {
+        index: chunk.index,
+        total: chunks.length,
+        previousContext: chunk.context,
+      })
+
+      let chunkOutput = ''
+      const stream = this.promptService.promptStream(prompt, {
+        signal: options?.signal,
+      })
+
+      for await (const partial of stream) {
+        chunkOutput += partial
+
+        const combined = reassembleChunks([
+          ...processedChunks,
+          {
+            text: chunkOutput,
+            index: chunk.index,
+          },
+        ])
+
+        const delta = combined.slice(emittedLength)
+        if (delta.length > 0) {
+          emittedLength = combined.length
+          yield delta
+        }
+      }
+
+      processedChunks.push({
+        text: chunkOutput,
+        index: chunk.index,
+      })
+    }
   }
 
   /**
@@ -186,47 +333,67 @@ export class FormatTransformService {
   private buildFormatPrompt(
     content: string,
     format: FormatType,
-    readingLevel?: string
+    readingLevel?: string,
+    chunkContext?: ChunkPromptContext
   ): string {
     const formatConfig = getFormatConfig(format)
     if (!formatConfig) {
-      throw new Error(`Unknown format type: ${format}`)
+      throw new PromptError(`Unknown format type: ${format}`, 'INVALID_INPUT')
     }
 
-    const readingLevelInstruction = readingLevel
-      ? `\nIMPORTANT: Adapt the language to a ${readingLevel} reading level.`
-      : ''
+    const guidanceSegments: string[] = []
+
+    if (readingLevel) {
+      guidanceSegments.push(`IMPORTANT: Adapt the language to a ${readingLevel} reading level.`)
+    }
+
+    if (chunkContext) {
+      const chunkGuidance: string[] = [
+        `You are processing part ${chunkContext.index + 1} of ${chunkContext.total} of a larger document. Maintain continuity with prior sections, avoid repeating earlier information, and keep transitions smooth.`,
+      ]
+
+      if (chunkContext.previousContext) {
+        chunkGuidance.push(
+          `Previous section context (use only for continuity, do not restate verbatim):\n${chunkContext.previousContext}`
+        )
+      }
+
+      guidanceSegments.push(chunkGuidance.join('\n'))
+    }
+
+    const additionalGuidance =
+      guidanceSegments.length > 0 ? `\n${guidanceSegments.join('\n')}` : ''
 
     const prompts: Record<FormatType, string> = {
-      bullets: `Transform the following content into clear, concise bullet points. Each bullet point should capture a key idea or piece of information. Use proper bullet point formatting with • symbols.${readingLevelInstruction}
+      bullets: `Transform the following content into clear, concise bullet points. Each bullet point should capture a key idea or piece of information. Use proper bullet point formatting with • symbols.${additionalGuidance}
 
 Content to transform:
 ${content}
 
 Transform this into bullet points:`,
 
-      paragraphs: `Rewrite the following content as well-structured paragraphs. Organize the information into logical, flowing paragraphs that are easy to read. Each paragraph should focus on a specific topic or idea.${readingLevelInstruction}
+      paragraphs: `Rewrite the following content as well-structured paragraphs. Organize the information into logical, flowing paragraphs that are easy to read. Each paragraph should focus on a specific topic or idea.${additionalGuidance}
 
 Content to transform:
 ${content}
 
 Rewrite this as paragraphs:`,
 
-      steps: `Transform the following content into a clear step-by-step format. Number each step sequentially (1., 2., 3., etc.). Each step should be actionable and easy to follow.${readingLevelInstruction}
+      steps: `Transform the following content into a clear step-by-step format. Number each step sequentially (1., 2., 3., etc.). Each step should be actionable and easy to follow.${additionalGuidance}
 
 Content to transform:
 ${content}
 
 Transform this into numbered steps:`,
 
-      qa: `Transform the following content into a question and answer format. Create relevant questions that cover the key points, and provide clear, concise answers. Format as "Q: [question]" followed by "A: [answer]".${readingLevelInstruction}
+      qa: `Transform the following content into a question and answer format. Create relevant questions that cover the key points, and provide clear, concise answers. Format as "Q: [question]" followed by "A: [answer]".${additionalGuidance}
 
 Content to transform:
 ${content}
 
 Transform this into Q&A format:`,
 
-      summary: `Create a concise summary of the following content. Capture the main points and key takeaways in a brief, easy-to-understand format. The summary should be comprehensive but much shorter than the original.${readingLevelInstruction}
+      summary: `Create a concise summary of the following content. Capture the main points and key takeaways in a brief, easy-to-understand format. The summary should be comprehensive but much shorter than the original.${additionalGuidance}
 
 Content to transform:
 ${content}

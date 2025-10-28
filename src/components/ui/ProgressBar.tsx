@@ -50,6 +50,8 @@ export interface ProgressBarProps {
   className?: string
 }
 
+import { motion } from 'framer-motion'
+
 const sizeClasses = {
   sm: 'h-1',
   md: 'h-2',
@@ -57,10 +59,10 @@ const sizeClasses = {
 }
 
 const variantClasses = {
-  primary: 'bg-primary-600',
-  success: 'bg-green-600',
-  warning: 'bg-yellow-600',
-  error: 'bg-red-600',
+  primary: 'bg-synapse-600',
+  success: 'bg-accessibility-success',
+  warning: 'bg-accessibility-warning',
+  error: 'bg-accessibility-error',
 }
 
 export const ProgressBar = ({
@@ -92,11 +94,11 @@ export const ProgressBar = ({
         aria-valuemax={max}
         aria-label={label || 'Progress'}
       >
-        <div
-          className={`h-full transition-all duration-300 ease-out ${variantClasses[variant]} ${
-            animated ? 'animate-pulse' : ''
-          }`}
-          style={{ width: `${percentage}%` }}
+        <motion.div
+          className={`h-full ${variantClasses[variant]} ${animated ? 'animate-pulse-slow' : ''}`}
+          initial={{ width: 0 }}
+          animate={{ width: `${percentage}%` }}
+          transition={{ duration: 0.45, ease: 'easeOut' }}
         />
       </div>
     </div>
@@ -156,11 +158,11 @@ export const DetailedProgressBar = ({
         aria-valuemin={0}
         aria-valuemax={max}
       >
-        <div
-          className={`h-full transition-all duration-300 ease-out ${variantClasses[variant]} ${
-            animated ? 'animate-pulse' : ''
-          }`}
-          style={{ width: `${percentage}%` }}
+        <motion.div
+          className={`h-full ${variantClasses[variant]} ${animated ? 'animate-pulse-slow' : ''}`}
+          initial={{ width: 0 }}
+          animate={{ width: `${percentage}%` }}
+          transition={{ duration: 0.45, ease: 'easeOut' }}
         />
       </div>
     </div>

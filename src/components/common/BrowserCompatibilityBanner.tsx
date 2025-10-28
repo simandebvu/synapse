@@ -1,11 +1,5 @@
-import { useState, useEffect } from 'react'
-import {
-  detectBrowser,
-  isBrowserSupported,
-  getCompatibilityRecommendations,
-  formatBrowserInfo,
-  type BrowserInfo,
-} from '@/lib/chrome-ai'
+import { useEffect, useState } from 'react'
+import { detectBrowser, isBrowserSupported, formatBrowserInfo, type BrowserInfo } from '@/lib/chrome-ai'
 
 interface BrowserCompatibilityBannerProps {
   /**
@@ -89,6 +83,7 @@ export const BrowserCompatibilityBanner = ({
     return null
   }
 
+<<<<<<< HEAD
   // Show minimized restore button if dismissed
   if (isDismissed && dismissible) {
     return (
@@ -108,6 +103,8 @@ export const BrowserCompatibilityBanner = ({
 
   const recommendations = getCompatibilityRecommendations()
 
+=======
+>>>>>>> main
   if (compact) {
     return (
       <CompactBanner
@@ -119,6 +116,18 @@ export const BrowserCompatibilityBanner = ({
       />
     )
   }
+
+  const tips = isSupported
+    ? [
+        'Open Chrome settings and ensure built-in AI features are switched on.',
+        'If you are on a managed device, ask your IT administrator to enable Chrome’s built-in AI.',
+        'After turning on the feature, give Chrome a moment to finish preparing the on-device model, then refresh Synapse.',
+      ]
+    : [
+        'Update Chrome to the latest version from Settings → About Chrome.',
+        'The built-in AI features roll out gradually—use Chrome Dev or Canary if your stable build does not offer them yet.',
+        'Once the feature is available, enable it in Chrome settings and reopen Synapse.',
+      ]
 
   return (
     <div className="rounded-lg border-2 border-yellow-300 bg-yellow-50 p-6">
@@ -174,24 +183,15 @@ export const BrowserCompatibilityBanner = ({
         </div>
       </div>
 
-      {/* Recommendations */}
-      <div className="space-y-3">
-        {recommendations.map((rec, index) => (
-          <RecommendationCard key={index} recommendation={rec} />
+      {/* Tips */}
+      <ul className="space-y-2 text-sm text-yellow-800">
+        {tips.map((tip) => (
+          <li key={tip} className="flex gap-2">
+            <span className="mt-1 h-2 w-2 rounded-full bg-yellow-500" aria-hidden />
+            <span>{tip}</span>
+          </li>
         ))}
-      </div>
-
-      {/* Help Link */}
-      <div className="mt-4 border-t border-yellow-300 pt-4">
-        <a
-          href="https://developer.chrome.com/docs/ai/built-in-apis"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-sm font-semibold text-yellow-900 hover:underline"
-        >
-          View Official Setup Guide →
-        </a>
-      </div>
+      </ul>
     </div>
   )
 }
@@ -209,8 +209,6 @@ const CompactBanner = ({
   dismissible?: boolean
   onDismiss?: () => void
 }) => {
-  const [isExpanded, setIsExpanded] = useState(false)
-
   return (
     <div className="rounded-lg border-2 border-yellow-300 bg-yellow-50 p-4">
       <div className="flex items-center justify-between">
@@ -223,6 +221,7 @@ const CompactBanner = ({
             <p className="text-xs text-yellow-700">{formatBrowserInfo(browser)}</p>
           </div>
         </div>
+<<<<<<< HEAD
         <div className="flex items-center gap-2">
           <button
             onClick={() => setIsExpanded(!isExpanded)}
@@ -247,60 +246,15 @@ const CompactBanner = ({
             </button>
           )}
         </div>
+=======
+>>>>>>> main
       </div>
 
-      {isExpanded && (
-        <div className="mt-4 space-y-3 border-t border-yellow-300 pt-4">
-          {getCompatibilityRecommendations().map((rec, index) => (
-            <RecommendationCard key={index} recommendation={rec} compact />
-          ))}
-        </div>
-      )}
-    </div>
-  )
-}
-
-interface RecommendationCardProps {
-  recommendation: {
-    title: string
-    description: string
-    action?: { text: string; url: string }
-    steps?: string[]
-  }
-  compact?: boolean
-}
-
-const RecommendationCard = ({ recommendation, compact = false }: RecommendationCardProps) => {
-  return (
-    <div className="rounded-lg border border-yellow-300 bg-white p-3">
-      <h4 className={`font-semibold text-yellow-900 ${compact ? 'text-sm' : 'text-base'}`}>
-        {recommendation.title}
-      </h4>
-      <p className={`mt-1 text-yellow-800 ${compact ? 'text-xs' : 'text-sm'}`}>
-        {recommendation.description}
+      <p className="mt-3 text-xs text-yellow-800">
+        {isSupported
+          ? 'Enable built-in AI under Chrome settings to unlock Synapse features.'
+          : 'Update Chrome to a build with built-in AI enabled, then refresh Synapse.'}
       </p>
-
-      {recommendation.action && (
-        <a
-          href={recommendation.action.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          className={`mt-2 inline-block font-semibold text-yellow-900 hover:underline ${compact ? 'text-xs' : 'text-sm'}`}
-        >
-          {recommendation.action.text} →
-        </a>
-      )}
-
-      {recommendation.steps && (
-        <ol className={`mt-2 space-y-1 ${compact ? 'text-xs' : 'text-sm'}`}>
-          {recommendation.steps.map((step, i) => (
-            <li key={i} className="flex gap-2 text-yellow-800">
-              <span className="font-semibold">{i + 1}.</span>
-              <span>{step}</span>
-            </li>
-          ))}
-        </ol>
-      )}
     </div>
   )
 }

@@ -3,18 +3,6 @@ import { createBrowserRouter, createRoutesFromElements, Route } from 'react-rout
 import { AppLayout } from '@/components/layout/AppLayout'
 import { HomePage } from '@/pages/home/HomePage'
 import { NotFoundPage } from '@/pages/not-found/NotFoundPage'
-<<<<<<< HEAD
-import { PreferencesPage } from '@/pages/preferences/PreferencesPage'
-import { WorkspacePage } from '@/pages/workspace/WorkspacePage'
-import { DemosPage } from '@/pages/DemosPage'
-import { RewriterTestPage } from '@/pages/test/RewriterTestPage'
-import { TranslatorTestPage } from '@/pages/test/TranslatorTestPage'
-import { PromptTestPage } from '@/pages/test/PromptTestPage'
-import { ContentExtractionTest } from '@/pages/test/ContentExtractionTest'
-import { PrivacyPolicyPage } from '@/pages/privacy/PrivacyPolicyPage'
-import { DataManagementPage } from '@/pages/data/DataManagementPage'
-=======
->>>>>>> main
 import { RouteErrorBoundary } from '@/routes/route-error-boundary'
 
 const WorkspacePage = lazy(() =>
@@ -40,6 +28,16 @@ const ContentExtractionTest = lazy(() =>
     default: mod.ContentExtractionTest,
   }))
 )
+const PrivacyPolicyPage = lazy(() =>
+  import('@/pages/privacy/PrivacyPolicyPage').then((mod) => ({
+    default: mod.PrivacyPolicyPage,
+  }))
+)
+const DataManagementPage = lazy(() =>
+  import('@/pages/data/DataManagementPage').then((mod) => ({
+    default: mod.DataManagementPage,
+  }))
+)
 
 const RouteFallback = (
   <div className="flex min-h-[50vh] items-center justify-center text-sm text-neutral-500">
@@ -51,13 +49,6 @@ export const appRouter = createBrowserRouter(
   createRoutesFromElements(
     <Route path="/" element={<AppLayout />} errorElement={<RouteErrorBoundary />}>
       <Route index element={<HomePage />} />
-<<<<<<< HEAD
-      <Route path="workspace" element={<WorkspacePage />} />
-      <Route path="preferences" element={<PreferencesPage />} />
-      {/* Privacy & Data */}
-      <Route path="privacy" element={<PrivacyPolicyPage />} />
-      <Route path="data" element={<DataManagementPage />} />
-=======
       <Route
         path="workspace"
         element={
@@ -74,7 +65,23 @@ export const appRouter = createBrowserRouter(
           </Suspense>
         }
       />
->>>>>>> main
+      {/* Privacy & Data */}
+      <Route
+        path="privacy"
+        element={
+          <Suspense fallback={RouteFallback}>
+            <PrivacyPolicyPage />
+          </Suspense>
+        }
+      />
+      <Route
+        path="data"
+        element={
+          <Suspense fallback={RouteFallback}>
+            <DataManagementPage />
+          </Suspense>
+        }
+      />
       {/* Demos */}
       <Route
         path="demos"

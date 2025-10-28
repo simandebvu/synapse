@@ -3,6 +3,26 @@
  * Provides utilities to check browser support and minimum requirements
  */
 
+/**
+ * TypeScript definitions for navigator.userAgentData (experimental API)
+ */
+interface NavigatorUABrand {
+  brand: string
+  version: string
+}
+
+interface NavigatorUAData {
+  brands: NavigatorUABrand[]
+  mobile: boolean
+  platform: string
+}
+
+declare global {
+  interface Navigator {
+    userAgentData?: NavigatorUAData
+  }
+}
+
 export interface BrowserInfo {
   name: string
   version: number | null
@@ -73,8 +93,8 @@ export const compareVersions = (version: number | null, minVersion: number): boo
  */
 const detectChromeChannel = (): BrowserInfo['channel'] => {
   // Try userAgentData API first (more reliable)
-  if ('userAgentData' in navigator && (navigator as any).userAgentData?.brands) {
-    const brands = (navigator as any).userAgentData.brands
+  if ('userAgentData' in navigator && navigator.userAgentData?.brands) {
+    const brands = navigator.userAgentData.brands
     for (const brand of brands) {
       const brandName = brand.brand.toLowerCase()
       if (brandName.includes('canary')) return 'canary'
@@ -83,7 +103,7 @@ const detectChromeChannel = (): BrowserInfo['channel'] => {
     }
     // If we found Chrome but no special channel identifier
     // Check if it's a high version number (likely Canary/Dev)
-    if (brands.some((b: any) => b.brand.toLowerCase().includes('chrome'))) {
+    if (brands.some((b) => b.brand.toLowerCase().includes('chrome'))) {
       const version = parseInt(navigator.userAgent.match(/Chrome\/(\d+)/)?.[1] || '0')
       // If version is very high (140+), it's likely Canary/Dev, not stable
       // But we can't be sure, so return 'unknown' to avoid false positives

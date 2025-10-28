@@ -17,6 +17,13 @@ Synapse is a Vite + React + TypeScript application that turns complex content in
    ```
 4. **Open in Chrome Canary** at the URL printed in the terminal (default `http://localhost:5173`). Ensure the matching origin trial flag is enabled.
 
+## User Documentation
+
+- [User guide](docs/user/user-guide.md)
+- [Feature tutorials](docs/user/tutorials.md)
+- [Chrome AI setup](docs/user/chrome-ai-setup.md)
+- [FAQ](docs/user/faq.md)
+
 ## Features
 
 ### Chrome AI API Integrations

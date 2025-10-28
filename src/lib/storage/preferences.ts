@@ -41,7 +41,7 @@ export const loadPreferences = () => ({
     ],
   formatPreset: preferencesStorage.get<string | null>(PreferenceKey.FormatPreset, null),
   theme:
-    preferencesStorage.get<'light' | 'dark' | 'system'>(PreferenceKey.Theme, 'light') ?? 'light',
+    preferencesStorage.get<'light' | 'dark' | 'system'>(PreferenceKey.Theme, 'system') ?? 'system',
   favoriteLanguages:
     preferencesStorage.get<string[]>(PreferenceKey.FavoriteLanguages, [
       'en',

@@ -1,4 +1,5 @@
 import { useRef, useEffect, useState } from 'react'
+import { InlineHelp } from '@/components/common/InlineHelp'
 import { useTextInput } from '@/hooks/useTextInput'
 import { useFormatTransform } from '@/hooks/useFormatTransform'
 import { CharacterCounter } from './CharacterCounter'
@@ -263,7 +264,14 @@ export const TextInputPanel = ({
       {/* Header */}
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h2 className="font-display text-2xl font-semibold text-neutral-900">Input text</h2>
+          <div className="flex items-center gap-2">
+            <h2 className="font-display text-2xl font-semibold text-neutral-900">Input text</h2>
+            <InlineHelp label="What can I do in the text input panel?">
+              Paste or type text that you want to rewrite or translate. Use ⌘/Ctrl + Enter to
+              process and ⌘/Ctrl + K to clear. Synapse sanitizes pasted content to remove stray
+              control characters automatically.
+            </InlineHelp>
+          </div>
           <p className="mt-1 text-sm text-neutral-600">
             Paste or type the text you want to process. Maximum 10,000 words.
           </p>

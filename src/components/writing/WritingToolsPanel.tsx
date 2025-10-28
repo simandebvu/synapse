@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react'
+import { InlineHelp } from '@/components/common/InlineHelp'
 import { useWritingTools, type WritingToolResult } from '@/hooks/useWritingTools'
 import { WritingToolSelector } from './WritingToolSelector'
 import { ToneSelector } from './ToneSelector'
@@ -173,9 +174,16 @@ export const WritingToolsPanel = ({
       {writingTools.selectedTool && (
         <div>
           <div className="mb-2 flex items-center justify-between">
-            <label htmlFor="input-text" className="text-sm font-medium text-neutral-700">
-              Enter your text
-            </label>
+            <div className="flex items-center gap-2">
+              <label htmlFor="input-text" className="text-sm font-medium text-neutral-700">
+                Enter your text
+              </label>
+              <InlineHelp label="Tips for writing tool inputs">
+                Keep inputs under 1,500 words for faster responses. Results replace the textarea
+                once processing finishes—you can copy them directly or send them back to the main
+                workspace.
+              </InlineHelp>
+            </div>
             <button
               type="button"
               onClick={handleLoadExample}

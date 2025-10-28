@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { InlineHelp } from '@/components/common/InlineHelp'
 import type { FormatType } from '@/lib/chrome-ai/types'
 import { FORMAT_OPTIONS, FORMAT_PRESETS, getFormatLabels } from '@/constants/formats'
 
@@ -53,42 +54,49 @@ export const FormatQuickSelector = ({
 
   return (
     <div className={className}>
-      {/* Compact selector button */}
-      <button
-        type="button"
-        onClick={() => setIsExpanded(!isExpanded)}
-        className="flex w-full items-center justify-between rounded-lg border border-neutral-300 bg-white px-4 py-3 text-left transition hover:border-neutral-400 hover:bg-neutral-50 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:border-neutral-500 dark:hover:bg-neutral-800"
-      >
-        <div className="flex items-center gap-3">
+      <div className="flex items-start gap-2">
+        {/* Compact selector button */}
+        <button
+          type="button"
+          onClick={() => setIsExpanded(!isExpanded)}
+          className="flex flex-1 items-center justify-between rounded-lg border border-neutral-300 bg-white px-4 py-3 text-left transition hover:border-neutral-400 hover:bg-neutral-50 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:border-neutral-500 dark:hover:bg-neutral-800"
+        >
+          <div className="flex items-center gap-3">
+            <svg
+              className="h-5 w-5 text-neutral-600 dark:text-neutral-300"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M4 6h16M4 10h16M4 14h16M4 18h16"
+              />
+            </svg>
+            <div>
+              <p className="text-sm font-medium text-neutral-900 dark:text-neutral-100">Output Formats</p>
+              <p className="text-xs text-neutral-600 dark:text-neutral-400">
+                {getFormatLabels(selectedFormats)}
+              </p>
+            </div>
+          </div>
           <svg
-            className="h-5 w-5 text-neutral-600 dark:text-neutral-300"
+            className={`h-5 w-5 text-neutral-400 transition-transform dark:text-neutral-500 ${isExpanded ? 'rotate-180' : ''}`}
             fill="none"
             viewBox="0 0 24 24"
             stroke="currentColor"
           >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-              d="M4 6h16M4 10h16M4 14h16M4 18h16"
-            />
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
           </svg>
-          <div>
-            <p className="text-sm font-medium text-neutral-900 dark:text-neutral-100">Output Formats</p>
-            <p className="text-xs text-neutral-600 dark:text-neutral-400">
-              {getFormatLabels(selectedFormats)}
-            </p>
-          </div>
-        </div>
-        <svg
-          className={`h-5 w-5 text-neutral-400 transition-transform dark:text-neutral-500 ${isExpanded ? 'rotate-180' : ''}`}
-          fill="none"
-          viewBox="0 0 24 24"
-          stroke="currentColor"
-        >
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-        </svg>
-      </button>
+        </button>
+        <InlineHelp label="How do output formats behave?" align="left">
+          Choose one or more structures for the rewritten result. Selecting Summary switches to a
+          single-format run; other formats can stream simultaneously. Presets apply curated
+          combinations for common audiences.
+        </InlineHelp>
+      </div>
 
       {/* Expanded options */}
       {isExpanded && (

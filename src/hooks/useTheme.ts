@@ -4,7 +4,7 @@ import { loadPreferences, persistPreferences, PreferenceKey } from '@/lib/storag
 type Theme = 'light' | 'dark' | 'system'
 
 export const useTheme = () => {
-  const [theme, setThemeState] = useState<Theme>('light')
+  const [theme, setThemeState] = useState<Theme>('system')
   const themeRef = useRef<Theme>(theme)
 
   // Keep ref in sync with state
@@ -14,7 +14,7 @@ export const useTheme = () => {
 
   useEffect(() => {
     const prefs = loadPreferences()
-    const savedTheme = prefs.theme
+    const savedTheme = prefs.theme ?? 'system'
     setThemeState(savedTheme)
     applyTheme(savedTheme)
 

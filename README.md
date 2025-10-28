@@ -344,15 +344,17 @@ The system is designed to gracefully adopt new APIs as they become available:
 
 ## Browser Requirements
 
-- **Chrome Canary 130+** (or Dev channel)
+- **Chrome 130+** (Chrome Canary or Dev channel recommended)
 - **Chrome AI flags enabled**: Navigate to `chrome://flags` and enable:
   - `#optimization-guide-on-device-model` → "Enabled BypassPerfRequirement"
   - `#prompt-api-for-gemini-nano` → "Enabled"
   - `#translation-api` → "Enabled"
   - `#rewriter-api` → "Enabled"
-- **AI model downloaded**: ~2GB download occurs automatically on first use
+- **AI model downloaded**: ~2GB download occurs automatically on first use via `chrome://components`
 - **Optional (Chrome 137+)**: For experimental Writer/Proofreader APIs:
   - `#writer-api` → "Enabled"
+
+For detailed setup instructions and troubleshooting, visit `/setup/origin-trial` after starting the application.
 
 ## File Upload Configuration
 

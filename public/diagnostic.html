@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Chrome AI Diagnostic Tool</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      padding: 2rem;
+      color: #333;
+    }
+
+    .container {
+      max-width: 800px;
+      margin: 0 auto;
+      background: white;
+      border-radius: 16px;
+      padding: 2rem;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+    }
+
+    h1 {
+      color: #667eea;
+      font-size: 2rem;
+      margin-bottom: 1rem;
+    }
+
+    .section {
+      margin: 2rem 0;
+      padding: 1.5rem;
+      background: #f8f9fa;
+      border-radius: 8px;
+      border-left: 4px solid #667eea;
+    }
+
+    .section h2 {
+      font-size: 1.25rem;
+      margin-bottom: 1rem;
+      color: #333;
+    }
+
+    .status {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.75rem;
+      margin: 0.5rem 0;
+      border-radius: 6px;
+      font-weight: 500;
+    }
+
+    .status.success {
+      background: #d4edda;
+      color: #155724;
+      border: 1px solid #c3e6cb;
+    }
+
+    .status.warning {
+      background: #fff3cd;
+      color: #856404;
+      border: 1px solid #ffeaa7;
+    }
+
+    .status.error {
+      background: #f8d7da;
+      color: #721c24;
+      border: 1px solid #f5c6cb;
+    }
+
+    .status.info {
+      background: #d1ecf1;
+      color: #0c5460;
+      border: 1px solid #bee5eb;
+    }
+
+    .icon {
+      font-size: 1.5rem;
+    }
+
+    button {
+      background: #667eea;
+      color: white;
+      border: none;
+      padding: 0.75rem 1.5rem;
+      border-radius: 6px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+      margin: 0.5rem 0.5rem 0.5rem 0;
+    }
+
+    button:hover {
+      background: #5568d3;
+    }
+
+    button:disabled {
+      background: #ccc;
+      cursor: not-allowed;
+    }
+
+    .code {
+      background: #2d3748;
+      color: #68d391;
+      padding: 1rem;
+      border-radius: 6px;
+      font-family: 'Courier New', monospace;
+      font-size: 0.875rem;
+      overflow-x: auto;
+      margin: 1rem 0;
+    }
+
+    .progress {
+      margin: 1rem 0;
+      padding: 1rem;
+      background: white;
+      border-radius: 6px;
+      display: none;
+    }
+
+    .progress.visible {
+      display: block;
+    }
+
+    .progress-bar {
+      height: 20px;
+      background: #e2e8f0;
+      border-radius: 10px;
+      overflow: hidden;
+      margin: 0.5rem 0;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+      transition: width 0.3s ease;
+      width: 0%;
+    }
+
+    .details {
+      font-size: 0.875rem;
+      color: #666;
+      margin-top: 0.5rem;
+    }
+
+    .links {
+      margin-top: 2rem;
+      padding-top: 2rem;
+      border-top: 2px solid #e2e8f0;
+    }
+
+    .links a {
+      color: #667eea;
+      text-decoration: none;
+      font-weight: 500;
+    }
+
+    .links a:hover {
+      text-decoration: underline;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🔍 Chrome AI Diagnostic Tool</h1>
+    <p style="margin-bottom: 2rem; color: #666;">Check the status of Chrome's built-in AI APIs</p>
+
+    <!-- Basic Checks -->
+    <div class="section">
+      <h2>1. Environment Check</h2>
+      <div id="env-checks"></div>
+    </div>
+
+    <!-- API Availability -->
+    <div class="section">
+      <h2>2. API Availability</h2>
+      <button onclick="checkAPIs()">Check API Status</button>
+      <div id="api-checks"></div>
+    </div>
+
+    <!-- Model Download -->
+    <div class="section">
+      <h2>3. Model Management</h2>
+      <button onclick="testPromptAPI()" id="test-prompt">Test Prompt API</button>
+      <button onclick="testRewriterAPI()" id="test-rewriter">Test Rewriter API</button>
+      <button onclick="downloadModel()" id="download-btn">Download Model</button>
+
+      <div id="progress" class="progress">
+        <div class="details">Downloading model...</div>
+        <div class="progress-bar">
+          <div class="progress-fill" id="progress-fill"></div>
+        </div>
+        <div class="details" id="progress-text">0%</div>
+      </div>
+
+      <div id="test-results"></div>
+    </div>
+
+    <!-- Instructions -->
+    <div class="section">
+      <h2>4. Required Chrome Flags</h2>
+      <p style="margin-bottom: 1rem;">These flags must be enabled in <code>chrome://flags</code>:</p>
+      <div class="code">
+chrome://flags/#optimization-guide-on-device-model
+  → "Enabled BypassPerfRequirement"
+
+chrome://flags/#prompt-api-for-gemini-nano
+  → "Enabled"
+
+chrome://flags/#rewriter-api
+  → "Enabled"
+      </div>
+      <p class="details">After enabling flags, restart Chrome completely.</p>
+    </div>
+
+    <!-- Help Links -->
+    <div class="links">
+      <p><strong>Need help?</strong></p>
+      <ul style="list-style: none; margin-top: 0.5rem;">
+        <li>📖 <a href="https://developer.chrome.com/docs/ai/built-in-apis" target="_blank">Chrome AI Documentation</a></li>
+        <li>🐛 <a href="https://github.com/anthropics/claude-code/issues" target="_blank">Report Issues</a></li>
+        <li>💬 <a href="https://chromestatus.com/feature/6295888835674112" target="_blank">API Status</a></li>
+      </ul>
+    </div>
+  </div>
+
+  <script>
+    // Environment checks
+    function checkEnvironment() {
+      const checks = [];
+
+      // Check browser
+      const isChrome = /Chrome/.test(navigator.userAgent) && /Google Inc/.test(navigator.vendor);
+      checks.push({
+        name: 'Chrome Browser',
+        status: isChrome ? 'success' : 'error',
+        message: isChrome ? '✓ Using Chrome' : '✗ Not using Chrome',
+        details: navigator.userAgent
+      });
+
+      // Check version
+      const match = navigator.userAgent.match(/Chrome\/(\d+)/);
+      const version = match ? parseInt(match[1]) : 0;
+      checks.push({
+        name: 'Chrome Version',
+        status: version >= 130 ? 'success' : 'error',
+        message: version >= 130 ? `✓ Version ${version}` : `✗ Version ${version} (need 130+)`,
+        details: version < 130 ? 'You need Chrome Canary 130 or newer' : 'Version is compatible'
+      });
+
+      // Check LanguageModel
+      const hasLanguageModel = typeof LanguageModel !== 'undefined';
+      checks.push({
+        name: 'LanguageModel API',
+        status: hasLanguageModel ? 'success' : 'error',
+        message: hasLanguageModel ? '✓ LanguageModel found' : '✗ LanguageModel not found',
+        details: hasLanguageModel ? 'Global LanguageModel object exists' : 'Enable chrome://flags/#prompt-api-for-gemini-nano'
+      });
+
+      // Check Rewriter
+      const hasRewriter = typeof Rewriter !== 'undefined';
+      checks.push({
+        name: 'Rewriter API',
+        status: hasRewriter ? 'success' : 'error',
+        message: hasRewriter ? '✓ Rewriter found' : '✗ Rewriter not found',
+        details: hasRewriter ? 'Global Rewriter object exists' : 'Enable chrome://flags/#rewriter-api'
+      });
+
+      displayChecks('env-checks', checks);
+    }
+
+    // Check API availability
+    async function checkAPIs() {
+      const container = document.getElementById('api-checks');
+      container.innerHTML = '<div class="status info"><span class="icon">⏳</span><span>Checking...</span></div>';
+
+      const checks = [];
+
+      try {
+        if (typeof LanguageModel !== 'undefined') {
+          const promptAvail = await LanguageModel.availability();
+          checks.push({
+            name: 'Prompt API Status',
+            status: promptAvail === 'available' || promptAvail === 'readily' ? 'success' : promptAvail === 'downloadable' ? 'warning' : 'error',
+            message: `Status: ${promptAvail}`,
+            details: getAvailabilityMessage(promptAvail)
+          });
+        }
+
+        if (typeof Rewriter !== 'undefined') {
+          const rewriterAvail = await Rewriter.availability();
+          checks.push({
+            name: 'Rewriter API Status',
+            status: rewriterAvail === 'available' || rewriterAvail === 'readily' ? 'success' : rewriterAvail === 'downloadable' ? 'warning' : 'error',
+            message: `Status: ${rewriterAvail}`,
+            details: getAvailabilityMessage(rewriterAvail)
+          });
+        }
+
+        displayChecks('api-checks', checks);
+      } catch (error) {
+        container.innerHTML = `<div class="status error"><span class="icon">✗</span><span>Error: ${error.message}</span></div>`;
+      }
+    }
+
+    function getAvailabilityMessage(status) {
+      switch(status) {
+        case 'available':
+        case 'readily':
+          return '✓ Ready to use immediately';
+        case 'downloadable':
+          return '⚠ Model needs to be downloaded (click "Download Model" button)';
+        case 'unavailable':
+          return '✗ Not available - check flags and Chrome version';
+        default:
+          return `Unknown status: ${status}`;
+      }
+    }
+
+    // Download model
+    async function downloadModel() {
+      if (typeof LanguageModel === 'undefined') {
+        alert('LanguageModel API not available. Please enable the required flags.');
+        return;
+      }
+
+      const btn = document.getElementById('download-btn');
+      const progressDiv = document.getElementById('progress');
+      const progressFill = document.getElementById('progress-fill');
+      const progressText = document.getElementById('progress-text');
+
+      btn.disabled = true;
+      progressDiv.classList.add('visible');
+
+      try {
+        let hasProgress = false;
+        const session = await LanguageModel.create({
+          monitor(progress) {
+            hasProgress = true;
+            if (progress.total && progress.total > 0) {
+              const percent = Math.round((progress.loaded / progress.total) * 100);
+              progressFill.style.width = percent + '%';
+              progressText.textContent = `${percent}% (${(progress.loaded / 1024 / 1024).toFixed(1)} / ${(progress.total / 1024 / 1024).toFixed(1)} MB)`;
+            } else {
+              // Total is unknown, just show bytes downloaded
+              progressText.textContent = `Downloaded: ${(progress.loaded / 1024 / 1024).toFixed(1)} MB`;
+              progressFill.style.width = '50%'; // Show indeterminate progress
+            }
+          }
+        });
+
+        if (!hasProgress) {
+          progressText.textContent = 'Model already available - no download needed!';
+          progressFill.style.width = '100%';
+        } else {
+          progressText.textContent = '100% - Download complete!';
+          progressFill.style.width = '100%';
+        }
+
+        session.destroy();
+
+        setTimeout(() => {
+          progressDiv.classList.remove('visible');
+          const message = hasProgress
+            ? 'Model downloaded successfully! You can now use the APIs.'
+            : 'Model is already available! You can use the APIs.';
+          alert(message);
+          checkAPIs();
+        }, 2000);
+      } catch (error) {
+        progressDiv.classList.remove('visible');
+        const errorDetails = error.message || error.toString();
+        alert('Download failed: ' + errorDetails + '\n\nTry the alternative method below.');
+
+        // Show alternative instructions
+        const container = document.getElementById('test-results');
+        container.innerHTML = `
+          <div class="status error">
+            <span class="icon">✗</span>
+            <div>
+              <div><strong>Download Failed</strong></div>
+              <div class="details">${errorDetails}</div>
+              <div style="margin-top: 1rem; padding: 1rem; background: white; border-radius: 6px;">
+                <strong>Try this alternative:</strong><br>
+                Open a new tab and go to: <code>chrome://components</code><br>
+                Find "Optimization Guide On Device Model" and click "Check for update"
+              </div>
+            </div>
+          </div>
+        `;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    // Test Prompt API
+    async function testPromptAPI() {
+      const container = document.getElementById('test-results');
+      container.innerHTML = '<div class="status info"><span class="icon">⏳</span><span>Testing Prompt API...</span></div>';
+
+      try {
+        const session = await LanguageModel.create();
+        const result = await session.prompt('Say "Prompt API is working!" and nothing else.');
+        session.destroy();
+
+        container.innerHTML = `
+          <div class="status success">
+            <span class="icon">✓</span>
+            <div>
+              <div><strong>Prompt API Test Passed</strong></div>
+              <div class="details">Response: ${result}</div>
+            </div>
+          </div>
+        `;
+      } catch (error) {
+        container.innerHTML = `
+          <div class="status error">
+            <span class="icon">✗</span>
+            <div>
+              <div><strong>Prompt API Test Failed</strong></div>
+              <div class="details">${error.message}</div>
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    // Test Rewriter API
+    async function testRewriterAPI() {
+      const container = document.getElementById('test-results');
+      container.innerHTML = '<div class="status info"><span class="icon">⏳</span><span>Testing Rewriter API...</span></div>';
+
+      try {
+        const rewriter = await Rewriter.create();
+        const result = await rewriter.rewrite('This is a test sentence for the Rewriter API.');
+        rewriter.destroy();
+
+        container.innerHTML = `
+          <div class="status success">
+            <span class="icon">✓</span>
+            <div>
+              <div><strong>Rewriter API Test Passed</strong></div>
+              <div class="details">Result: ${result}</div>
+            </div>
+          </div>
+        `;
+      } catch (error) {
+        container.innerHTML = `
+          <div class="status error">
+            <span class="icon">✗</span>
+            <div>
+              <div><strong>Rewriter API Test Failed</strong></div>
+              <div class="details">${error.message}</div>
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    // Display checks
+    function displayChecks(containerId, checks) {
+      const container = document.getElementById(containerId);
+      container.innerHTML = checks.map(check => `
+        <div class="status ${check.status}">
+          <span class="icon">${check.status === 'success' ? '✓' : check.status === 'warning' ? '⚠' : '✗'}</span>
+          <div style="flex: 1;">
+            <div><strong>${check.name}:</strong> ${check.message}</div>
+            ${check.details ? `<div class="details">${check.details}</div>` : ''}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // Run environment checks on load
+    checkEnvironment();
+  </script>
+</body>
+</html>

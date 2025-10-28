@@ -28,6 +28,16 @@ const ContentExtractionTest = lazy(() =>
     default: mod.ContentExtractionTest,
   }))
 )
+const UnsupportedBrowserPage = lazy(() =>
+  import('@/pages/unsupported-browser/UnsupportedBrowserPage').then((mod) => ({
+    default: mod.UnsupportedBrowserPage,
+  }))
+)
+const OriginTrialSetupPage = lazy(() =>
+  import('@/pages/setup/OriginTrialSetupPage').then((mod) => ({
+    default: mod.OriginTrialSetupPage,
+  }))
+)
 const PrivacyPolicyPage = lazy(() =>
   import('@/pages/privacy/PrivacyPolicyPage').then((mod) => ({
     default: mod.PrivacyPolicyPage,
@@ -62,6 +72,23 @@ export const appRouter = createBrowserRouter(
         element={
           <Suspense fallback={RouteFallback}>
             <PreferencesPage />
+          </Suspense>
+        }
+      />
+      {/* Browser Compatibility */}
+      <Route
+        path="unsupported-browser"
+        element={
+          <Suspense fallback={RouteFallback}>
+            <UnsupportedBrowserPage />
+          </Suspense>
+        }
+      />
+      <Route
+        path="setup/origin-trial"
+        element={
+          <Suspense fallback={RouteFallback}>
+            <OriginTrialSetupPage />
           </Suspense>
         }
       />

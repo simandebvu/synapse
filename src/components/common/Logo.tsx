@@ -33,9 +33,6 @@ export const Logo = ({ collapsed = false }: LogoProps) => {
           <span className="block font-display text-xl font-semibold tracking-tight text-neutral-900 transition dark:text-neutral-100">
             Synapse
           </span>
-          <span className="block text-xs font-medium uppercase tracking-[0.18em] text-synapse-600 dark:text-synapse-300">
-            Workspace
-          </span>
         </div>
       ) : null}
     </div>

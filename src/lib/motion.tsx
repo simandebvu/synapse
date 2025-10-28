@@ -1,3 +1,4 @@
+/* eslint-disable react-refresh/only-export-components */
 import {
   createElement,
   forwardRef,
@@ -28,28 +29,37 @@ type MotionProps<T> = HTMLAttributes<T> & {
   style?: CSSProperties
 }
 
+const resolveVariant = (
+  value: VariantStyles | string | undefined,
+  variants?: Variants,
+): VariantStyles | undefined => {
+  if (!value) return undefined
+  if (typeof value === 'string') {
+    return variants?.[value]
+  }
+  return value
+}
+
 const createMotionComponent = <T extends HTMLElement>(element: keyof JSX.IntrinsicElements) => {
   const MotionComponent = forwardRef<T, MotionProps<T>>(
     (
       { initial, animate, whileHover, transition, variants, style, onMouseEnter, onMouseLeave, ...rest },
       ref,
     ) => {
-      const resolveStyle = (value?: VariantStyles | string): VariantStyles | undefined => {
-        if (!value) return undefined
-        if (typeof value === 'string') {
-          return variants?.[value]
-        }
-        return value
-      }
-
-      const resolvedInitial = resolveStyle(initial)
-      const resolvedAnimate = resolveStyle(animate)
+      const resolvedInitial = useMemo(
+        () => resolveVariant(initial, variants),
+        [initial, variants],
+      )
+      const resolvedAnimate = useMemo(
+        () => resolveVariant(animate, variants),
+        [animate, variants],
+      )
       const baseMotionStyle = resolvedInitial ?? resolvedAnimate
 
-      const [currentStyle, setCurrentStyle] = useState<CSSProperties>({
+      const [currentStyle, setCurrentStyle] = useState<CSSProperties>(() => ({
         ...(style ?? {}),
         ...(baseMotionStyle ?? {}),
-      })
+      }))
 
       useEffect(() => {
         if (!resolvedAnimate) return
@@ -60,7 +70,15 @@ const createMotionComponent = <T extends HTMLElement>(element: keyof JSX.Intrins
           }))
         })
         return () => cancelAnimationFrame(raf)
-      }, [JSON.stringify(resolvedAnimate)])
+      }, [resolvedAnimate])
+
+      useEffect(() => {
+        if (!resolvedInitial) return
+        setCurrentStyle((prev) => ({
+          ...prev,
+          ...resolvedInitial,
+        }))
+      }, [resolvedInitial])
 
       useEffect(() => {
         if (!style) return

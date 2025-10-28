@@ -210,10 +210,12 @@ export const FormatSection = ({
               </div>
             </div>
           ) : content ? (
-            <div className="rounded-xl border border-neutral-200 bg-neutral-50 p-4 dark:border-neutral-700 dark:bg-neutral-900">
-              <div className="prose prose-sm max-w-none prose-headings:font-display prose-headings:text-neutral-900 prose-p:text-neutral-700 prose-li:text-neutral-700 dark:prose-headings:text-neutral-100 dark:prose-p:text-neutral-300 dark:prose-li:text-neutral-300">
-                <div className="whitespace-pre-wrap break-words font-sans text-sm leading-relaxed text-neutral-900 dark:text-neutral-100">
-                  {content}
+            <div className="rounded-xl border border-neutral-200 bg-neutral-50 p-4 shadow-inner dark:border-neutral-700 dark:bg-neutral-900">
+              <div className="max-h-80 overflow-y-auto pr-1 [&::-webkit-scrollbar]:h-1.5 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-neutral-300 hover:[&::-webkit-scrollbar-thumb]:bg-neutral-400 dark:[&::-webkit-scrollbar-thumb]:bg-neutral-600 dark:hover:[&::-webkit-scrollbar-thumb]:bg-neutral-500">
+                <div className="prose prose-sm max-w-none prose-headings:font-display prose-headings:text-neutral-900 prose-p:text-neutral-700 prose-li:text-neutral-700 dark:prose-headings:text-neutral-100 dark:prose-p:text-neutral-300 dark:prose-li:text-neutral-300">
+                  <div className="whitespace-pre-wrap break-words font-sans text-sm leading-relaxed text-neutral-900 dark:text-neutral-100">
+                    {content}
+                  </div>
                 </div>
               </div>
             </div>

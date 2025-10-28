@@ -17,7 +17,7 @@ export const RouteErrorBoundary = () => {
           </p>
           <Link
             to="/"
-            className="mx-auto inline-flex items-center justify-center rounded-xl bg-primary-600 px-5 py-3 text-sm font-semibold text-white shadow-soft transition hover:bg-primary-700"
+            className="mx-auto inline-flex items-center justify-center rounded-xl bg-synapse-600 px-5 py-3 text-sm font-semibold text-white shadow-brand transition hover:bg-synapse-700"
           >
             Back to workspace
           </Link>

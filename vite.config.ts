@@ -32,6 +32,7 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': resolvePath('./src'),
+      'framer-motion': resolvePath('./src/lib/motion.tsx'),
     },
   },
   server: {

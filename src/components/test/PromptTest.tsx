@@ -214,130 +214,6 @@ export const PromptTest = () => {
     }
   }, [addLog])
 
-  const ensureImageService = useCallback(async () => {
-    if (!imageServiceRef.current) {
-      imageServiceRef.current = new ImageAnalysisService({
-        defaultReadingLevel: imageReadingLevel,
-      })
-    }
-
-    try {
-      await imageServiceRef.current.initialize()
-      return imageServiceRef.current
-    } catch (error) {
-      if (imageServiceRef.current) {
-        imageServiceRef.current.destroy()
-        imageServiceRef.current = null
-      }
-      throw error
-    }
-  }, [imageReadingLevel])
-
-  const handleImageFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
-    const files = event.target.files
-    if (!files || files.length === 0) {
-      return
-    }
-
-    const existingCount = analysisImages.length
-    const availableSlots = Math.max(0, MAX_IMAGE_UPLOADS - existingCount)
-    if (availableSlots === 0) {
-      setImageError(`Maximum of ${MAX_IMAGE_UPLOADS} images reached.`)
-      event.target.value = ''
-      return
-    }
-
-    const selectedFiles = Array.from(files).slice(0, availableSlots)
-
-    if (files.length > availableSlots) {
-      addLog(
-        `⚠️ Only ${availableSlots} image${availableSlots === 1 ? '' : 's'} added (max ${MAX_IMAGE_UPLOADS}).`
-      )
-    }
-
-    try {
-      const newInputs = await Promise.all(
-        selectedFiles.map(async (file, index) => ({
-          id: `${Date.now()}-${existingCount + index + 1}-${file.name}`,
-          data: await readFileAsDataUrl(file),
-          binary: file,
-          mimeType: file.type || undefined,
-          description: '',
-          filename: file.name,
-        }))
-      )
-
-      setAnalysisImages((prev) => [...prev, ...newInputs])
-      setImageAnalysis(null)
-      setImageError(null)
-    } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to load image.'
-      setImageError(message)
-    } finally {
-      event.target.value = ''
-    }
-  }
-
-  const handleRemoveImage = (id: string) => {
-    setAnalysisImages((prev) => prev.filter((image) => image.id !== id))
-    setImageAnalysis(null)
-  }
-
-  const handleResetImageAnalysis = () => {
-    if (imageServiceRef.current) {
-      imageServiceRef.current.destroy()
-      imageServiceRef.current = null
-    }
-
-    setAnalysisImages([])
-    setImageAnalysis(null)
-    setImageError(null)
-    setIsImageAnalyzing(false)
-    if (imageFileInputRef.current) {
-      imageFileInputRef.current.value = ''
-    }
-    addLog('Image analysis session reset')
-  }
-
-  const handleToggleFocusHint = (key: string) => {
-    setFocusHints((prev) =>
-      prev.includes(key) ? prev.filter((hint) => hint !== key) : [...prev, key]
-    )
-  }
-
-  const handleAnalyzeImages = async () => {
-    if (analysisImages.length === 0) {
-      setImageError('Add at least one image to analyze.')
-      return
-    }
-
-    try {
-      setIsImageAnalyzing(true)
-      setImageError(null)
-      addLog(
-        `Analyzing ${analysisImages.length} image${analysisImages.length === 1 ? '' : 's'} at ${imageReadingLevel} reading level.`
-      )
-
-      const service = await ensureImageService()
-      const batch = await service.analyze(analysisImages, {
-        readingLevel: imageReadingLevel,
-        additionalContext: imageContext.trim() || undefined,
-        focusHints: focusHints.length > 0 ? focusHints : undefined,
-      })
-
-      setImageAnalysis(batch)
-      addLog(
-        `✓ Image analysis complete (${batch.totalImages} image${batch.totalImages === 1 ? '' : 's'} in ${batch.processingTimeMs ?? 0}ms)`
-      )
-    } catch (err) {
-      const message = err instanceof Error ? err.message : 'Image analysis failed.'
-      setImageError(message)
-      addLog(`✗ Image analysis failed: ${message}`)
-    } finally {
-      setIsImageAnalyzing(false)
-    }
-  }
-
   // Cleanup on unmount
   useEffect(() => {
     return () => {
@@ -353,6 +229,132 @@ export const PromptTest = () => {
       }
     }
   }, [])
+
+  const ensureImageService = () => {
+    if (!imageServiceRef.current) {
+      imageServiceRef.current = new ImageAnalysisService({
+        defaultReadingLevel: 'adult',
+        promptConfig: {
+          enableRetry: true,
+          enableValidation: true,
+        },
+      })
+    }
+    return imageServiceRef.current
+  }
+
+  const handleImageFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
+    const files = event.target.files
+    if (!files || files.length === 0) {
+      return
+    }
+
+    const availableSlots = MAX_IMAGE_UPLOADS - analysisImages.length
+    if (availableSlots <= 0) {
+      setImageError(`You can analyze up to ${MAX_IMAGE_UPLOADS} images at once.`)
+      event.target.value = ''
+      return
+    }
+
+    const selectedFiles = Array.from(files).slice(0, availableSlots)
+    const processed: PromptImageInput[] = []
+    const errors: string[] = []
+
+    for (const file of selectedFiles) {
+      try {
+        const dataUrl = await readFileAsDataUrl(file)
+        processed.push({
+          id: createAnalysisImageId(),
+          data: dataUrl,
+          binary: file,
+          mimeType: file.type || undefined,
+          filename: file.name,
+        })
+      } catch (err) {
+        const message = err instanceof Error ? err.message : 'Unable to read image file.'
+        errors.push(`${file.name}: ${message}`)
+      }
+    }
+
+    if (processed.length > 0) {
+      const totalAfter = analysisImages.length + processed.length
+      setAnalysisImages((prev) => [...prev, ...processed])
+      setImageAnalysis(null)
+      addLog(
+        `Added ${processed.length} image${processed.length === 1 ? '' : 's'} for analysis (total: ${totalAfter}).`
+      )
+    }
+
+    const overflowMessage =
+      files.length > selectedFiles.length
+        ? `Only the first ${selectedFiles.length} image${selectedFiles.length === 1 ? '' : 's'} were added (limit ${MAX_IMAGE_UPLOADS}).`
+        : null
+    const messages = [...errors]
+    if (overflowMessage) {
+      messages.push(overflowMessage)
+    }
+    setImageError(messages.length > 0 ? messages.join('\n') : null)
+
+    event.target.value = ''
+  }
+
+  const handleRemoveImage = (id: string) => {
+    setAnalysisImages((prev) => prev.filter((image) => image.id !== id))
+    setImageAnalysis(null)
+  }
+
+  const handleToggleFocusHint = (hint: string) => {
+    setFocusHints((prev) => {
+      if (prev.includes(hint)) {
+        return prev.filter((item) => item !== hint)
+      }
+      return [...prev, hint]
+    })
+  }
+
+  const handleResetImageAnalysis = () => {
+    setAnalysisImages([])
+    setImageAnalysis(null)
+    setImageError(null)
+    if (imageFileInputRef.current) {
+      imageFileInputRef.current.value = ''
+    }
+    addLog('Image analysis state reset')
+  }
+
+  const handleAnalyzeImages = async () => {
+    if (analysisImages.length === 0) {
+      setImageError('Add at least one image to analyze.')
+      return
+    }
+
+    try {
+      setIsImageAnalyzing(true)
+      setImageError(null)
+
+      addLog(
+        `Analyzing ${analysisImages.length} image${analysisImages.length === 1 ? '' : 's'} · reading level ${imageReadingLevel}`
+      )
+
+      const service = ensureImageService()
+      const result = await service.analyze(analysisImages, {
+        readingLevel: imageReadingLevel,
+        additionalContext: imageContext.trim() || undefined,
+        focusHints: focusHints.length > 0 ? focusHints : undefined,
+      })
+
+      setImageAnalysis(result)
+      addLog(
+        `✓ Image analysis complete (${result.totalImages} image${result.totalImages === 1 ? '' : 's'} processed in ${result.processingTimeMs ?? 0} ms)`
+      )
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Unknown error'
+      setImageError(message)
+      addLog(`✗ Image analysis failed: ${message}`)
+    } finally {
+      setIsImageAnalyzing(false)
+    }
+  }
 
   // Handle Enter key to send
   const handleKeyPress = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -992,6 +994,13 @@ const FOCUS_HINT_OPTIONS = [
   { key: 'chart-insight', label: 'Charts & Diagrams' },
   { key: 'tone-match', label: 'Match Reading Level Tone' },
 ]
+
+const createAnalysisImageId = () => {
+  if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) {
+    return crypto.randomUUID()
+  }
+  return `analysis-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
+}
 
 const readFileAsDataUrl = (file: File): Promise<string> =>
   new Promise((resolve, reject) => {

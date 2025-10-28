@@ -515,6 +515,18 @@ declare global {
    */
   const Summarizer: { availability: () => Promise<AICapabilityAvailability> } | undefined
 
+  /**
+   * The global Writer API factory (Chrome 137+)
+   * @see https://developer.chrome.com/docs/ai/writer-api
+   */
+  const Writer: { availability: () => Promise<AICapabilityAvailability> } | undefined
+
+  /**
+   * The global Proofreader API factory (Chrome 137+)
+   * @see https://developer.chrome.com/docs/ai/proofreader-api
+   */
+  const Proofreader: { availability: () => Promise<AICapabilityAvailability> } | undefined
+
   interface Window {
     /**
      * Legacy window.ai namespace - may be deprecated in future versions
@@ -732,6 +744,158 @@ export interface FormatPreset {
 }
 
 export type FormatCombination = FormatType[]
+
+// Writing Tools Types
+
+/**
+ * Available writing assistance tools
+ */
+export type WritingTool = 'proofread' | 'tone-adjust' | 'summarize' | 'expand' | 'key-points' | 'suggestions'
+
+/**
+ * Available tone options for tone adjustment
+ */
+export type ToneOption = 'professional' | 'casual' | 'friendly' | 'confident'
+
+/**
+ * Configuration for a writing tool
+ */
+export interface WritingToolConfig {
+  /** The tool identifier */
+  tool: WritingTool
+  /** Display label for the tool */
+  label: string
+  /** Description of what the tool does */
+  description: string
+  /** Icon identifier for the tool */
+  icon: string
+  /** Whether this tool supports tone options */
+  supportsToneOptions: boolean
+  /** Whether this tool supports preview mode */
+  supportsPreview: boolean
+  /** Estimated processing time */
+  estimatedTime?: string
+}
+
+/**
+ * A single proofreading change
+ */
+export interface ProofreadChange {
+  /** Type of error detected */
+  type: 'spelling' | 'grammar' | 'punctuation' | 'style'
+  /** Original text */
+  original: string
+  /** Suggested correction */
+  suggestion: string
+  /** Position in the original text */
+  position: { start: number; end: number }
+  /** Explanation of the change */
+  explanation: string
+}
+
+/**
+ * Result from proofreading operation
+ */
+export interface ProofreadResult {
+  /** Original input text */
+  original: string
+  /** Corrected text */
+  corrected: string
+  /** List of changes made */
+  changes: ProofreadChange[]
+  /** Statistics about the proofreading */
+  statistics: {
+    errorsFound: number
+    wordsChanged: number
+    suggestionsApplied: number
+  }
+}
+
+/**
+ * Difference between original and adjusted text
+ */
+export interface TextDifference {
+  /** Type of difference */
+  type: 'addition' | 'removal' | 'modification'
+  /** Original text (if modified or removed) */
+  original?: string
+  /** New text (if modified or added) */
+  modified?: string
+  /** Position in text */
+  position: { start: number; end: number }
+}
+
+/**
+ * Result from tone adjustment operation
+ */
+export interface ToneAdjustResult {
+  /** Original input text */
+  original: string
+  /** Text with adjusted tone */
+  adjusted: string
+  /** Applied tone */
+  tone: ToneOption
+  /** Differences between original and adjusted */
+  differences: TextDifference[]
+}
+
+/**
+ * Result from text expansion operation
+ */
+export interface ExpandResult {
+  /** Original input text */
+  original: string
+  /** Expanded text */
+  expanded: string
+  /** New content that was added */
+  addedContent: string[]
+  /** Ratio of expansion (expanded length / original length) */
+  expansionRatio: number
+}
+
+/**
+ * Key point extracted from text
+ */
+export interface KeyPoint {
+  /** The key point or main idea */
+  point: string
+  /** Importance level */
+  importance: 'primary' | 'secondary' | 'supporting'
+}
+
+/**
+ * Writing improvement suggestion
+ */
+export interface WritingSuggestion {
+  /** Category of the suggestion */
+  category: 'structure' | 'clarity' | 'engagement' | 'conciseness' | 'tone'
+  /** Description of the issue */
+  issue: string
+  /** Suggested improvement */
+  suggestion: string
+  /** Optional example of the improvement */
+  example?: string
+  /** Priority level */
+  priority: 'high' | 'medium' | 'low'
+}
+
+/**
+ * Configuration for tone options
+ */
+export interface ToneOptionConfig {
+  /** The tone identifier */
+  tone: ToneOption
+  /** Display label */
+  label: string
+  /** Description of the tone */
+  description: string
+  /** Example text showing the tone */
+  example: string
+  /** Mapping to Rewriter API tone (if applicable) */
+  rewriterTone?: AIRewriterTone
+  /** Additional context for the Rewriter/Prompt API */
+  context?: string
+}
 
 // Error Types
 

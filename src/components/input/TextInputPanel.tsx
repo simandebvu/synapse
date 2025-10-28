@@ -11,19 +11,27 @@ import type { FormatType } from '@/lib/chrome-ai/types'
 
 interface TextInputPanelProps {
   onProcessingComplete?: (result: string, originalText: string) => void
-  onMultiFormatComplete?: (results: Record<FormatType, string>) => void
+  onMultiFormatComplete?: (
+    results: Partial<Record<FormatType, string>>,
+    originalText: string
+  ) => void
   onStreamingUpdate?: (format: FormatType, content: string, isComplete: boolean) => void
   onProcessingError?: (error: Error) => void
   initialText?: string
   selectedFormats?: FormatType[]
+  onInputStateChange?: (hasText: boolean) => void
+  onProcessingStart?: () => void
 }
 
 export const TextInputPanel = ({
   onProcessingComplete,
+  onMultiFormatComplete,
   onStreamingUpdate,
   onProcessingError,
   initialText = '',
   selectedFormats: propSelectedFormats,
+  onInputStateChange,
+  onProcessingStart,
 }: TextInputPanelProps) => {
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const [showClearConfirm, setShowClearConfirm] = useState(false)
@@ -71,6 +79,10 @@ export const TextInputPanel = ({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialText])
+
+  useEffect(() => {
+    onInputStateChange?.(text.trim().length > 0)
+  }, [text, onInputStateChange])
 
   // Format transform hook - auto-initialize with reading level
   const formatTransform = useFormatTransform(true, {
@@ -174,6 +186,7 @@ export const TextInputPanel = ({
 
       // Start transformation
       setStatus('processing')
+      onProcessingStart?.()
 
       if (selectedFormats.length === 1) {
         // Single format - use legacy callback (non-streaming for simplicity)
@@ -189,11 +202,16 @@ export const TextInputPanel = ({
         setStatus('success')
         onProcessingComplete?.(result, originalTextSnapshot)
       } else {
+        const aggregatedResults: Partial<Record<FormatType, string>> = {}
+
         // Multiple formats - use streaming for better UX
         await formatTransform.transformToMultipleFormatsStreaming(
           text,
           selectedFormats,
           (format, content, isComplete) => {
+            if (isComplete) {
+              aggregatedResults[format] = content
+            }
             // Pass streaming updates to parent
             onStreamingUpdate?.(format, content, isComplete)
           },
@@ -204,6 +222,7 @@ export const TextInputPanel = ({
 
         // Success
         setStatus('success')
+        onMultiFormatComplete?.(aggregatedResults, originalTextSnapshot)
       }
 
       // Reset after a delay
@@ -271,33 +290,16 @@ export const TextInputPanel = ({
               />
             </svg>
             <div className="flex-1">
-              <p className="font-semibold text-orange-900">Chrome Prompt API Not Available</p>
+              <p className="font-semibold text-orange-900">Chrome built-in AI isn’t ready yet</p>
               <p className="mt-1 text-sm text-orange-800">
-                To use content restructuring, you need to enable Chrome's built-in AI:
+                Update Chrome and switch on its built-in AI features before running this workspace.
               </p>
               <ol className="mt-2 space-y-1 text-sm text-orange-800">
-                <li>1. Go to <code className="rounded bg-orange-100 px-1 py-0.5 font-mono text-xs">chrome://flags/#optimization-guide-on-device-model</code></li>
-                <li>2. Set it to <strong>Enabled BypassPerfRequirement</strong></li>
-                <li>3. Go to <code className="rounded bg-orange-100 px-1 py-0.5 font-mono text-xs">chrome://flags/#prompt-api-for-gemini-nano</code></li>
-                <li>4. Set it to <strong>Enabled</strong></li>
-                <li>5. Restart Chrome</li>
+                <li>1. Open Chrome settings and visit <strong>About Chrome</strong> to install the latest build.</li>
+                <li>2. In settings, search for <strong>Built-in AI</strong> (or Experimental AI features) and turn it on.</li>
+                <li>3. If you don’t see the toggle, try Chrome Dev/Canary or ask your administrator to enable it.</li>
+                <li>4. Restart Chrome completely, then reopen Synapse.</li>
               </ol>
-              <a
-                href="https://developer.chrome.com/docs/ai/get-started"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-orange-700 hover:text-orange-800 hover:underline"
-              >
-                View setup guide
-                <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"
-                  />
-                </svg>
-              </a>
             </div>
           </div>
         </div>
@@ -392,11 +394,7 @@ export const TextInputPanel = ({
             !formatTransform.isReady
           }
           className="flex items-center gap-2 rounded-xl bg-primary-600 px-6 py-3 text-sm font-semibold text-white shadow-soft transition hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-primary-600"
-          title={
-            !formatTransform.isReady
-              ? 'Prompt API is not ready. Please enable it in chrome://flags'
-              : undefined
-          }
+          title={!formatTransform.isReady ? 'Chrome built-in AI features need to finish initializing before you can process text.' : undefined}
         >
           <svg
             className="h-5 w-5"

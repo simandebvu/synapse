@@ -23,6 +23,14 @@ Synapse is a Vite + React + TypeScript application that turns complex content in
 - **Rewriter API**: Text simplification with reading level control, tone adjustment (formal/casual), length modification, and streaming support
 - **Translator API**: Multi-language translation (20+ languages) with automatic language detection and format preservation
 - **Prompt API**: Conversational AI with temperature control, system prompts, and streaming responses
+- **Writing Tools**: Comprehensive writing assistance powered by Prompt and Rewriter APIs:
+  - **Proofread**: Grammar, spelling, and punctuation correction with detailed change tracking
+  - **Tone Adjustment**: Transform text tone (professional, casual, friendly, confident)
+  - **Summarize**: Create concise summaries of long-form content
+  - **Expand**: Elaborate and add detail to brief text
+  - **Key Points**: Extract 3-7 main ideas with importance classification
+  - **Suggestions**: Get actionable writing improvement recommendations
+- **Future-Ready API Detection**: Graceful detection for upcoming Writer API (Chrome 137+) and Proofreader API (Chrome 137+)
 - **Service Layer**: Production-ready wrappers with error handling, retry logic, content validation, and sanitization
 
 ### UI Components
@@ -39,15 +47,25 @@ Synapse is a Vite + React + TypeScript application that turns complex content in
   - Extracts article metadata (title, author, reading time)
   - Content sanitization with DOMPurify
   - CORS-aware with helpful error messages
-- **Workspace Page**: Interactive text processing interface with real-time status indicators and three input modes (text/file/URL)
+- **Workspace Page**: Interactive text processing interface with real-time status indicators and four input modes:
+  - **Text Input**: Direct text entry with example content
+  - **File Upload**: Process TXT, PDF, and DOCX files
+  - **URL Extraction**: Extract article content from web pages
+  - **Writing Tools**: Six writing assistance tools with before/after preview
 - **Demos Hub**: Centralized testing interface for all Chrome AI APIs with feature descriptions and browser compatibility checks
 - **Status Indicators**: Visual feedback for API availability, processing state, and elapsed time tracking
 
 ### Developer Experience
 - **Comprehensive Error Handling**: Type-safe error guards for Rewriter, Translator, and Prompt APIs
-- **React Hooks**: `useRewriter`, `useTranslator`, `usePrompt`, `useTextInput`, `useFileUpload`, and `useContentExtraction` for state management
+- **React Hooks**: `useRewriter`, `useTranslator`, `usePrompt`, `useWritingTools`, `useTextInput`, `useFileUpload`, and `useContentExtraction` for state management
 - **Browser Compatibility**: Automatic detection and user-friendly warnings for unsupported browsers
-- **Capability Detection**: Runtime checks for API availability with graceful degradation
+- **Capability Detection**: Runtime checks for all 6 Chrome AI APIs with graceful degradation:
+  - Prompt API (Gemini Nano) - Chrome 130+
+  - Rewriter API - Chrome 130+
+  - Translator API - Chrome 130+
+  - Language Detector API - Chrome 130+
+  - Writer API - Chrome 137+ (experimental, future-ready)
+  - Proofreader API - Chrome 137+ (experimental, future-ready)
 - **File Processing**: Secure local PDF.js worker, content validation, and robust extraction pipeline
 
 ## Tooling & Architecture
@@ -74,12 +92,13 @@ src/
   config/          # Navigation and global settings
   constants/       # Example content and shared constants
   hooks/           # React hooks (useRewriter, useTranslator, usePrompt,
-                   # useTextInput, useFileUpload, useContentExtraction)
+                   # useWritingTools, useTextInput, useFileUpload, useContentExtraction)
   lib/
     chrome-ai/     # Chrome AI service wrappers and utilities
       errors/      # Type-safe error definitions and guards
-      services/    # RewriterService, TranslatorService, PromptService
+      services/    # RewriterService, TranslatorService, PromptService, WritingToolsService
       utils/       # Content chunking, validation, sanitization, retry logic
+      capabilities.ts  # Runtime API detection for all 6 Chrome AI APIs
     errors/        # Reporting + global handlers
     storage/       # Local storage namespace utilities
     utils/         # File processing (extraction, validation) and text utilities
@@ -165,6 +184,75 @@ const response = await prompt.prompt({
 })
 ```
 
+### Writing Tools Service
+```typescript
+import { WritingToolsService } from '@/lib/chrome-ai/services'
+
+const service = new WritingToolsService({
+  enableRetry: true,
+  enableValidation: true
+})
+await service.initialize()
+
+// Proofread: Fix grammar, spelling, and punctuation
+const proofreadResult = await service.proofread('Their are many erors here.')
+console.log(proofreadResult.corrected) // "There are many errors here."
+console.log(proofreadResult.statistics) // { errorsFound: 2, wordsChanged: 2, ... }
+
+// Adjust Tone: Transform text to match audience
+const adjusted = await service.adjustTone(
+  'Send me that report now!',
+  'professional'
+)
+console.log(adjusted.adjusted) // "I would appreciate receiving the report at your earliest convenience."
+
+// Summarize: Create concise summaries
+const summary = await service.summarize(longArticle)
+
+// Expand: Add detail and elaboration
+const expanded = await service.expand('AI is changing the world.')
+console.log(expanded.expanded) // Detailed, elaborated version
+
+// Extract Key Points: Identify main ideas (NEW!)
+const keyPoints = await service.extractKeyPoints(longArticle)
+keyPoints.forEach(kp => {
+  console.log(`[${kp.importance}] ${kp.point}`)
+})
+// Output:
+// [primary] Rising global temperatures causing ice cap melting
+// [secondary] Renewable energy offers sustainable solution
+
+// Get Writing Suggestions: Actionable feedback (NEW!)
+const suggestions = await service.getWritingSuggestions(draftText)
+suggestions.forEach(s => {
+  console.log(`[${s.category} - ${s.priority}]`)
+  console.log(`Issue: ${s.issue}`)
+  console.log(`Suggestion: ${s.suggestion}`)
+})
+
+service.destroy()
+```
+
+### Writing Tools Hook
+```typescript
+import { useWritingTools } from '@/hooks/useWritingTools'
+
+const writingTools = useWritingTools(true) // auto-initialize
+
+// Select a tool
+writingTools.selectTool('key-points')
+
+// Process text
+await writingTools.process(articleText)
+
+// Access results
+if (Array.isArray(writingTools.result)) {
+  writingTools.result.forEach(kp => {
+    console.log(kp.point) // KeyPoint objects
+  })
+}
+```
+
 ### File Upload Hook
 ```typescript
 import { useFileUpload } from '@/hooks/useFileUpload'
@@ -209,15 +297,62 @@ if (content) {
 clear()
 ```
 
+## Chrome AI API Detection
+
+Synapse includes intelligent capability detection for all Chrome AI APIs with graceful degradation:
+
+```typescript
+import {
+  detectChromeAiCapabilities,
+  detectChromeAiAvailabilityStatus
+} from '@/lib/chrome-ai/capabilities'
+
+// Quick synchronous check for API presence
+const capabilities = detectChromeAiCapabilities()
+console.log(capabilities)
+// {
+//   available: true,
+//   prompt: true,
+//   rewriter: true,
+//   translator: true,
+//   languageDetector: true,
+//   writer: false,      // Chrome 137+ required
+//   proofreader: false  // Chrome 137+ required
+// }
+
+// Detailed async check for API readiness
+const status = await detectChromeAiAvailabilityStatus()
+console.log(status)
+// {
+//   prompt: 'available',      // Ready to use
+//   rewriter: 'available',    // Ready to use
+//   translator: 'downloadable', // Model needs download
+//   languageDetector: 'available',
+//   writer: 'unavailable',    // Not supported yet
+//   proofreader: 'unavailable' // Not supported yet
+// }
+```
+
+### Future-Ready Design
+
+The system is designed to gracefully adopt new APIs as they become available:
+
+- **Current (Chrome 130-136)**: Writing tools use Prompt + Rewriter APIs
+- **Future (Chrome 137+)**: System will automatically detect Writer and Proofreader APIs
+- **No Breaking Changes**: Existing implementations continue to work
+- **Progressive Enhancement**: New APIs can be adopted without refactoring
+
 ## Browser Requirements
 
-- **Chrome Canary 137+** (or Dev channel)
+- **Chrome Canary 130+** (or Dev channel)
 - **Chrome AI flags enabled**: Navigate to `chrome://flags` and enable:
-  - `#optimization-guide-on-device-model`
-  - `#prompt-api-for-gemini-nano`
-  - `#translation-api`
-  - `#rewriter-api`
+  - `#optimization-guide-on-device-model` → "Enabled BypassPerfRequirement"
+  - `#prompt-api-for-gemini-nano` → "Enabled"
+  - `#translation-api` → "Enabled"
+  - `#rewriter-api` → "Enabled"
 - **AI model downloaded**: ~2GB download occurs automatically on first use
+- **Optional (Chrome 137+)**: For experimental Writer/Proofreader APIs:
+  - `#writer-api` → "Enabled"
 
 ## File Upload Configuration
 

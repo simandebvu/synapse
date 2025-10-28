@@ -51,3 +51,128 @@ body {
 #root {
   @apply flex min-h-screen flex-col;
 }
+
+.bg-grid-synapse {
+  background-image:
+    linear-gradient(to right, rgba(14, 165, 233, 0.12) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(14, 165, 233, 0.12) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+/* Dark theme overrides for common utility classes to ensure theme parity */
+[data-theme='dark'] .bg-white {
+  background-color: rgb(15 23 42 / var(--tw-bg-opacity, 1)) !important;
+}
+[data-theme='dark'] .bg-white\/90 {
+  background-color: rgb(15 23 42 / 0.9) !important;
+}
+[data-theme='dark'] .bg-white\/80 {
+  background-color: rgb(15 23 42 / 0.8) !important;
+}
+[data-theme='dark'] .bg-white\/70 {
+  background-color: rgb(15 23 42 / 0.7) !important;
+}
+[data-theme='dark'] .bg-white\/60 {
+  background-color: rgb(15 23 42 / 0.6) !important;
+}
+[data-theme='dark'] .bg-white\/50 {
+  background-color: rgb(15 23 42 / 0.5) !important;
+}
+[data-theme='dark'] .bg-neutral-50 {
+  background-color: rgb(15 23 42 / 0.9) !important;
+}
+[data-theme='dark'] .bg-neutral-100 {
+  background-color: rgb(15 23 42 / 0.85) !important;
+}
+[data-theme='dark'] .bg-neutral-200 {
+  background-color: rgb(15 23 42 / 0.7) !important;
+}
+[data-theme='dark'] .hover\:bg-white:hover,
+[data-theme='dark'] .hover\:bg-neutral-50:hover {
+  background-color: rgb(15 23 42 / 0.9) !important;
+}
+[data-theme='dark'] .hover\:bg-neutral-100:hover {
+  background-color: rgb(15 23 42 / 0.85) !important;
+}
+[data-theme='dark'] .hover\:bg-neutral-200:hover {
+  background-color: rgb(15 23 42 / 0.7) !important;
+}
+[data-theme='dark'] .border-neutral-100,
+[data-theme='dark'] .border-neutral-200 {
+  border-color: rgb(71 85 105 / var(--tw-border-opacity, 1)) !important;
+}
+[data-theme='dark'] .border-neutral-300 {
+  border-color: rgb(100 116 139 / var(--tw-border-opacity, 1)) !important;
+}
+[data-theme='dark'] .border-neutral-400 {
+  border-color: rgb(148 163 184 / var(--tw-border-opacity, 1)) !important;
+}
+[data-theme='dark'] .border-neutral-500 {
+  border-color: rgb(148 163 184 / 0.8) !important;
+}
+[data-theme='dark'] .border-neutral-600 {
+  border-color: rgb(148 163 184 / 0.7) !important;
+}
+[data-theme='dark'] .border-neutral-700 {
+  border-color: rgb(148 163 184 / 0.6) !important;
+}
+[data-theme='dark'] .border-neutral-800 {
+  border-color: rgb(148 163 184 / 0.5) !important;
+}
+[data-theme='dark'] .text-neutral-900 {
+  color: rgb(226 232 240) !important;
+}
+[data-theme='dark'] .text-neutral-800 {
+  color: rgb(203 213 225) !important;
+}
+[data-theme='dark'] .text-neutral-700 {
+  color: rgb(148 163 184) !important;
+}
+[data-theme='dark'] .text-neutral-600 {
+  color: rgb(148 163 184) !important;
+}
+[data-theme='dark'] .text-neutral-500 {
+  color: rgb(148 163 184 / 0.8) !important;
+}
+[data-theme='dark'] .text-neutral-400 {
+  color: rgb(148 163 184 / 0.7) !important;
+}
+[data-theme='dark'] .text-neutral-300 {
+  color: rgb(148 163 184 / 0.6) !important;
+}
+[data-theme='dark'] .text-neutral-200 {
+  color: rgb(148 163 184 / 0.5) !important;
+}
+[data-theme='dark'] .text-neutral-100 {
+  color: rgb(148 163 184 / 0.4) !important;
+}
+[data-theme='dark'] .text-neutral-50 {
+  color: rgb(148 163 184 / 0.35) !important;
+}
+[data-theme='dark'] .hover\:text-neutral-900:hover,
+[data-theme='dark'] .hover\:text-neutral-800:hover,
+[data-theme='dark'] .hover\:text-neutral-700:hover,
+[data-theme='dark'] .hover\:text-neutral-600:hover {
+  color: rgb(226 232 240) !important;
+}
+[data-theme='dark'] .text-primary-700,
+[data-theme='dark'] .text-primary-600 {
+  color: rgb(147 197 253) !important;
+}
+[data-theme='dark'] .shadow-soft {
+  box-shadow: 0 20px 40px -24px rgba(15, 23, 42, 0.75) !important;
+}
+[data-theme='dark'] .hover\:border-neutral-200:hover,
+[data-theme='dark'] .hover\:border-neutral-300:hover {
+  border-color: rgb(100 116 139 / var(--tw-border-opacity, 1)) !important;
+}
+[data-theme='dark'] .hover\:border-neutral-400:hover {
+  border-color: rgb(148 163 184 / var(--tw-border-opacity, 1)) !important;
+}
+[data-theme='dark'] .hover\:border-neutral-500:hover {
+  border-color: rgb(148 163 184 / 0.8) !important;
+}
+[data-theme='dark'] .hover\:border-neutral-600:hover,
+[data-theme='dark'] .hover\:border-neutral-700:hover {
+  border-color: rgb(148 163 184 / 0.6) !important;
+}

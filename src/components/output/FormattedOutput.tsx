@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback, useMemo } from 'react'
 import type { FormatType } from '@/lib/chrome-ai/types'
 import { FormatSection } from './FormatSection'
 import { getFormatLabels } from '@/constants/formats'
@@ -40,12 +40,10 @@ export const FormattedOutput = ({
   onCopy,
   onClear,
 }: FormattedOutputProps) => {
-  // Track expanded state for each format
   const [expandedFormats, setExpandedFormats] = useState<Set<FormatType>>(
-    new Set(formats.slice(0, 1)) // Expand first format by default
+    new Set(formats.slice(0, 1))
   )
 
-  // Expand all formats when results first load
   useEffect(() => {
     if (Object.keys(results).length > 0 && expandedFormats.size === 0) {
       setExpandedFormats(new Set(formats))
@@ -53,54 +51,98 @@ export const FormattedOutput = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [results])
 
-  const toggleFormat = (format: FormatType) => {
+  const toggleFormat = useCallback((format: FormatType) => {
     setExpandedFormats((prev) => {
-      const newSet = new Set(prev)
-      if (newSet.has(format)) {
-        newSet.delete(format)
+      const next = new Set(prev)
+      if (next.has(format)) {
+        next.delete(format)
       } else {
-        newSet.add(format)
+        next.add(format)
       }
-      return newSet
+      return next
     })
-  }
+  }, [])
 
-  const handleCopy = (format: FormatType) => {
-    const content = results[format]
-    if (content) {
-      onCopy?.(format, content)
-    }
-  }
+  const handleCopy = useCallback(
+    (format: FormatType) => {
+      const content = results[format]
+      if (content) {
+        onCopy?.(format, content)
+      }
+    },
+    [results, onCopy]
+  )
 
-  const expandAll = () => {
+  const expandAll = useCallback(() => {
     setExpandedFormats(new Set(formats))
-  }
+  }, [formats])
 
-  const collapseAll = () => {
+  const collapseAll = useCallback(() => {
     setExpandedFormats(new Set())
-  }
+  }, [])
 
-  const copyAll = async () => {
-    const allContent = formats.map((format) => {
-      const config = getFormatLabels([format])
-      return `### ${config}\n\n${results[format]}\n`
-    }).join('\n---\n\n')
+  const copyAll = useCallback(async () => {
+    if (formats.length === 0) {
+      return
+    }
+
+    const allContent = formats
+      .map((format) => {
+        const label = getFormatLabels([format])
+        return `### ${label}\n\n${results[format] ?? ''}\n`
+      })
+      .join('\n---\n\n')
 
     await navigator.clipboard.writeText(allContent)
-  }
+  }, [formats, results])
+
+  const toggleHandlers = useMemo(
+    () =>
+      new Map<FormatType, () => void>(
+        formats.map((format) => [format, () => toggleFormat(format)])
+      ),
+    [formats, toggleFormat]
+  )
+
+  const copyHandlers = useMemo(
+    () =>
+      new Map<FormatType, () => void>(
+        formats.map((format) => [format, () => handleCopy(format)])
+      ),
+    [formats, handleCopy]
+  )
 
   const allExpanded = expandedFormats.size === formats.length
   const allCollapsed = expandedFormats.size === 0
 
-  // Calculate progress
-  const completedCount = formats.filter((f) => !isLoading?.get(f)).length
-  const currentlyProcessing = formats.find((f) => isLoading?.get(f))
-  const isAnyLoading = formats.some((f) => isLoading?.get(f))
+  const progress = useMemo(() => {
+    const total = formats.length
+    const completed = formats.filter((format) => !isLoading?.get(format)).length
+    const active = formats.find((format) => isLoading?.get(format))
+    const isInProgress = formats.some((format) => isLoading?.get(format))
+    const percent = total > 0 ? (completed / total) * 100 : 0
+
+    return {
+      total,
+      completed,
+      active,
+      isInProgress,
+      percent,
+    }
+  }, [formats, isLoading])
+
+  const formatCountLabel = useMemo(() => {
+    const suffix = progress.total !== 1 ? 's' : ''
+    if (progress.isInProgress) {
+      return `${progress.completed} of ${progress.total} format${suffix} complete`
+    }
+    return `${progress.total} format${suffix} generated`
+  }, [progress])
 
   return (
     <div className="grid gap-6">
       {/* Progress indicator when streaming */}
-      {isAnyLoading && (
+      {progress.isInProgress && (
         <div className="rounded-xl border border-blue-200 bg-blue-50 p-4">
           <div className="flex items-start gap-3">
             <svg
@@ -124,18 +166,15 @@ export const FormattedOutput = ({
             </svg>
             <div className="flex-1">
               <p className="font-semibold text-blue-900">
-                Generating Formats ({completedCount}/{formats.length})
+                Generating Formats ({progress.completed}/{progress.total})
               </p>
               <p className="mt-1 text-sm text-blue-800">
-                {currentlyProcessing && `Currently processing: ${getFormatLabels([currentlyProcessing])}`}
+                {progress.active && `Currently processing: ${getFormatLabels([progress.active])}`}
               </p>
-              {/* Progress bar */}
               <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-blue-200">
                 <div
                   className="h-full bg-blue-600 transition-all duration-500"
-                  style={{
-                    width: `${(completedCount / formats.length) * 100}%`,
-                  }}
+                  style={{ width: `${progress.percent}%` }}
                 />
               </div>
             </div>
@@ -147,18 +186,13 @@ export const FormattedOutput = ({
       <div className="flex items-center justify-between">
         <div>
           <h3 className="font-display text-xl font-semibold text-neutral-900">
-            {isAnyLoading ? 'Generating Formats...' : 'Formatted Results'}
+            {progress.isInProgress ? 'Generating Formats...' : 'Formatted Results'}
           </h3>
-          <p className="mt-1 text-sm text-neutral-600">
-            {isAnyLoading
-              ? `${completedCount} of ${formats.length} format${formats.length !== 1 ? 's' : ''} complete`
-              : `${formats.length} format${formats.length !== 1 ? 's' : ''} generated`}
-          </p>
+          <p className="mt-1 text-sm text-neutral-600">{formatCountLabel}</p>
         </div>
 
         {/* Action buttons */}
         <div className="flex items-center gap-2">
-          {/* Expand/Collapse all */}
           {!allExpanded && (
             <button
               type="button"
@@ -201,7 +235,6 @@ export const FormattedOutput = ({
             </button>
           )}
 
-          {/* Copy all */}
           <button
             type="button"
             onClick={copyAll}
@@ -221,7 +254,6 @@ export const FormattedOutput = ({
             </span>
           </button>
 
-          {/* Clear */}
           {onClear && (
             <button
               type="button"
@@ -247,20 +279,24 @@ export const FormattedOutput = ({
 
       {/* Format sections */}
       <div className="grid gap-4">
-        {formats.map((format) => (
-          <FormatSection
-            key={format}
-            format={format}
-            content={results[format] || ''}
-            isLoading={isLoading?.get(format) ?? false}
-            isExpanded={expandedFormats.has(format)}
-            onToggle={() => toggleFormat(format)}
-            onCopy={() => handleCopy(format)}
-          />
-        ))}
+        {formats.map((format) => {
+          const onToggle = toggleHandlers.get(format) ?? (() => toggleFormat(format))
+          const onCopyFormat = copyHandlers.get(format) ?? (() => handleCopy(format))
+
+          return (
+            <FormatSection
+              key={format}
+              format={format}
+              content={results[format] ?? ''}
+              isLoading={isLoading?.get(format) ?? false}
+              isExpanded={expandedFormats.has(format)}
+              onToggle={onToggle}
+              onCopy={onCopyFormat}
+            />
+          )
+        })}
       </div>
 
-      {/* Info banner */}
       {formats.length > 1 && (
         <div className="rounded-xl border border-primary-200 bg-primary-50 p-4">
           <div className="flex items-start gap-3">
@@ -274,14 +310,13 @@ export const FormattedOutput = ({
                 strokeLinecap="round"
                 strokeLinejoin="round"
                 strokeWidth={2}
-                d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+                d="M13 16h-1v-4h-1m1-4h.01M12 2a10 10 0 100 20 10 10 0 000-20z"
               />
             </svg>
-            <div className="flex-1">
-              <p className="text-sm font-medium text-primary-900">Multiple formats generated</p>
+            <div>
+              <p className="font-semibold text-primary-900">Tip: Compare outputs</p>
               <p className="mt-1 text-sm text-primary-800">
-                Each format presents the same content in a different structure. Choose the one that
-                works best for your needs, or use "Copy all" to get everything.
+                Collapse completed formats to focus on the one you are currently refining. Copy or clear individual sections as you go.
               </p>
             </div>
           </div>

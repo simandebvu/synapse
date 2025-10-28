@@ -76,9 +76,9 @@ export const FormatPresetSelector = ({
               type="button"
               onClick={() => onSelectPreset(preset)}
               disabled={disabled}
-              className={`rounded-xl border px-4 py-3 text-left transition ${
+              className={`rounded-xl border px-4 py-3 text-left transition hc-surface ${
                 isSelected
-                  ? 'border-synapse-500 bg-synapse-50 shadow-soft'
+                  ? 'border-synapse-500 bg-synapse-50 shadow-soft hc-surface--active'
                   : 'border-neutral-200 hover:border-neutral-300 hover:bg-neutral-50'
               } ${disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}
               aria-pressed={isSelected}
@@ -87,7 +87,9 @@ export const FormatPresetSelector = ({
                 {/* Icon */}
                 <div className="mt-0.5 flex-shrink-0">
                   <svg
-                    className={`h-5 w-5 ${isSelected ? 'text-synapse-600' : 'text-neutral-500'}`}
+                    className={`h-5 w-5 ${
+                      isSelected ? 'text-synapse-600 hc-icon-accent' : 'text-neutral-500'
+                    }`}
                     fill="none"
                     viewBox="0 0 24 24"
                     stroke="currentColor"
@@ -100,7 +102,7 @@ export const FormatPresetSelector = ({
                   <div className="flex items-center gap-2">
                     <h4 className="text-sm font-semibold text-neutral-900">{preset.label}</h4>
                     {isSelected && (
-                      <span className="rounded-full bg-synapse-100 px-2 py-0.5 text-xs font-medium text-synapse-700">
+                      <span className="rounded-full bg-synapse-100 px-2 py-0.5 text-xs font-medium text-synapse-700 hc-chip hc-chip--fill">
                         Active
                       </span>
                     )}

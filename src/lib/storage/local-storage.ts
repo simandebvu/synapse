@@ -45,37 +45,64 @@ export const createLocalStorageNamespace = (namespace: string) => {
     return parsed ?? fallback ?? null
   }
 
-  const set = <T>(key: string, value: T) => {
-    if (!isBrowser()) return
+  const set = <T>(key: string, value: T): boolean => {
+    if (!isBrowser()) return false
     const serialized = safeStringify(value)
-    if (!serialized) return
+    if (!serialized) return false
 
-    window.localStorage.setItem(buildKey(key), serialized)
-    notify(key, value)
+    try {
+      window.localStorage.setItem(buildKey(key), serialized)
+      notify(key, value)
+      return true
+    } catch (error) {
+      // Handle QuotaExceededError and other storage errors
+      if (error instanceof Error && error.name === 'QuotaExceededError') {
+        console.error('[storage] localStorage quota exceeded', {
+          key: buildKey(key),
+          attemptedSize: serialized.length * 2, // UTF-16 bytes
+          namespace,
+        })
+      } else {
+        console.error('[storage] Failed to write to localStorage', error)
+      }
+      return false
+    }
   }
 
-  const remove = (key: string) => {
-    if (!isBrowser()) return
-    window.localStorage.removeItem(buildKey(key))
-    notify(key, null)
+  const remove = (key: string): boolean => {
+    if (!isBrowser()) return false
+    try {
+      window.localStorage.removeItem(buildKey(key))
+      notify(key, null)
+      return true
+    } catch (error) {
+      console.error('[storage] Failed to remove from localStorage', error)
+      return false
+    }
   }
 
-  const clear = () => {
-    if (!isBrowser()) return
+  const clear = (): boolean => {
+    if (!isBrowser()) return false
     const prefix = `${namespace}:`
     const keysToRemove: string[] = []
 
-    for (let index = 0; index < window.localStorage.length; index += 1) {
-      const key = window.localStorage.key(index)
-      if (key?.startsWith(prefix)) {
-        keysToRemove.push(key)
+    try {
+      for (let index = 0; index < window.localStorage.length; index += 1) {
+        const key = window.localStorage.key(index)
+        if (key?.startsWith(prefix)) {
+          keysToRemove.push(key)
+        }
       }
-    }
 
-    keysToRemove.forEach((fullKey) => {
-      window.localStorage.removeItem(fullKey)
-      notify(fullKey.replace(prefix, ''), null)
-    })
+      keysToRemove.forEach((fullKey) => {
+        window.localStorage.removeItem(fullKey)
+        notify(fullKey.replace(prefix, ''), null)
+      })
+      return true
+    } catch (error) {
+      console.error('[storage] Failed to clear localStorage', error)
+      return false
+    }
   }
 
   const subscribe = <T>(key: string, listener: Subscriber<T>) => {
@@ -88,6 +115,54 @@ export const createLocalStorageNamespace = (namespace: string) => {
     return () => subscribers.get(namespacedKey)?.delete(listener as Subscriber<unknown>)
   }
 
+  const getAllKeys = (): string[] => {
+    if (!isBrowser()) return []
+    const prefix = `${namespace}:`
+    const keys: string[] = []
+
+    for (let i = 0; i < window.localStorage.length; i++) {
+      const key = window.localStorage.key(i)
+      if (key?.startsWith(prefix)) {
+        keys.push(key.replace(prefix, ''))
+      }
+    }
+
+    return keys
+  }
+
+  const exportData = (): Record<string, unknown> => {
+    if (!isBrowser()) return {}
+    const prefix = `${namespace}:`
+    const data: Record<string, unknown> = {}
+
+    for (let i = 0; i < window.localStorage.length; i++) {
+      const key = window.localStorage.key(i)
+      if (key?.startsWith(prefix)) {
+        const shortKey = key.replace(prefix, '')
+        const value = window.localStorage.getItem(key)
+        data[shortKey] = safeParse(value)
+      }
+    }
+
+    return data
+  }
+
+  const getSize = (): number => {
+    if (!isBrowser()) return 0
+    let size = 0
+    const prefix = `${namespace}:`
+
+    for (let i = 0; i < window.localStorage.length; i++) {
+      const key = window.localStorage.key(i)
+      if (key?.startsWith(prefix)) {
+        const value = window.localStorage.getItem(key)
+        size += (key.length + (value?.length || 0)) * 2 // UTF-16 chars = 2 bytes each
+      }
+    }
+
+    return size
+  }
+
   return {
     namespace,
     get,
@@ -95,5 +170,8 @@ export const createLocalStorageNamespace = (namespace: string) => {
     remove,
     clear,
     subscribe,
+    getAllKeys,
+    exportData,
+    getSize,
   }
 }

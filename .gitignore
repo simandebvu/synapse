@@ -32,3 +32,8 @@ coverage/
 
 # Planning files
 .plans/
+.plans/*
+
+# Diagnostic files
+chrome-ai-diagnostics.md
+public/diagnostic.html

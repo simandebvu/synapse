@@ -16,8 +16,12 @@ import {
   DEFAULT_FAVORITE_LANGUAGE_CODES,
   findLanguageByCode,
 } from '@/constants/languages'
+import { createLocalStorageNamespace } from '@/lib/storage/local-storage'
 
-const FAVORITES_STORAGE_KEY = 'translator:favorites'
+// Create namespace for translator storage
+const translatorStorage = createLocalStorageNamespace('synapse.translator')
+const FAVORITES_KEY = 'favorites'
+const LEGACY_FAVORITES_STORAGE_KEY = 'translator:favorites'
 
 type AutoDetectTranslationResult = TranslationResult & {
   confidence: number
@@ -71,23 +75,38 @@ export const TranslatorTest = () => {
     }
 
     try {
-      const stored = window.localStorage.getItem(FAVORITES_STORAGE_KEY)
-      if (stored) {
-        const parsed = JSON.parse(stored)
-        if (Array.isArray(parsed)) {
-          const availableCodes = new Set(LANGUAGE_OPTIONS.map((language) => language.code))
-          const filtered = parsed.filter(
-            (code): code is AITranslatorLanguage =>
-              typeof code === 'string' && availableCodes.has(code)
-          )
+      // Try to load from new namespace location first
+      let stored = translatorStorage.get<AITranslatorLanguage[]>(FAVORITES_KEY)
 
-          if (filtered.length > 0) {
-            setFavoriteLanguages(filtered)
+      // Migration: if not found in new location, check legacy location
+      if (!stored) {
+        const legacyStored = window.localStorage.getItem(LEGACY_FAVORITES_STORAGE_KEY)
+        if (legacyStored) {
+          const parsed = JSON.parse(legacyStored)
+          if (Array.isArray(parsed)) {
+            stored = parsed as AITranslatorLanguage[]
+            // Migrate to new location
+            translatorStorage.set(FAVORITES_KEY, stored)
+            // Remove legacy key
+            window.localStorage.removeItem(LEGACY_FAVORITES_STORAGE_KEY)
+            console.log('[TranslatorTest] Migrated favorites from legacy storage')
           }
         }
       }
+
+      if (stored && Array.isArray(stored)) {
+        const availableCodes = new Set(LANGUAGE_OPTIONS.map((language) => language.code))
+        const filtered = stored.filter(
+          (code): code is AITranslatorLanguage =>
+            typeof code === 'string' && availableCodes.has(code)
+        )
+
+        if (filtered.length > 0) {
+          setFavoriteLanguages(filtered)
+        }
+      }
     } catch (storageError) {
-      console.warn('Unable to load favorite languages', storageError)
+      console.warn('[TranslatorTest] Unable to load favorite languages', storageError)
     }
   }, [])
 
@@ -97,9 +116,12 @@ export const TranslatorTest = () => {
     }
 
     try {
-      window.localStorage.setItem(FAVORITES_STORAGE_KEY, JSON.stringify(favoriteLanguages))
+      const success = translatorStorage.set(FAVORITES_KEY, favoriteLanguages)
+      if (!success) {
+        console.warn('[TranslatorTest] Failed to persist favorite languages (quota exceeded?)')
+      }
     } catch (storageError) {
-      console.warn('Unable to persist favorite languages', storageError)
+      console.warn('[TranslatorTest] Unable to persist favorite languages', storageError)
     }
   }, [favoriteLanguages])
 

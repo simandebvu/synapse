@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 export const NotFoundPage = () => {
   return (
     <div className="mx-auto flex max-w-lg flex-col items-center gap-6 text-center">
-      <span className="rounded-full bg-primary-100 px-4 py-1 text-xs font-semibold uppercase tracking-wide text-primary-700">
+      <span className="rounded-full bg-synapse-100 px-4 py-1 text-xs font-semibold uppercase tracking-wide text-synapse-700">
         404
       </span>
       <h1 className="font-display text-3xl font-semibold text-neutral-900">
@@ -15,7 +15,7 @@ export const NotFoundPage = () => {
       </p>
       <Link
         to="/"
-        className="inline-flex items-center justify-center rounded-xl bg-primary-600 px-5 py-3 text-sm font-semibold text-white shadow-soft transition hover:bg-primary-700"
+        className="inline-flex items-center justify-center rounded-xl bg-synapse-600 px-5 py-3 text-sm font-semibold text-white shadow-brand transition hover:bg-synapse-700"
       >
         Return to workspace
       </Link>

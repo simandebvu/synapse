@@ -150,6 +150,32 @@ export const URLInput = ({
         )}
       </div>
 
+      {/* Privacy Disclosure */}
+      <div className="rounded-xl border border-blue-200 bg-blue-50 p-4">
+        <div className="flex items-start gap-3">
+          <svg
+            className="mt-0.5 h-5 w-5 flex-shrink-0 text-blue-600"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={2}
+              d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+            />
+          </svg>
+          <div className="flex-1 text-sm text-blue-900">
+            <strong>Privacy Note:</strong> When you extract content from a URL,
+            your browser makes a direct request to that website. The target site
+            will see your IP address and a User-Agent identifying Synapse. No
+            data is sent to Synapse servers (we don't have any). All processing
+            happens locally on your device.
+          </div>
+        </div>
+      </div>
+
       <button
         type="submit"
         disabled={!isValid || isLoading}

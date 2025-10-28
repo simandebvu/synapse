@@ -11,6 +11,7 @@ export const PreferenceKey = {
   Theme: 'theme',
   FavoriteLanguages: 'favorite-languages',
   ShowComparison: 'show-comparison',
+  UseExternalPdfFonts: 'use-external-pdf-fonts',
 } as const
 
 export type PreferencesSchema = {
@@ -23,6 +24,7 @@ export type PreferencesSchema = {
   [PreferenceKey.Theme]: 'light' | 'dark' | 'system'
   [PreferenceKey.FavoriteLanguages]: string[]
   [PreferenceKey.ShowComparison]: boolean
+  [PreferenceKey.UseExternalPdfFonts]: boolean
 }
 
 export const preferencesStorage = createLocalStorageNamespace('synapse.preferences')
@@ -51,9 +53,11 @@ export const loadPreferences = () => ({
     ]) ?? ['en', 'es', 'fr', 'de', 'ja', 'zh-CN'],
   showComparison:
     preferencesStorage.get<boolean>(PreferenceKey.ShowComparison, false) ?? false,
+  useExternalPdfFonts:
+    preferencesStorage.get<boolean>(PreferenceKey.UseExternalPdfFonts, false) ?? false,
 })
 
-export const persistPreferences = (updates: Partial<PreferencesSchema>) => {
+export const persistPreferences = (updates: Partial<PreferencesSchema>): boolean => {
   const readingLevel = updates[PreferenceKey.ReadingLevel]
   const targetLanguage = updates[PreferenceKey.TargetLanguage]
   const outputFormat = updates[PreferenceKey.OutputFormat]
@@ -63,32 +67,40 @@ export const persistPreferences = (updates: Partial<PreferencesSchema>) => {
   const theme = updates[PreferenceKey.Theme]
   const favoriteLanguages = updates[PreferenceKey.FavoriteLanguages]
   const showComparison = updates[PreferenceKey.ShowComparison]
+  const useExternalPdfFonts = updates[PreferenceKey.UseExternalPdfFonts]
+
+  let allSucceeded = true
 
   if (typeof readingLevel === 'string') {
-    preferencesStorage.set(PreferenceKey.ReadingLevel, readingLevel)
+    allSucceeded = preferencesStorage.set(PreferenceKey.ReadingLevel, readingLevel) && allSucceeded
   }
   if (typeof targetLanguage === 'string') {
-    preferencesStorage.set(PreferenceKey.TargetLanguage, targetLanguage)
+    allSucceeded = preferencesStorage.set(PreferenceKey.TargetLanguage, targetLanguage) && allSucceeded
   }
   if (typeof outputFormat === 'string') {
-    preferencesStorage.set(PreferenceKey.OutputFormat, outputFormat)
+    allSucceeded = preferencesStorage.set(PreferenceKey.OutputFormat, outputFormat) && allSucceeded
   }
   if (typeof highContrast === 'boolean') {
-    preferencesStorage.set(PreferenceKey.HighContrast, highContrast)
+    allSucceeded = preferencesStorage.set(PreferenceKey.HighContrast, highContrast) && allSucceeded
   }
   if (Array.isArray(formatSelection)) {
-    preferencesStorage.set(PreferenceKey.FormatSelection, formatSelection)
+    allSucceeded = preferencesStorage.set(PreferenceKey.FormatSelection, formatSelection) && allSucceeded
   }
   if (formatPreset !== undefined) {
-    preferencesStorage.set(PreferenceKey.FormatPreset, formatPreset)
+    allSucceeded = preferencesStorage.set(PreferenceKey.FormatPreset, formatPreset) && allSucceeded
   }
   if (typeof theme === 'string') {
-    preferencesStorage.set(PreferenceKey.Theme, theme)
+    allSucceeded = preferencesStorage.set(PreferenceKey.Theme, theme) && allSucceeded
   }
   if (Array.isArray(favoriteLanguages)) {
-    preferencesStorage.set(PreferenceKey.FavoriteLanguages, favoriteLanguages)
+    allSucceeded = preferencesStorage.set(PreferenceKey.FavoriteLanguages, favoriteLanguages) && allSucceeded
   }
   if (typeof showComparison === 'boolean') {
-    preferencesStorage.set(PreferenceKey.ShowComparison, showComparison)
+    allSucceeded = preferencesStorage.set(PreferenceKey.ShowComparison, showComparison) && allSucceeded
   }
+  if (typeof useExternalPdfFonts === 'boolean') {
+    allSucceeded = preferencesStorage.set(PreferenceKey.UseExternalPdfFonts, useExternalPdfFonts) && allSucceeded
+  }
+
+  return allSucceeded
 }

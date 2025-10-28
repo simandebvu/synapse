@@ -21,7 +21,6 @@ export const UnsupportedBrowserPage = () => {
 
   const recommendations = getCompatibilityRecommendations()
   const isWrongBrowser = !browser.isChrome
-  const isOldVersion = browser.isChrome && !browser.meetsMinimumVersion
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-8">

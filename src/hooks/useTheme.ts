@@ -42,7 +42,7 @@ export const useTheme = () => {
   // Initial load + listen for system changes
   useEffect(() => {
     const prefs = loadPreferences()
-    const savedTheme = prefs.theme
+    const savedTheme = prefs.theme as ThemeSetting
 
     setThemeState(savedTheme)
     themeRef.current = savedTheme

@@ -14,7 +14,7 @@
     "test:ui": "vitest --ui",
     "test:run": "vitest run",
     "test:ci": "vitest run --reporter=verbose --bail=1",
-    "test:coverage": "vitest run --coverage"
+    "test:coverage": "vitest run --coverage",
     "analyze:bundle": "node scripts/analyze-bundle.mjs",
     "perf:chunking": "node --loader ./scripts/ts-esm-loader.mjs scripts/chunking-benchmark.ts"
   },

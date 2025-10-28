@@ -73,10 +73,8 @@ describe('AppLayout', () => {
 
   describe('Router Integration', () => {
     it('should render Outlet for nested routes', () => {
-      const { container } = render(<AppLayout />)
-      const main = screen.getByRole('main')
-      // Outlet is rendered as a child of main
-      expect(main).toBeInTheDocument()
+      render(<AppLayout />)
+      expect(screen.getByRole('main')).toBeInTheDocument()
     })
   })
 

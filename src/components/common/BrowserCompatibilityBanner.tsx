@@ -24,6 +24,18 @@ interface BrowserCompatibilityBannerProps {
    * Custom title for the banner
    */
   title?: string
+
+  /**
+   * Allow the banner to be dismissed
+   * @default true
+   */
+  dismissible?: boolean
+
+  /**
+   * localStorage key for persisting dismissed state
+   * @default 'browser-compatibility-banner-dismissed'
+   */
+  storageKey?: string
 }
 
 /**
@@ -34,15 +46,38 @@ export const BrowserCompatibilityBanner = ({
   compact = false,
   alwaysShow = false,
   title,
+  dismissible = true,
+  storageKey = 'browser-compatibility-banner-dismissed',
 }: BrowserCompatibilityBannerProps) => {
   const [browser, setBrowser] = useState<BrowserInfo | null>(null)
   const [isSupported, setIsSupported] = useState(false)
+  const [isDismissed, setIsDismissed] = useState(false)
 
   useEffect(() => {
     const browserInfo = detectBrowser()
     setBrowser(browserInfo)
     setIsSupported(isBrowserSupported())
-  }, [])
+
+    // Check if banner was previously dismissed
+    if (dismissible && typeof window !== 'undefined') {
+      const dismissed = localStorage.getItem(storageKey)
+      setIsDismissed(dismissed === 'true')
+    }
+  }, [dismissible, storageKey])
+
+  const handleDismiss = () => {
+    if (typeof window !== 'undefined') {
+      localStorage.setItem(storageKey, 'true')
+      setIsDismissed(true)
+    }
+  }
+
+  const handleRestore = () => {
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem(storageKey)
+      setIsDismissed(false)
+    }
+  }
 
   // Don't render until browser is detected
   if (!browser) {
@@ -54,10 +89,35 @@ export const BrowserCompatibilityBanner = ({
     return null
   }
 
+  // Show minimized restore button if dismissed
+  if (isDismissed && dismissible) {
+    return (
+      <div className="rounded-lg border border-yellow-300 bg-yellow-50 p-2">
+        <div className="flex items-center justify-between">
+          <span className="text-xs text-yellow-800">Browser compatibility notice hidden</span>
+          <button
+            onClick={handleRestore}
+            className="text-xs font-semibold text-yellow-900 hover:underline"
+          >
+            Show
+          </button>
+        </div>
+      </div>
+    )
+  }
+
   const recommendations = getCompatibilityRecommendations()
 
   if (compact) {
-    return <CompactBanner browser={browser} isSupported={isSupported} title={title} />
+    return (
+      <CompactBanner
+        browser={browser}
+        isSupported={isSupported}
+        title={title}
+        dismissible={dismissible}
+        onDismiss={handleDismiss}
+      />
+    )
   }
 
   return (
@@ -75,6 +135,27 @@ export const BrowserCompatibilityBanner = ({
               : 'Chrome AI APIs require specific browser configuration.'}
           </p>
         </div>
+        {dismissible && (
+          <button
+            onClick={handleDismiss}
+            className="rounded-lg p-1 text-yellow-600 hover:bg-yellow-100 hover:text-yellow-900"
+            aria-label="Dismiss banner"
+          >
+            <svg
+              className="h-5 w-5"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M6 18L18 6M6 6l12 12"
+              />
+            </svg>
+          </button>
+        )}
       </div>
 
       {/* Current Browser Info */}
@@ -119,10 +200,14 @@ const CompactBanner = ({
   browser,
   isSupported,
   title,
+  dismissible,
+  onDismiss,
 }: {
   browser: BrowserInfo
   isSupported: boolean
   title?: string
+  dismissible?: boolean
+  onDismiss?: () => void
 }) => {
   const [isExpanded, setIsExpanded] = useState(false)
 
@@ -138,12 +223,30 @@ const CompactBanner = ({
             <p className="text-xs text-yellow-700">{formatBrowserInfo(browser)}</p>
           </div>
         </div>
-        <button
-          onClick={() => setIsExpanded(!isExpanded)}
-          className="rounded-lg border border-yellow-400 bg-white px-3 py-1.5 text-xs font-semibold text-yellow-900 hover:bg-yellow-100"
-        >
-          {isExpanded ? 'Hide Details' : 'Show Details'}
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => setIsExpanded(!isExpanded)}
+            className="rounded-lg border border-yellow-400 bg-white px-3 py-1.5 text-xs font-semibold text-yellow-900 hover:bg-yellow-100"
+          >
+            {isExpanded ? 'Hide Details' : 'Show Details'}
+          </button>
+          {dismissible && onDismiss && (
+            <button
+              onClick={onDismiss}
+              className="rounded-lg p-1.5 text-yellow-600 hover:bg-yellow-100 hover:text-yellow-900"
+              aria-label="Dismiss banner"
+            >
+              <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M6 18L18 6M6 6l12 12"
+                />
+              </svg>
+            </button>
+          )}
+        </div>
       </div>
 
       {isExpanded && (

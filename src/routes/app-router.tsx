@@ -9,6 +9,8 @@ import { RewriterTestPage } from '@/pages/test/RewriterTestPage'
 import { TranslatorTestPage } from '@/pages/test/TranslatorTestPage'
 import { PromptTestPage } from '@/pages/test/PromptTestPage'
 import { ContentExtractionTest } from '@/pages/test/ContentExtractionTest'
+import { UnsupportedBrowserPage } from '@/pages/unsupported-browser/UnsupportedBrowserPage'
+import { OriginTrialSetupPage } from '@/pages/setup/OriginTrialSetupPage'
 import { RouteErrorBoundary } from '@/routes/route-error-boundary'
 
 export const appRouter = createBrowserRouter(
@@ -17,6 +19,9 @@ export const appRouter = createBrowserRouter(
       <Route index element={<HomePage />} />
       <Route path="workspace" element={<WorkspacePage />} />
       <Route path="preferences" element={<PreferencesPage />} />
+      {/* Browser Compatibility */}
+      <Route path="unsupported-browser" element={<UnsupportedBrowserPage />} />
+      <Route path="setup/origin-trial" element={<OriginTrialSetupPage />} />
       {/* Demos */}
       <Route path="demos" element={<DemosPage />} />
       <Route path="demos/rewriter" element={<RewriterTestPage />} />

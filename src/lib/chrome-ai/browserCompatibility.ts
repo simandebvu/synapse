@@ -28,7 +28,7 @@ export interface CompatibilityRequirements {
  * @see https://developer.chrome.com/docs/ai/built-in-apis
  */
 export const CHROME_AI_REQUIREMENTS: CompatibilityRequirements = {
-  minimumChromeVersion: 137,
+  minimumChromeVersion: 130,
   recommendedChannels: ['canary', 'dev'],
   requiredFlags: [
     {
@@ -55,6 +55,67 @@ export const CHROME_AI_REQUIREMENTS: CompatibilityRequirements = {
 }
 
 /**
+ * Compare two version numbers
+ * @param version - Version to check
+ * @param minVersion - Minimum required version
+ * @returns true if version meets or exceeds minVersion
+ */
+export const compareVersions = (version: number | null, minVersion: number): boolean => {
+  return version !== null && version >= minVersion
+}
+
+/**
+ * Detect Chrome channel from user agent
+ * Uses navigator.userAgentData when available for better accuracy
+ * Note: Chrome Canary/Dev often don't include channel info in user agent,
+ * so this detection is best-effort and may show 'unknown' for these channels
+ * @returns Channel name
+ */
+const detectChromeChannel = (): BrowserInfo['channel'] => {
+  // Try userAgentData API first (more reliable)
+  if ('userAgentData' in navigator && (navigator as any).userAgentData?.brands) {
+    const brands = (navigator as any).userAgentData.brands
+    for (const brand of brands) {
+      const brandName = brand.brand.toLowerCase()
+      if (brandName.includes('canary')) return 'canary'
+      if (brandName.includes('dev')) return 'dev'
+      if (brandName.includes('beta')) return 'beta'
+    }
+    // If we found Chrome but no special channel identifier
+    // Check if it's a high version number (likely Canary/Dev)
+    if (brands.some((b: any) => b.brand.toLowerCase().includes('chrome'))) {
+      const version = parseInt(navigator.userAgent.match(/Chrome\/(\d+)/)?.[1] || '0')
+      // If version is very high (140+), it's likely Canary/Dev, not stable
+      // But we can't be sure, so return 'unknown' to avoid false positives
+      return version >= 140 ? 'unknown' : 'stable'
+    }
+  }
+
+  // Fall back to user agent string parsing
+  const userAgent = navigator.userAgent
+  if (userAgent.includes('Chrome')) {
+    // Check for Edg (Edge) or other Chromium browsers first
+    if (userAgent.includes('Edg/') || userAgent.includes('Edge/')) {
+      return 'unknown'
+    }
+    if (userAgent.includes('Canary')) return 'canary'
+    if (userAgent.includes('Dev')) return 'dev'
+    if (userAgent.includes('Beta')) return 'beta'
+
+    // For newer Chrome versions, channel detection is unreliable
+    // Return 'unknown' to avoid false channel identification
+    const version = parseInt(userAgent.match(/Chrome\/(\d+)/)?.[1] || '0')
+    if (version >= 140) {
+      return 'unknown'
+    }
+
+    return 'stable'
+  }
+
+  return 'unknown'
+}
+
+/**
  * Detect browser information from user agent
  * @returns Browser information object
  */
@@ -73,27 +134,17 @@ export const detectBrowser = (): BrowserInfo => {
 
   const userAgent = navigator.userAgent
 
-  // Detect Chrome
+  // Detect Chrome (exclude Edge and other Chromium browsers)
+  const isEdge = userAgent.includes('Edg/') || userAgent.includes('Edge/')
   const chromeMatch = userAgent.match(/Chrome\/(\d+)/)
-  const isChrome = chromeMatch !== null
+  const isChrome = chromeMatch !== null && !isEdge
   const version = chromeMatch ? parseInt(chromeMatch[1]) : null
 
   // Detect channel
-  let channel: BrowserInfo['channel'] = 'unknown'
-  if (isChrome) {
-    if (userAgent.includes('(canary)')) {
-      channel = 'canary'
-    } else if (userAgent.includes('(dev)')) {
-      channel = 'dev'
-    } else if (userAgent.includes('(beta)')) {
-      channel = 'beta'
-    } else {
-      channel = 'stable'
-    }
-  }
+  const channel = isChrome ? detectChromeChannel() : 'unknown'
 
   // Check if meets requirements
-  const meetsMinimumVersion = version !== null && version >= CHROME_AI_REQUIREMENTS.minimumChromeVersion
+  const meetsMinimumVersion = compareVersions(version, CHROME_AI_REQUIREMENTS.minimumChromeVersion)
   const isSupported = isChrome && meetsMinimumVersion
 
   return {

@@ -143,10 +143,10 @@ export const FormattedOutput = ({
     <div className="grid gap-6">
       {/* Progress indicator when streaming */}
       {progress.isInProgress && (
-        <div className="rounded-xl border border-blue-200 bg-blue-50 p-4">
+        <div className="rounded-xl border border-blue-200 bg-blue-50 p-4 dark:border-blue-500/40 dark:bg-blue-500/10">
           <div className="flex items-start gap-3">
             <svg
-              className="mt-0.5 h-5 w-5 flex-shrink-0 animate-spin text-blue-600"
+              className="mt-0.5 h-5 w-5 flex-shrink-0 animate-spin text-blue-600 dark:text-blue-300"
               fill="none"
               viewBox="0 0 24 24"
             >
@@ -165,15 +165,15 @@ export const FormattedOutput = ({
               />
             </svg>
             <div className="flex-1">
-              <p className="font-semibold text-blue-900">
+              <p className="font-semibold text-blue-900 dark:text-blue-200">
                 Generating Formats ({progress.completed}/{progress.total})
               </p>
-              <p className="mt-1 text-sm text-blue-800">
+              <p className="mt-1 text-sm text-blue-800 dark:text-blue-200/80">
                 {progress.active && `Currently processing: ${getFormatLabels([progress.active])}`}
               </p>
-              <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-blue-200">
+              <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-blue-200 dark:bg-blue-500/30">
                 <div
-                  className="h-full bg-blue-600 transition-all duration-500"
+                  className="h-full bg-blue-600 transition-all duration-500 dark:bg-blue-400"
                   style={{ width: `${progress.percent}%` }}
                 />
               </div>
@@ -183,21 +183,21 @@ export const FormattedOutput = ({
       )}
 
       {/* Header with actions */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h3 className="font-display text-xl font-semibold text-neutral-900">
+          <h3 className="font-display text-xl font-semibold text-neutral-900 dark:text-neutral-100">
             {progress.isInProgress ? 'Generating Formats...' : 'Formatted Results'}
           </h3>
-          <p className="mt-1 text-sm text-neutral-600">{formatCountLabel}</p>
+          <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">{formatCountLabel}</p>
         </div>
 
         {/* Action buttons */}
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 sm:justify-end">
           {!allExpanded && (
             <button
               type="button"
               onClick={expandAll}
-              className="rounded-lg border border-neutral-300 px-3 py-2 text-sm font-medium text-neutral-700 transition hover:border-neutral-400 hover:bg-neutral-50"
+              className="rounded-lg border border-neutral-300 px-3 py-2 text-sm font-medium text-neutral-700 transition hover:border-neutral-400 hover:bg-neutral-50 dark:border-neutral-700 dark:text-neutral-200 dark:hover:border-neutral-500 dark:hover:bg-neutral-800"
               aria-label="Expand all sections"
             >
               <span className="flex items-center gap-1.5">
@@ -218,7 +218,7 @@ export const FormattedOutput = ({
             <button
               type="button"
               onClick={collapseAll}
-              className="rounded-lg border border-neutral-300 px-3 py-2 text-sm font-medium text-neutral-700 transition hover:border-neutral-400 hover:bg-neutral-50"
+              className="rounded-lg border border-neutral-300 px-3 py-2 text-sm font-medium text-neutral-700 transition hover:border-neutral-400 hover:bg-neutral-50 dark:border-neutral-700 dark:text-neutral-200 dark:hover:border-neutral-500 dark:hover:bg-neutral-800"
               aria-label="Collapse all sections"
             >
               <span className="flex items-center gap-1.5">
@@ -238,7 +238,7 @@ export const FormattedOutput = ({
           <button
             type="button"
             onClick={copyAll}
-            className="rounded-lg border border-primary-600 bg-white px-3 py-2 text-sm font-semibold text-primary-600 transition hover:bg-primary-50"
+            className="rounded-lg border border-primary-600 bg-white px-3 py-2 text-sm font-semibold text-primary-600 transition hover:bg-primary-50 dark:border-primary-500 dark:bg-neutral-900 dark:text-primary-200 dark:hover:bg-primary-500/10"
             aria-label="Copy all formats"
           >
             <span className="flex items-center gap-1.5">
@@ -258,7 +258,7 @@ export const FormattedOutput = ({
             <button
               type="button"
               onClick={onClear}
-              className="rounded-lg border border-neutral-300 px-3 py-2 text-sm font-medium text-neutral-700 transition hover:border-red-300 hover:bg-red-50 hover:text-red-700"
+              className="rounded-lg border border-neutral-300 px-3 py-2 text-sm font-medium text-neutral-700 transition hover:border-red-300 hover:bg-red-50 hover:text-red-700 dark:border-neutral-700 dark:text-neutral-200 dark:hover:border-red-500 dark:hover:bg-red-500/20 dark:hover:text-red-200"
               aria-label="Clear all results"
             >
               <span className="flex items-center gap-1.5">
@@ -298,10 +298,10 @@ export const FormattedOutput = ({
       </div>
 
       {formats.length > 1 && (
-        <div className="rounded-xl border border-primary-200 bg-primary-50 p-4">
+        <div className="rounded-xl border border-primary-200 bg-primary-50 p-4 dark:border-primary-400/40 dark:bg-primary-500/10">
           <div className="flex items-start gap-3">
             <svg
-              className="mt-0.5 h-5 w-5 flex-shrink-0 text-primary-600"
+              className="mt-0.5 h-5 w-5 flex-shrink-0 text-primary-600 dark:text-primary-300"
               fill="none"
               viewBox="0 0 24 24"
               stroke="currentColor"
@@ -314,8 +314,8 @@ export const FormattedOutput = ({
               />
             </svg>
             <div>
-              <p className="font-semibold text-primary-900">Tip: Compare outputs</p>
-              <p className="mt-1 text-sm text-primary-800">
+              <p className="font-semibold text-primary-900 dark:text-primary-100">Tip: Compare outputs</p>
+              <p className="mt-1 text-sm text-primary-800 dark:text-primary-100/80">
                 Collapse completed formats to focus on the one you are currently refining. Copy or clear individual sections as you go.
               </p>
             </div>

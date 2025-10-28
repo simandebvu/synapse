@@ -28,6 +28,16 @@ const ContentExtractionTest = lazy(() =>
     default: mod.ContentExtractionTest,
   }))
 )
+const PrivacyPolicyPage = lazy(() =>
+  import('@/pages/privacy/PrivacyPolicyPage').then((mod) => ({
+    default: mod.PrivacyPolicyPage,
+  }))
+)
+const DataManagementPage = lazy(() =>
+  import('@/pages/data/DataManagementPage').then((mod) => ({
+    default: mod.DataManagementPage,
+  }))
+)
 
 const RouteFallback = (
   <div className="flex min-h-[50vh] items-center justify-center text-sm text-neutral-500">
@@ -52,6 +62,23 @@ export const appRouter = createBrowserRouter(
         element={
           <Suspense fallback={RouteFallback}>
             <PreferencesPage />
+          </Suspense>
+        }
+      />
+      {/* Privacy & Data */}
+      <Route
+        path="privacy"
+        element={
+          <Suspense fallback={RouteFallback}>
+            <PrivacyPolicyPage />
+          </Suspense>
+        }
+      />
+      <Route
+        path="data"
+        element={
+          <Suspense fallback={RouteFallback}>
+            <DataManagementPage />
           </Suspense>
         }
       />

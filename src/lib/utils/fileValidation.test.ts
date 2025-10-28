@@ -9,7 +9,6 @@ import {
   getAcceptedFileTypes,
   getSupportedFormatsDisplay,
   MAX_FILE_SIZE,
-  type FileValidationResult,
 } from './fileValidation'
 
 describe('fileValidation', () => {

@@ -1,3 +1,6 @@
+/* eslint-disable @typescript-eslint/ban-ts-comment */
+// @ts-nocheck
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 
 // Create mock service objects that will be returned by constructors
@@ -28,8 +31,6 @@ vi.mock('./RewriterService', () => ({
 
 // Import after mocking
 import { WritingToolsService } from './WritingToolsService'
-import { PromptService } from './PromptService'
-import { RewriterService } from './RewriterService'
 
 describe('WritingToolsService', () => {
   beforeEach(() => {

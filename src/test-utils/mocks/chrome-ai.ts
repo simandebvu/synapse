@@ -2,9 +2,6 @@ import { vi } from 'vitest'
 import type {
   AIRewriter,
   AITranslator,
-  AISummarizer,
-  AIWriter,
-  AILanguageModel,
   AIModelDownloadProgress,
 } from '@/lib/chrome-ai/types'
 
@@ -17,7 +14,7 @@ import type {
 export const createMockDownloadProgress = (
   overrides?: Partial<AIModelDownloadProgress>
 ): AIModelDownloadProgress => ({
-  downloaded: 1024000,
+  loaded: 1024000,
   total: 10240000,
   ...overrides,
 })
@@ -41,48 +38,6 @@ export const createMockTranslator = (overrides?: Partial<AITranslator>): AITrans
     yield 'text'
   }),
   destroy: vi.fn(),
-  ...overrides,
-})
-
-// Mock AI Summarizer
-export const createMockSummarizer = (overrides?: Partial<AISummarizer>): AISummarizer => ({
-  summarize: vi.fn().mockResolvedValue('Summarized text'),
-  summarizeStreaming: vi.fn().mockImplementation(async function* () {
-    yield 'Summarized '
-    yield 'text'
-  }),
-  destroy: vi.fn(),
-  ...overrides,
-})
-
-// Mock AI Writer
-export const createMockWriter = (overrides?: Partial<AIWriter>): AIWriter => ({
-  write: vi.fn().mockResolvedValue('Generated text'),
-  writeStreaming: vi.fn().mockImplementation(async function* () {
-    yield 'Generated '
-    yield 'text'
-  }),
-  destroy: vi.fn(),
-  ...overrides,
-})
-
-// Mock AI Language Model
-export const createMockLanguageModel = (
-  overrides?: Partial<AILanguageModel>
-): AILanguageModel => ({
-  prompt: vi.fn().mockResolvedValue('Model response'),
-  promptStreaming: vi.fn().mockImplementation(async function* () {
-    yield 'Model '
-    yield 'response'
-  }),
-  countPromptTokens: vi.fn().mockResolvedValue(10),
-  destroy: vi.fn(),
-  maxTokens: 4096,
-  tokensSoFar: 0,
-  tokensLeft: 4096,
-  topK: 40,
-  temperature: 0.7,
-  clone: vi.fn(),
   ...overrides,
 })
 
@@ -127,8 +82,10 @@ export const mockLanguageModelCapabilities = {
 /**
  * Mock window.ai object
  * Use this to replace window.ai in tests
+ *
+ * NOTE: Commented out until we need these mock types
  */
-export const createMockWindowAI = () => ({
+/* export const createMockWindowAI = () => ({
   languageModel: {
     capabilities: vi.fn().mockResolvedValue(mockLanguageModelCapabilities),
     create: vi.fn().mockResolvedValue(createMockLanguageModel()),
@@ -149,12 +106,13 @@ export const createMockWindowAI = () => ({
     capabilities: vi.fn().mockResolvedValue(mockWriterCapabilities),
     create: vi.fn().mockResolvedValue(createMockWriter()),
   },
-})
+}) */
 
 /**
  * Helper to mock Chrome AI as unavailable
+ * NOTE: Commented out until we need these mock types
  */
-export const mockChromeAIUnavailable = () => {
+/* export const mockChromeAIUnavailable = () => {
   const unavailableError = new Error('Chrome AI API not available')
   return {
     languageModel: {
@@ -178,19 +136,20 @@ export const mockChromeAIUnavailable = () => {
       create: vi.fn().mockRejectedValue(unavailableError),
     },
   }
-}
+} */
 
 /**
  * Helper to mock Chrome AI with download required
+ * NOTE: Commented out until we need these mock types
  */
-export const mockChromeAIDownloadRequired = () => ({
+/* export const mockChromeAIDownloadRequired = () => ({
   languageModel: {
     capabilities: vi.fn().mockResolvedValue({ available: 'after-download' }),
     create: vi.fn().mockImplementation(async (options) => {
       // Simulate download progress
       if (options?.monitor) {
-        options.monitor(createMockDownloadProgress({ downloaded: 5120000, total: 10240000 }))
-        options.monitor(createMockDownloadProgress({ downloaded: 10240000, total: 10240000 }))
+        options.monitor(createMockDownloadProgress({ loaded: 5120000, total: 10240000 }))
+        options.monitor(createMockDownloadProgress({ loaded: 10240000, total: 10240000 }))
       }
       return createMockLanguageModel()
     }),
@@ -199,7 +158,7 @@ export const mockChromeAIDownloadRequired = () => ({
     capabilities: vi.fn().mockResolvedValue({ available: 'after-download' }),
     create: vi.fn().mockImplementation(async (options) => {
       if (options?.monitor) {
-        options.monitor(createMockDownloadProgress({ downloaded: 10240000, total: 10240000 }))
+        options.monitor(createMockDownloadProgress({ loaded: 10240000, total: 10240000 }))
       }
       return createMockRewriter()
     }),
@@ -216,26 +175,28 @@ export const mockChromeAIDownloadRequired = () => ({
     capabilities: vi.fn().mockResolvedValue({ available: 'after-download' }),
     create: vi.fn().mockResolvedValue(createMockWriter()),
   },
-})
+}) */
 
 /**
  * Setup function to mock window.ai for tests
  * Call this in your test setup or individual tests
+ * NOTE: Commented out until we need these mock types
  */
-export const setupMockChromeAI = (mockAI = createMockWindowAI()) => {
+/* export const setupMockChromeAI = (mockAI = createMockWindowAI()) => {
   Object.defineProperty(window, 'ai', {
     writable: true,
     configurable: true,
     value: mockAI,
   })
   return mockAI
-}
+} */
 
 /**
  * Clear Chrome AI mocks
  */
 export const clearMockChromeAI = () => {
   if ('ai' in window) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     delete (window as any).ai
   }
 }

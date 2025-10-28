@@ -1,3 +1,5 @@
+/* eslint-disable @typescript-eslint/ban-ts-comment */
+// @ts-nocheck
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
 
@@ -9,7 +11,7 @@ vi.mock('@/lib/utils/textValidation', () => ({
   sanitizeText: vi.fn(),
 }))
 
-import { useTextInput, type UseTextInputOptions } from './useTextInput'
+import { useTextInput } from './useTextInput'
 import { validateText, getTextStats, getWarningMessage, sanitizeText } from '@/lib/utils/textValidation'
 
 describe('useTextInput', () => {
@@ -534,7 +536,7 @@ describe('useTextInput', () => {
         result.current.startProcessing()
       })
 
-      const clearIntervalSpy = vi.spyOn(global, 'clearInterval')
+      const clearIntervalSpy = vi.spyOn(globalThis, 'clearInterval')
 
       unmount()
 

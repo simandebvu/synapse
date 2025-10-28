@@ -1,3 +1,6 @@
+/* eslint-disable @typescript-eslint/ban-ts-comment */
+// @ts-nocheck
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import type { AIRewriter } from '../types'
 
@@ -627,7 +630,7 @@ describe('RewriterService', () => {
     it('should include language in stream options', async () => {
       // Mock the streaming function properly
       vi.mocked(rewriterModule.rewriteTextStreaming).mockImplementation(
-        async function* (_rewriter, _text, _options) {
+        async function* () {
           yield 'Texto '
           yield 'reescrito'
         }

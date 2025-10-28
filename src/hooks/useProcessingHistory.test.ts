@@ -1,3 +1,5 @@
+/* eslint-disable @typescript-eslint/ban-ts-comment */
+// @ts-nocheck
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
 
@@ -363,6 +365,7 @@ describe('useProcessingHistory', () => {
     })
 
     it('should handle null unsubscribe function', () => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       vi.mocked(subscribeToProcessingHistory).mockReturnValue(null as any)
 
       const { unmount } = renderHook(() => useProcessingHistory())

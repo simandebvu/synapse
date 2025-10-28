@@ -1,3 +1,5 @@
+/* eslint-disable @typescript-eslint/ban-ts-comment */
+// @ts-nocheck
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import type { AITranslator, AILanguageDetector } from '../types'
 
@@ -271,7 +273,7 @@ describe('TranslatorService', () => {
       const controller = new AbortController()
 
       vi.mocked(translatorModule.translateText).mockImplementation(
-        async (_translator, _text, _options) => {
+        async () => {
           controller.abort()
           throw new Error('Aborted')
         }

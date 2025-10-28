@@ -41,7 +41,7 @@ beforeAll(() => {
   }
 
   // Mock IntersectionObserver
-  global.IntersectionObserver = class IntersectionObserver {
+  globalThis.IntersectionObserver = class IntersectionObserver {
     constructor() {}
     disconnect() {}
     observe() {}
@@ -49,14 +49,16 @@ beforeAll(() => {
       return []
     }
     unobserve() {}
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
   } as any
 
   // Mock ResizeObserver
-  global.ResizeObserver = class ResizeObserver {
+  globalThis.ResizeObserver = class ResizeObserver {
     constructor() {}
     disconnect() {}
     observe() {}
     unobserve() {}
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
   } as any
 
   // Mock matchMedia

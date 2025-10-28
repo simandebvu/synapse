@@ -15,6 +15,8 @@
     "test:run": "vitest run",
     "test:ci": "vitest run --reporter=verbose --bail=1",
     "test:coverage": "vitest run --coverage"
+    "analyze:bundle": "node scripts/analyze-bundle.mjs",
+    "perf:chunking": "node --loader ./scripts/ts-esm-loader.mjs scripts/chunking-benchmark.ts"
   },
   "dependencies": {
     "@mozilla/readability": "^0.6.0",

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import { TextInputPanel } from '@/components/input/TextInputPanel'
 import { FileUploadDropzone } from '@/components/input/FileUploadDropzone'
 import { FileList } from '@/components/input/FileList'
@@ -45,6 +45,8 @@ export const WorkspacePage = () => {
   } = useProcessingHistory()
   // Loaded but not yet used - will be used when language selector is added to workspace
   const [, setTargetLanguage] = useState<string>('en')
+  const streamingResultsRef = useRef<Partial<Record<FormatType, string>>>({})
+  const completedFormatsRef = useRef<Set<FormatType>>(new Set())
 
   // Load preferences on mount
   useEffect(() => {
@@ -67,6 +69,23 @@ export const WorkspacePage = () => {
   // URL extraction hook
   const { extract, content, error: extractionError, isLoading, clear } = useContentExtraction()
 
+  const updateStreamingResults = useCallback((format: FormatType, content: string) => {
+    streamingResultsRef.current = {
+      ...streamingResultsRef.current,
+      [format]: content,
+    }
+
+    setStreamingResults((prev) => {
+      if (prev[format] === content) {
+        return prev
+      }
+      return {
+        ...prev,
+        [format]: content,
+      }
+    })
+  }, [])
+
   const handleProcessingComplete = (result: string, original: string) => {
     setProcessedResult(result)
     setOriginalText(original)
@@ -76,7 +95,12 @@ export const WorkspacePage = () => {
     const formats = selectedFormats.length > 0 ? selectedFormats : []
     if (formats.length === 0) {
       return
-    }
+      setIsStreaming(false)
+    setStreamingResults({})
+    setCompletedFormats(new Set())
+    streamingResultsRef.current = {}
+    completedFormatsRef.current = new Set()
+  }
     const resultsRecord: ProcessingHistoryEntry['results'] = {
       [formats[0]]: result,
     }
@@ -101,6 +125,7 @@ export const WorkspacePage = () => {
     setProcessingError(null)
     setIsStreaming(false)
     setStreamingResults({})
+    streamingResultsRef.current = {}
     setCompletedFormats(new Set())
     setOriginalText(original)
 
@@ -121,26 +146,44 @@ export const WorkspacePage = () => {
         readingLevel: loadPreferences().readingLevel || undefined,
       },
     })
+    completedFormatsRef.current = new Set()
   }
 
-  const handleStreamingUpdate = (format: FormatType, content: string, isComplete: boolean) => {
-    setIsStreaming(true)
+  const handleStreamingUpdate = useCallback(
+    (format: FormatType, content: string, isComplete: boolean) => {
+      setIsStreaming(true)
+      updateStreamingResults(format, content)
 
-    // Update streaming results
-    setStreamingResults((prev) => ({
-      ...prev,
-      [format]: content,
-    }))
+      if (isComplete) {
+        setCompletedFormats((prev) => {
+          const next = new Set(prev)
+          next.add(format)
+          completedFormatsRef.current = next
 
-    // Mark format as complete
-    if (isComplete) {
-      setCompletedFormats((prev) => {
-        const next = new Set(prev)
-        next.add(format)
-        return next
-      })
-    }
-  }
+          const allComplete = selectedFormats.every((f) => next.has(f))
+
+          if (allComplete) {
+            const finalResults: Record<FormatType, string> = {} as Record<FormatType, string>
+            selectedFormats.forEach((f) => {
+              finalResults[f] =
+                f === format ? content : streamingResultsRef.current[f] ?? ''
+            })
+
+            setProcessedResults(finalResults)
+            setIsStreaming(false)
+            setStreamingResults({})
+            streamingResultsRef.current = {}
+            completedFormatsRef.current = new Set()
+
+            return new Set()
+          }
+
+          return next
+        })
+      }
+    },
+    [selectedFormats, updateStreamingResults]
+  )
 
   const handleProcessingError = (error: Error) => {
     setProcessingError(error)
@@ -149,6 +192,8 @@ export const WorkspacePage = () => {
     setIsStreaming(false)
     setStreamingResults({})
     setCompletedFormats(new Set())
+    streamingResultsRef.current = {}
+    completedFormatsRef.current = new Set()
   }
 
   const handleClearResults = () => {
@@ -156,6 +201,10 @@ export const WorkspacePage = () => {
     setProcessedResults(null)
     setOriginalText('')
     setViewMode('output')
+    setStreamingResults({})
+    setCompletedFormats(new Set())
+    streamingResultsRef.current = {}
+    completedFormatsRef.current = new Set()
   }
 
   const handleFormatChange = (formats: FormatType[]) => {

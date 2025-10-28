@@ -7,6 +7,8 @@ import {
 import { checkPromptAvailability } from '@/lib/chrome-ai/prompt'
 import type { AICapabilityAvailability, FormatType } from '@/lib/chrome-ai/types'
 
+const REQUEST_DEBOUNCE_MS = 250
+
 export interface UseFormatTransformState {
   /** Current availability status of the Prompt API */
   availability: AICapabilityAvailability | null
@@ -121,6 +123,21 @@ export const useFormatTransform = (
 
   const serviceRef = useRef<FormatTransformService | null>(null)
   const abortControllerRef = useRef<AbortController | null>(null)
+  const lastRequestTimeRef = useRef<number>(0)
+
+  const ensureRequestSpacing = useCallback(async () => {
+    const lastRequestTime = lastRequestTimeRef.current
+    if (lastRequestTime > 0) {
+      const elapsed = Date.now() - lastRequestTime
+      if (elapsed < REQUEST_DEBOUNCE_MS) {
+        await new Promise<void>((resolve) =>
+          setTimeout(resolve, REQUEST_DEBOUNCE_MS - elapsed)
+        )
+      }
+    }
+
+    lastRequestTimeRef.current = Date.now()
+  }, [])
 
   // Check availability on mount and poll if downloading
   useEffect(() => {
@@ -264,6 +281,8 @@ export const useFormatTransform = (
         throw new Error('Format transform service not initialized. Call initialize() first.')
       }
 
+      await ensureRequestSpacing()
+
       setState((prev) => ({ ...prev, isTransforming: true, error: null }))
 
       try {
@@ -279,7 +298,7 @@ export const useFormatTransform = (
         throw error
       }
     },
-    []
+    [ensureRequestSpacing]
   )
 
   const transformToFormatStreaming = useCallback(
@@ -292,6 +311,8 @@ export const useFormatTransform = (
       if (!serviceRef.current) {
         throw new Error('Format transform service not initialized. Call initialize() first.')
       }
+
+      await ensureRequestSpacing()
 
       setState((prev) => ({ ...prev, isTransforming: true, error: null }))
 
@@ -312,7 +333,7 @@ export const useFormatTransform = (
         throw error
       }
     },
-    []
+    [ensureRequestSpacing]
   )
 
   const transformToMultipleFormats = useCallback(
@@ -332,6 +353,8 @@ export const useFormatTransform = (
         formatProgress: new Map(),
       }))
 
+      await ensureRequestSpacing()
+
       try {
         const results = await serviceRef.current.transformToMultipleFormats(content, formats, options)
 
@@ -347,7 +370,7 @@ export const useFormatTransform = (
         throw error
       }
     },
-    []
+    [ensureRequestSpacing]
   )
 
   const transformToMultipleFormatsStreaming = useCallback(
@@ -367,6 +390,8 @@ export const useFormatTransform = (
         error: null,
         formatProgress: new Map(formats.map((f) => [f, 0])),
       }))
+
+      await ensureRequestSpacing()
 
       try {
         const stream = serviceRef.current.transformToMultipleFormatsStreaming(content, formats, options)
@@ -393,7 +418,7 @@ export const useFormatTransform = (
         throw error
       }
     },
-    []
+    [ensureRequestSpacing]
   )
 
   const destroy = useCallback(() => {
@@ -403,6 +428,7 @@ export const useFormatTransform = (
       })
       serviceRef.current = null
     }
+    lastRequestTimeRef.current = 0
     setState((prev) => ({
       ...prev,
       isReady: false,

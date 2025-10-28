@@ -1,3 +1,4 @@
+
 import { useState, useRef } from 'react'
 import {
   exportAllData,
@@ -50,7 +51,7 @@ export const DataManagementPage = () => {
       setShowExportPreview(false)
       setSuccessMessage('Export downloaded successfully!')
       setTimeout(() => setSuccessMessage(null), 3000)
-    } catch (err) {
+    } catch (_err) {
       setError('Failed to download export file. Please try again.')
       setShowExportPreview(false)
     }

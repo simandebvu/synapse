@@ -51,7 +51,7 @@ export const DataManagementPage = () => {
       setShowExportPreview(false)
       setSuccessMessage('Export downloaded successfully!')
       setTimeout(() => setSuccessMessage(null), 3000)
-    } catch (_err) {
+    } catch {
       setError('Failed to download export file. Please try again.')
       setShowExportPreview(false)
     }

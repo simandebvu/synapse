@@ -591,6 +591,8 @@ export class RewriterService {
   }
 
   private mergeContextSegments(...segments: Array<string | undefined>): string | undefined {
+    // Chrome's rewriter context becomes unstable beyond ~1k characters, so we clamp combined hints
+    // to keep prompts deterministic even when multiple sections contribute extra instructions.
     const cleaned = segments
       .map((segment) => segment?.trim())
       .filter((segment): segment is string => Boolean(segment))
@@ -658,7 +660,8 @@ export class RewriterService {
     options?: AIRewriteOptions,
     onProgress?: (current: number, total: number) => void
   ): Promise<string> {
-    // Split into chunks
+    // Chrome's Rewriter API enforces payload caps (~8k tokens); chunkText() slices input into
+    // ordered segments with overlap so we can process long documents without hitting hard limits.
     const chunks = chunkText(content)
     const processedChunks: TextChunk[] = []
 
@@ -666,7 +669,7 @@ export class RewriterService {
     for (let i = 0; i < chunks.length; i++) {
       const chunk = chunks[i]
 
-      // Build options with chunk context
+      // Preserve continuity by threading the previous chunk summary into the context payload.
       const chunkOptions: AIRewriteOptions = {
         ...options,
         context: this.mergeContextSegments(

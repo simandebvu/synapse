@@ -130,8 +130,12 @@ describe('fileValidation', () => {
     })
 
     it('should reject files exceeding max size', () => {
-      const largeContent = new Array(MAX_FILE_SIZE + 1).fill('x').join('')
-      const file = new File([largeContent], 'large.txt', { type: 'text/plain' })
+      // Use a reasonable test size instead of actual MAX_FILE_SIZE to avoid timeouts
+      // The validation logic only checks file.size, so we can mock a large file
+      const testSize = MAX_FILE_SIZE + 1
+      const file = new File(['x'], 'large.txt', { type: 'text/plain' })
+      // Mock the size property
+      Object.defineProperty(file, 'size', { value: testSize, writable: false })
       const result = validateFile(file)
 
       expect(result.isValid).toBe(false)
@@ -285,8 +289,9 @@ describe('fileValidation', () => {
 
   describe('edge cases', () => {
     it('should handle file at exact max size', () => {
-      const content = new Array(MAX_FILE_SIZE).fill('x').join('')
-      const file = new File([content], 'max-size.txt', { type: 'text/plain' })
+      // Mock the file size to avoid creating a 10MB string
+      const file = new File(['x'], 'max-size.txt', { type: 'text/plain' })
+      Object.defineProperty(file, 'size', { value: MAX_FILE_SIZE, writable: false })
       const result = validateFile(file)
 
       expect(result.isValid).toBe(true)

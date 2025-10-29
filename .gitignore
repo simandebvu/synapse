@@ -30,6 +30,11 @@ dist-ssr
 # Test coverage
 coverage/
 
+# E2E test artifacts
+test-results/
+playwright-report/
+playwright/.cache/
+
 # Planning files
 .plans/
 .plans/*

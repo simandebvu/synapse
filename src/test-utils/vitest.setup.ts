@@ -2,10 +2,24 @@ import '@testing-library/jest-dom/vitest'
 import { cleanup } from '@testing-library/react'
 import { afterEach, beforeAll, afterAll, vi } from 'vitest'
 import 'fake-indexeddb/auto'
+import { setupServer } from 'msw/node'
+import { allHandlers } from './msw-handlers'
+
+// Setup MSW server for API mocking
+export const server = setupServer(...allHandlers)
+
+// Start MSW server before all tests
+beforeAll(() => {
+  server.listen({
+    onUnhandledRequest: 'warn',
+  })
+})
 
 // Cleanup after each test
 afterEach(() => {
   cleanup()
+  // Reset MSW handlers after each test
+  server.resetHandlers()
 })
 
 // Mock Chrome AI APIs globally
@@ -78,5 +92,7 @@ beforeAll(() => {
 })
 
 afterAll(() => {
+  // Close MSW server after all tests
+  server.close()
   vi.clearAllMocks()
 })

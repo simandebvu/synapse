@@ -260,8 +260,8 @@ const extractFromPdf = async (
         pdf.getPage(i).then(async (page: pdfjsLib.PDFPageProxy) => {
           const textContent = await page.getTextContent()
           return textContent.items
-            .map((item: pdfjsLib.TextItem | pdfjsLib.TextMarkedContent) => {
-              // Type guard for text items
+            .map((item: any) => {
+              // Type guard for text items - items can be TextItem or TextMarkedContent
               if ('str' in item && typeof item.str === 'string') {
                 return item.str
               }

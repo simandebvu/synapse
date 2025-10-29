@@ -1,4 +1,5 @@
 import type { WritingTool } from '@/lib/chrome-ai/types'
+import { InlineHelp } from '@/components/common/InlineHelp'
 import { getWritingToolsList } from '@/constants/writingTools'
 
 interface WritingToolSelectorProps {
@@ -94,9 +95,16 @@ export const WritingToolSelector = ({
 
   return (
     <div className={className}>
-      <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-neutral-600">
-        Select Writing Tool
-      </h3>
+      <div className="mb-3 flex items-center justify-between">
+        <h3 className="text-sm font-semibold uppercase tracking-wide text-neutral-600">
+          Select Writing Tool
+        </h3>
+        <InlineHelp label="What do the writing tools do?" align="left">
+          Pick a specialized helper: Proofread fixes mechanics, Tone Adjust rewrites voice,
+          Summarize condenses, Expand elaborates, Key Points extracts highlights, and Suggestions
+          offers actionable edits.
+        </InlineHelp>
+      </div>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {tools.map((tool) => {
           const isSelected = selectedTool === tool.tool

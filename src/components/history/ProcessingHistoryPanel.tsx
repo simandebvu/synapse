@@ -1,5 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { motion } from 'framer-motion'
+import { InlineHelp } from '@/components/common/InlineHelp'
 import type { FormatType } from '@/lib/chrome-ai/types'
 import {
   MAX_HISTORY_ENTRIES,
@@ -184,9 +185,15 @@ export const ProcessingHistoryPanel = ({
     >
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h2 className="font-display text-2xl font-semibold text-neutral-900">
-            Processing history
-          </h2>
+          <div className="flex items-center gap-2">
+            <h2 className="font-display text-2xl font-semibold text-neutral-900">
+              Processing history
+            </h2>
+            <InlineHelp label="How is processing history stored?">
+              Entries are kept in your browser storage only. Favorites stay pinned, and you can
+              export the full log as JSON. Clearing the history does not delete your preferences.
+            </InlineHelp>
+          </div>
           <p className="mt-1 text-sm text-neutral-600">
             Stored locally. Favorites stay pinned; the most recent {MAX_HISTORY_ENTRIES} entries are
             retained.

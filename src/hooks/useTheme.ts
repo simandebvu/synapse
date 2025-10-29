@@ -21,8 +21,8 @@ const resolveSystemTheme = (): Exclude<ThemeSetting, 'system'> => {
 }
 
 export const useTheme = () => {
-  const [theme, setThemeState] = useState<ThemeSetting>('light')
-  const themeRef = useRef<ThemeSetting>('light')
+  const [theme, setThemeState] = useState<ThemeSetting>('system')
+  const themeRef = useRef<ThemeSetting>('system')
 
   const applyTheme = useCallback((target: ThemeSetting) => {
     if (typeof document === 'undefined') {
@@ -42,8 +42,7 @@ export const useTheme = () => {
   // Initial load + listen for system changes
   useEffect(() => {
     const prefs = loadPreferences()
-    const savedTheme = prefs.theme as ThemeSetting
-
+    const savedTheme = (prefs.theme as ThemeSetting) ?? 'system'
     setThemeState(savedTheme)
     themeRef.current = savedTheme
     applyTheme(savedTheme)

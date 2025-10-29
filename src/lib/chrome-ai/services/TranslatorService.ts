@@ -715,6 +715,9 @@ export class TranslatorService {
 
     return {
       ...translationResult,
+      autoDetectedSource: true,
+      detectedLanguage: topResult.detectedLanguage,
+      detectionConfidence: topResult.confidence,
       confidence: topResult.confidence,
     }
   }

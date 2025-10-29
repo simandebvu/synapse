@@ -33,25 +33,24 @@ export const loadPreferences = () => {
   const storedTheme =
     preferencesStorage.get<'light' | 'dark' | 'system' | 'high-contrast'>(
       PreferenceKey.Theme,
-      'light',
-    ) ?? 'light'
+      'system',
+    ) ?? 'system'
   const storedHighContrast =
     preferencesStorage.get<boolean>(PreferenceKey.HighContrast, false) ?? false
-  const effectiveTheme =
-    storedTheme === 'high-contrast' || storedHighContrast ? 'high-contrast' : storedTheme
+  const hasHighContrast = storedTheme === 'high-contrast' || storedHighContrast
 
   return {
     readingLevel: preferencesStorage.get<string>(PreferenceKey.ReadingLevel, 'adult') ?? 'adult',
     targetLanguage: preferencesStorage.get<string>(PreferenceKey.TargetLanguage, 'en') ?? 'en',
     outputFormat:
       preferencesStorage.get<string>(PreferenceKey.OutputFormat, 'structured') ?? 'structured',
-    highContrast: effectiveTheme === 'high-contrast',
+    highContrast: hasHighContrast,
     formatSelection:
       preferencesStorage.get<FormatType[]>(PreferenceKey.FormatSelection, ['paragraphs']) ?? [
         'paragraphs',
       ],
     formatPreset: preferencesStorage.get<string | null>(PreferenceKey.FormatPreset, null),
-    theme: effectiveTheme,
+    theme: storedTheme,
     favoriteLanguages:
       preferencesStorage.get<string[]>(PreferenceKey.FavoriteLanguages, [
         'en',

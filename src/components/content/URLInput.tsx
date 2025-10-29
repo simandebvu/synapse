@@ -42,7 +42,8 @@ export const URLInput = ({
   const [touched, setTouched] = useState(false)
 
   // Check if URL is likely valid (for UI feedback)
-  const isValid = url.trim().length > 0 && isLikelyURL(url)
+  // Trim the URL before validation to handle leading/trailing whitespace
+  const isValid = url.trim().length > 0 && isLikelyURL(url.trim())
   const showError = touched && !isValid && url.trim().length > 0
 
   const handleSubmit = useCallback(

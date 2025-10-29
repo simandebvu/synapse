@@ -59,7 +59,7 @@ export const ContentExtractionTest = () => {
             type="button"
             onClick={() => handleTest(testURL)}
             disabled={isLoading || !testURL}
-            className="rounded-xl bg-primary-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-50"
+            className="rounded-xl bg-synapse-600 px-4 py-2 text-sm font-semibold text-white shadow-brand transition hover:bg-synapse-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
             Test
           </button>

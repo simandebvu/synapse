@@ -62,9 +62,9 @@ export const FormatPreviewCard = ({
       type="button"
       onClick={() => onToggle(config.type)}
       disabled={disabled}
-      className={`flex h-full flex-col items-start rounded-2xl border px-5 py-4 text-left transition ${
+      className={`flex h-full flex-col items-start rounded-2xl border px-5 py-4 text-left transition hc-surface ${
         isSelected
-          ? 'border-primary-600 bg-primary-50 shadow-[0_0_0_4px_rgba(59,130,246,0.15)]'
+          ? 'border-primary-600 bg-primary-50 shadow-[0_0_0_4px_rgba(59,130,246,0.15)] hc-surface--active'
           : 'border-neutral-200 hover:border-neutral-300 hover:bg-neutral-50'
       } ${disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}
       aria-pressed={isSelected}
@@ -74,10 +74,16 @@ export const FormatPreviewCard = ({
         <div className="flex items-center gap-3">
           {/* Icon */}
           <div
-            className={`rounded-lg p-2 ${isSelected ? 'bg-primary-100' : 'bg-neutral-100'}`}
+            className={`rounded-lg p-2 ${
+              isSelected
+                ? 'bg-primary-100 hc-chip hc-chip--fill'
+                : 'bg-neutral-100 hc-chip'
+            }`}
           >
             <svg
-              className={`h-5 w-5 ${isSelected ? 'text-primary-600' : 'text-neutral-600'}`}
+              className={`h-5 w-5 ${
+                isSelected ? 'text-primary-600 hc-icon-accent' : 'text-neutral-600'
+              }`}
               fill="none"
               viewBox="0 0 24 24"
               stroke="currentColor"
@@ -89,15 +95,17 @@ export const FormatPreviewCard = ({
           <div>
             <h3 className="text-base font-semibold text-neutral-900">{config.label}</h3>
             {isSelected && (
-              <span className="text-xs font-medium text-primary-600">Selected</span>
+              <span className="text-xs font-medium text-primary-600 hc-text-accent">
+                Selected
+              </span>
             )}
           </div>
         </div>
         {/* Checkbox indicator */}
         <div
-          className={`flex h-5 w-5 flex-shrink-0 items-center justify-center rounded border-2 transition-colors ${
+          className={`flex h-5 w-5 flex-shrink-0 items-center justify-center rounded border-2 transition-colors hc-chip ${
             isSelected
-              ? 'border-primary-600 bg-primary-600'
+              ? 'border-primary-600 bg-primary-600 hc-chip--fill'
               : 'border-neutral-300 bg-white'
           }`}
           aria-hidden="true"
@@ -114,8 +122,8 @@ export const FormatPreviewCard = ({
       <p className="mt-3 text-sm text-neutral-600">{config.description}</p>
 
       {/* Preview */}
-      <div className="mt-4 w-full rounded-lg border border-neutral-200 bg-white p-3">
-        <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-neutral-500">
+      <div className="mt-4 w-full rounded-lg border border-neutral-200 bg-white p-3 hc-surface-subtle">
+        <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-neutral-500 hc-text-accent">
           Preview
         </p>
         <pre className="whitespace-pre-wrap font-sans text-xs text-neutral-700">

@@ -166,9 +166,11 @@ export const ChromeAiDiagnostics = () => {
       </div>
 
       {/* Recommendations */}
-      <div className="rounded-lg border-2 border-primary-200 bg-primary-50 p-4">
-        <h3 className="text-sm font-semibold text-primary-900">Recommendations</h3>
-        <div className="mt-2 space-y-2 text-sm text-primary-800">
+      <div className="rounded-lg border-2 border-primary-200 bg-primary-50 p-4 dark:border-primary-500/40 dark:bg-neutral-900 hc-surface hc-surface--active">
+        <h3 className="text-sm font-semibold text-primary-900 dark:text-neutral-100 hc-text-accent">
+          Recommendations
+        </h3>
+        <div className="mt-2 space-y-2 text-sm text-primary-800 dark:text-neutral-200 hc-text-accent">
           {flagsEnabledButNotRestarted && (
             <Recommendation
               icon="🔴"
@@ -256,12 +258,12 @@ export const ChromeAiDiagnostics = () => {
       </div>
 
       {/* Debug Info */}
-      <details className="rounded-lg border border-neutral-200 bg-neutral-50">
+      <details className="rounded-lg border border-neutral-200 bg-neutral-50 hc-surface dark:border-neutral-700 dark:bg-neutral-900">
         <summary className="cursor-pointer p-3 text-sm font-semibold text-neutral-700">
           Debug Info
         </summary>
-        <div className="border-t border-neutral-200 p-3">
-          <pre className="overflow-auto text-xs text-neutral-600">
+        <div className="border-t border-neutral-200 p-3 hc-surface-subtle dark:border-neutral-700">
+          <pre className="overflow-auto text-xs text-neutral-600 dark:text-neutral-300">
             {JSON.stringify(diagnostics, null, 2)}
           </pre>
         </div>
@@ -287,11 +289,11 @@ const DiagnosticRow = ({
   }
 
   return (
-    <div className="flex items-center justify-between rounded-lg border border-neutral-200 bg-white px-3 py-2">
-      <span className="text-neutral-700">{label}</span>
+    <div className="flex items-center justify-between rounded-lg border border-neutral-200 bg-white px-3 py-2 hc-surface dark:border-neutral-700 dark:bg-neutral-900">
+      <span className="text-neutral-700 dark:text-neutral-200">{label}</span>
       <div className="flex items-center gap-2">
-        <span className="text-neutral-900">{value}</span>
-        <span className={`h-2.5 w-2.5 rounded-full ${statusColors[status]}`} />
+        <span className="text-neutral-900 dark:text-neutral-100">{value}</span>
+        <span className={`h-2.5 w-2.5 rounded-full ${statusColors[status]} hc-status-${status}`} />
       </div>
     </div>
   )
@@ -311,7 +313,7 @@ const Recommendation = ({
   steps?: string[]
 }) => {
   return (
-    <div className="rounded-lg border border-primary-300 bg-white p-3">
+    <div className="rounded-lg border border-primary-300 bg-white p-3 hc-surface dark:border-neutral-700 dark:bg-neutral-900">
       <div className="flex items-start gap-2">
         <span className="text-lg">{icon}</span>
         <div className="flex-1">
@@ -321,7 +323,7 @@ const Recommendation = ({
               href={link}
               target="_blank"
               rel="noopener noreferrer"
-              className="mt-1 inline-block text-xs font-semibold text-primary-700 underline hover:text-primary-800"
+              className="mt-1 inline-block text-xs font-semibold text-primary-700 underline hover:text-primary-800 dark:text-neutral-100 dark:hover:text-neutral-50 hc-text-accent"
             >
               {linkText || 'Learn more'}
             </a>

@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
+import { InlineHelp } from '@/components/common/InlineHelp'
 import type { FormatType } from '@/lib/chrome-ai/types'
 import { FORMAT_OPTIONS, FORMAT_PRESETS, getFormatLabels } from '@/constants/formats'
 
@@ -17,6 +18,7 @@ export const FormatQuickSelector = ({
   className,
 }: FormatQuickSelectorProps) => {
   const [isExpanded, setIsExpanded] = useState(false)
+  const panelId = useId()
 
   const handleFormatToggle = (type: FormatType) => {
     const isSelected = selectedFormats.includes(type)
@@ -53,49 +55,64 @@ export const FormatQuickSelector = ({
 
   return (
     <div className={className}>
-      {/* Compact selector button */}
-      <button
-        type="button"
-        onClick={() => setIsExpanded(!isExpanded)}
-        className="flex w-full items-center justify-between rounded-lg border border-neutral-300 bg-white px-4 py-3 text-left transition hover:border-neutral-400 hover:bg-neutral-50"
-      >
-        <div className="flex items-center gap-3">
+      <div className="flex items-start gap-2">
+        {/* Compact selector button */}
+        <button
+          type="button"
+          onClick={() => setIsExpanded(!isExpanded)}
+          className="flex flex-1 items-center justify-between rounded-lg border border-neutral-300 bg-white px-4 py-3 text-left transition hover:border-neutral-400 hover:bg-neutral-50 focus-visible:ring-2 focus-visible:ring-primary-500 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:border-neutral-500 dark:hover:bg-neutral-800 hc-surface"
+          aria-haspopup="true"
+          aria-expanded={isExpanded}
+          aria-controls={isExpanded ? panelId : undefined}
+        >
+          <div className="flex items-center gap-3">
+            <svg
+              className="h-5 w-5 text-neutral-600 dark:text-neutral-300"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M4 6h16M4 10h16M4 14h16M4 18h16"
+              />
+            </svg>
+            <div>
+              <p className="text-sm font-medium text-neutral-900 dark:text-neutral-100">Output Formats</p>
+              <p className="text-xs text-neutral-600 dark:text-neutral-400">
+                {getFormatLabels(selectedFormats)}
+              </p>
+            </div>
+          </div>
           <svg
-            className="h-5 w-5 text-neutral-600"
+            className={`h-5 w-5 text-neutral-400 transition-transform dark:text-neutral-500 ${isExpanded ? 'rotate-180' : ''}`}
             fill="none"
             viewBox="0 0 24 24"
             stroke="currentColor"
           >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-              d="M4 6h16M4 10h16M4 14h16M4 18h16"
-            />
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
           </svg>
-          <div>
-            <p className="text-sm font-medium text-neutral-900">Output Formats</p>
-            <p className="text-xs text-neutral-600">
-              {getFormatLabels(selectedFormats)}
-            </p>
-          </div>
-        </div>
-        <svg
-          className={`h-5 w-5 text-neutral-400 transition-transform ${isExpanded ? 'rotate-180' : ''}`}
-          fill="none"
-          viewBox="0 0 24 24"
-          stroke="currentColor"
-        >
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-        </svg>
-      </button>
+        </button>
+        <InlineHelp label="How do output formats behave?" align="left">
+          Choose one or more structures for the rewritten result. Selecting Summary switches to a
+          single-format run; other formats can stream simultaneously. Presets apply curated
+          combinations for common audiences.
+        </InlineHelp>
+      </div>
 
       {/* Expanded options */}
       {isExpanded && (
-        <div className="mt-2 rounded-lg border border-neutral-200 bg-white p-4 shadow-lg">
+        <div
+          id={panelId}
+          className="mt-2 rounded-lg border border-neutral-200 bg-white p-4 shadow-lg dark:border-neutral-700 dark:bg-neutral-900 hc-surface"
+          role="group"
+          aria-label="Output format options"
+        >
           {/* Quick presets */}
           <div className="mb-4">
-            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-neutral-500">
+            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
               Quick Presets
             </p>
             <div className="grid gap-2">
@@ -104,15 +121,16 @@ export const FormatQuickSelector = ({
                   key={preset.id}
                   type="button"
                   onClick={() => handlePresetClick(preset.formats)}
-                  className="flex items-center justify-between rounded-lg border border-neutral-200 bg-white px-3 py-2 text-left transition hover:border-primary-300 hover:bg-primary-50"
+                  className="flex items-center justify-between rounded-lg border border-neutral-200 bg-white px-3 py-2 text-left transition hover:border-synapse-300 hover:bg-synapse-50 focus-visible:ring-2 focus-visible:ring-primary-500 dark:border-neutral-700 dark:bg-neutral-900 dark:hover:border-synapse-500/40 dark:hover:bg-neutral-800 hc-surface"
+                  aria-pressed={JSON.stringify(selectedFormats) === JSON.stringify(preset.formats)}
                 >
                   <div>
-                    <p className="text-sm font-medium text-neutral-900">{preset.label}</p>
-                    <p className="text-xs text-neutral-600">{preset.description}</p>
+                    <p className="text-sm font-medium text-neutral-900 dark:text-neutral-100">{preset.label}</p>
+                    <p className="text-xs text-neutral-600 dark:text-neutral-400">{preset.description}</p>
                   </div>
                   {JSON.stringify(selectedFormats) === JSON.stringify(preset.formats) && (
                     <svg
-                      className="h-5 w-5 text-primary-600"
+                      className="h-5 w-5 text-synapse-600 dark:text-synapse-300 hc-icon-accent"
                       fill="currentColor"
                       viewBox="0 0 20 20"
                     >
@@ -131,10 +149,10 @@ export const FormatQuickSelector = ({
           {/* Divider */}
           <div className="relative my-4">
             <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-neutral-200" />
+              <div className="w-full border-t border-neutral-200 dark:border-neutral-700" />
             </div>
             <div className="relative flex justify-center text-xs">
-              <span className="bg-white px-2 text-neutral-500">or customize</span>
+              <span className="bg-white px-2 text-neutral-500 dark:bg-neutral-900 dark:text-neutral-400">or customize</span>
             </div>
           </div>
 
@@ -153,20 +171,21 @@ export const FormatQuickSelector = ({
                   type="button"
                   onClick={() => handleFormatToggle(config.type)}
                   disabled={isDisabled}
-                  className={`flex w-full items-center justify-between rounded-lg border px-3 py-2 text-left transition ${
+                  className={`flex w-full items-center justify-between rounded-lg border px-3 py-2 text-left transition hc-surface ${
                     isSelected
-                      ? 'border-primary-300 bg-primary-50'
+                      ? 'border-synapse-300 bg-synapse-50 dark:border-synapse-500/40 dark:bg-synapse-500/10 hc-surface--active'
                       : isDisabled
-                        ? 'cursor-not-allowed border-neutral-100 bg-neutral-50 opacity-50'
-                        : 'border-neutral-200 bg-white hover:border-neutral-300 hover:bg-neutral-50'
+                        ? 'cursor-not-allowed border-neutral-100 bg-neutral-50 opacity-50 dark:border-neutral-800 dark:bg-neutral-900'
+                        : 'border-neutral-200 bg-white hover:border-neutral-300 hover:bg-neutral-50 dark:border-neutral-700 dark:bg-neutral-900 dark:hover:border-synapse-500/40 dark:hover:bg-neutral-800'
                   }`}
+                  aria-pressed={isSelected}
                 >
                   <div className="flex items-center gap-3">
                     <div
-                      className={`flex h-5 w-5 items-center justify-center rounded border-2 transition ${
+                      className={`flex h-5 w-5 items-center justify-center rounded border-2 transition hc-chip ${
                         isSelected
-                          ? 'border-primary-600 bg-primary-600'
-                          : 'border-neutral-300 bg-white'
+                          ? 'border-synapse-600 bg-synapse-600 hc-chip--fill'
+                          : 'border-neutral-300 bg-white dark:border-neutral-600 dark:bg-neutral-800'
                       }`}
                     >
                       {isSelected && (
@@ -176,14 +195,18 @@ export const FormatQuickSelector = ({
                       )}
                     </div>
                     <div>
-                      <p className={`text-sm font-medium ${isSelected ? 'text-primary-900' : 'text-neutral-900'}`}>
+                      <p
+                        className={`text-sm font-medium ${
+                          isSelected ? 'text-synapse-900 dark:text-synapse-100' : 'text-neutral-900 dark:text-neutral-100'
+                        }`}
+                      >
                         {config.label}
                       </p>
-                      <p className="text-xs text-neutral-600">{config.description}</p>
+                      <p className="text-xs text-neutral-600 dark:text-neutral-400">{config.description}</p>
                     </div>
                   </div>
                   {!config.supportsCombination && (
-                    <span className="text-xs font-medium text-neutral-500">Solo only</span>
+                    <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">Solo only</span>
                   )}
                 </button>
               )
@@ -191,8 +214,8 @@ export const FormatQuickSelector = ({
           </div>
 
           {/* Selected count */}
-          <div className="mt-4 rounded-lg border border-primary-200 bg-primary-50 px-3 py-2">
-            <p className="text-xs text-primary-900">
+          <div className="mt-4 rounded-lg border border-synapse-200 bg-synapse-50 px-3 py-2 dark:border-synapse-500/40 dark:bg-synapse-500/10 hc-surface hc-surface--active">
+            <p className="text-xs text-synapse-900 dark:text-synapse-100 hc-text-accent">
               <span className="font-semibold">{selectedFormats.length}</span> format
               {selectedFormats.length !== 1 ? 's' : ''} selected
             </p>

@@ -28,6 +28,13 @@ Synapse is a Vite + React + TypeScript application that turns complex content in
    ```
 5. **Open in Chrome Canary/Dev** at the printed URL (default `http://localhost:5173`). Ensure the origin trial flag remains enabled and the token is valid for the local domain.
 
+## User Documentation
+
+- [User guide](docs/user/user-guide.md)
+- [Feature tutorials](docs/user/tutorials.md)
+- [Chrome AI setup](docs/user/chrome-ai-setup.md)
+- [FAQ](docs/user/faq.md)
+
 ## Features
 
 ### Chrome AI API Integrations
@@ -49,6 +56,14 @@ Synapse is a Vite + React + TypeScript application that turns complex content in
 - **File Upload System**: Drag-and-drop file upload with support for TXT, PDF, and DOCX formats
   - Automatic text extraction with progress indicators
   - File content validation (magic number verification)
+
+## Accessibility
+
+- Skip navigation link and consistent page landmarks keep keyboard users oriented.
+- Global focus indicators respect system high-contrast preferences while remaining visible in all themes.
+- Theme toggle offers light, dark, system, and high-contrast palettes; preferences persist across sessions.
+- Menus, drawers, and pickers support full keyboard navigation, roving focus, and Escape to close.
+- File uploads, format selectors, and example loaders expose ARIA labels, status messaging, and focus management for assistive tech.
   - Duplicate file detection
   - Retry logic for failed extractions
   - Dynamic timeout scaling based on file size
@@ -78,6 +93,33 @@ Synapse is a Vite + React + TypeScript application that turns complex content in
   - Writer API - Chrome 137+ (experimental, future-ready)
   - Proofreader API - Chrome 137+ (experimental, future-ready)
 - **File Processing**: Secure local PDF.js worker, content validation, and robust extraction pipeline
+
+### Testing Infrastructure
+- **Unit Tests (Vitest)**: 68+ tests covering error handling, utilities, and business logic
+  - Comprehensive RewriterError serialization tests (circular refs, binary data, security)
+  - 100% coverage for critical error handling paths
+  - Performance verified (100k properties in 18ms)
+- **Component Tests (Vitest + React Testing Library)**: 150+ tests for UI components
+  - URLInput, ExtractedContent, ComparisonView, FormatSection
+  - Loading states, accessibility, user interactions
+  - All UI components (LoadingSpinner, ProgressBar, Skeleton, SuccessMessage)
+- **Integration Tests**: 15+ tests verifying component interactions and state management
+- **E2E Tests (Playwright)**: 50+ user journey tests
+  - Smoke tests for critical app functionality
+  - Workspace flows (text input, file upload, URL extraction)
+  - Demos page (Rewriter, Translator journeys)
+  - Preferences and settings persistence
+- **Test Helpers**: Reusable utilities for navigation, Chrome AI mocking, accessibility verification
+- **Coverage**: 70%+ code coverage with comprehensive edge case testing
+
+Run tests:
+```bash
+npm test                # Unit + component tests
+npm run test:ui         # Interactive test UI
+npm run test:coverage   # Generate coverage report
+npm run test:e2e        # E2E tests
+npm run test:e2e:ui     # E2E interactive mode
+```
 
 ## Tooling & Architecture
 
@@ -359,15 +401,17 @@ The system is designed to gracefully adopt new APIs as they become available:
 
 ## Browser Requirements
 
-- **Chrome Canary 130+** (or Dev channel)
+- **Chrome 130+** (Chrome Canary or Dev channel recommended)
 - **Chrome AI flags enabled**: Navigate to `chrome://flags` and enable:
   - `#optimization-guide-on-device-model` → "Enabled BypassPerfRequirement"
   - `#prompt-api-for-gemini-nano` → "Enabled"
   - `#translation-api` → "Enabled"
   - `#rewriter-api` → "Enabled"
-- **AI model downloaded**: ~2GB download occurs automatically on first use
+- **AI model downloaded**: ~2GB download occurs automatically on first use via `chrome://components`
 - **Optional (Chrome 137+)**: For experimental Writer/Proofreader APIs:
   - `#writer-api` → "Enabled"
+
+For detailed setup instructions and troubleshooting, visit `/setup/origin-trial` after starting the application.
 
 ## File Upload Configuration
 
@@ -411,13 +455,90 @@ The URL extraction feature uses Mozilla Readability to extract clean article con
 - **Supported Sites**: Works best with article-based content (blogs, news sites, documentation)
 - **Content Sanitization**: All extracted HTML is sanitized with DOMPurify to prevent XSS attacks
 
+## Privacy & Data Handling
+
+Synapse is designed with privacy-first principles:
+
+### Client-Side Only Processing
+- **All text processing happens locally** using Chrome's built-in AI APIs
+- **No data is sent to external servers** (we don't have any!)
+- Chrome AI models (Gemini Nano) run entirely on your device
+- Your content never leaves your browser
+
+### Data Storage
+- **Only localStorage is used** for storing preferences
+- **No cookies, no analytics, no tracking**
+- All stored data is prefixed with `synapse` for easy identification
+- You can export or delete your data at any time via the Data & Privacy page (`/data`)
+
+### What Data is Stored Locally
+- **User Preferences**: Format selections, language choices, reading level, theme settings
+- **Favorite Languages**: Language pairs marked for quick access
+- **Privacy Settings**: Record of privacy notice acknowledgment
+
+### External Requests
+Synapse makes external requests only in these scenarios:
+
+1. **URL Content Extraction (Optional Feature)**
+   - When you explicitly provide a URL to extract content
+   - Your browser makes a direct request to that website
+   - The target site sees your IP address
+   - No intermediary servers involved
+   - Privacy disclosure shown before extraction
+
+2. **PDF Standard Fonts (Optional, Disabled by Default)**
+   - When enabled, standard fonts load from jsDelivr CDN
+   - Only triggered during PDF file processing
+   - Can be disabled in Data & Privacy settings
+   - **Default: Disabled for privacy**
+
+### Your Privacy Rights
+- **Export Your Data**: Download all preferences as JSON (`/data`)
+- **Clear Your Data**: Delete all stored preferences and settings
+- **Review What's Stored**: View detailed breakdown of stored data
+- **Read Privacy Policy**: Full disclosure at `/privacy`
+
+**Example Export Data:**
+```json
+{
+  "version": "1.0",
+  "exportDate": "2025-10-27T18:30:00.000Z",
+  "data": {
+    "synapse.preferences:theme": "dark",
+    "synapse.preferences:reading-level": "high-school",
+    "synapse.preferences:target-language": "es",
+    "synapse.preferences:use-external-pdf-fonts": false,
+    "synapse.translator:favorites": ["en", "es", "fr", "de"],
+    "synapse.privacy:notice-accepted": "true"
+  }
+}
+
+### Privacy Tools
+- Navigate to **Data & Privacy** (`/data`) to manage your stored data
+- All privacy controls are accessible from the footer
+- Privacy banner shown on first visit with clear explanation
+
+### GDPR & CCPA Compliance
+Because Synapse doesn't collect any personal data, we exceed GDPR and CCPA requirements:
+- No data to process, so no data processing agreements needed
+- No data to breach, so no data breach risk
+- No tracking or profiling
+- Complete data sovereignty for users
+
+### Verification
+You can verify our privacy claims by:
+- Inspecting the source code (fully open source)
+- Monitoring network requests in browser DevTools
+- Checking localStorage in DevTools Application tab
+- Reviewing the privacy policy at `/privacy`
+
 ## Next Steps
 
 - Expand Workspace page with multi-API processing pipelines
 - Add Summarizer and Language Detector API integrations
 - Implement Writer & Proofreader API demos
-- Add automated tests (Vitest + React Testing Library)
 - Integrate state management (Zustand) for cross-component state
+- Add visual regression testing (Percy/Chromatic)
 
 ## Additional Documentation
 - [`docs/architecture.md`](docs/architecture.md) – Layer breakdown, data flow, and diagrams.

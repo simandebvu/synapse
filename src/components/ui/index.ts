@@ -46,3 +46,9 @@ export {
   SkeletonDiagnostics,
   type SkeletonProps,
 } from './Skeleton'
+
+// Synapse brand elements
+export { CustomSpinner } from './CustomSpinner'
+export { ProcessingState } from './ProcessingState'
+export { EmptyState } from './EmptyState'
+export { SuccessMessage, type SuccessMetric } from './SuccessMessage'

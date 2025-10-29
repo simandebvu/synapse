@@ -97,10 +97,10 @@ export const FormatSelector = ({
 
       {/* Selected formats summary */}
       {selectedFormats.length > 0 && isValidFormatCombination(selectedFormats) && (
-        <div className="mt-6 rounded-xl border border-primary-200 bg-primary-50 p-4">
+        <div className="mt-6 rounded-xl border border-primary-200 bg-primary-50 p-4 hc-surface hc-surface--active">
           <div className="flex items-start gap-3">
             <svg
-              className="mt-0.5 h-5 w-5 flex-shrink-0 text-primary-600"
+              className="mt-0.5 h-5 w-5 flex-shrink-0 text-primary-600 hc-icon-accent"
               fill="none"
               viewBox="0 0 24 24"
               stroke="currentColor"
@@ -114,10 +114,10 @@ export const FormatSelector = ({
               />
             </svg>
             <div>
-              <p className="text-sm font-semibold text-primary-900">
+              <p className="text-sm font-semibold text-primary-900 hc-text-accent">
                 {selectedFormats.length} format{selectedFormats.length > 1 ? 's' : ''} selected
               </p>
-              <p className="mt-1 text-xs text-primary-700">
+              <p className="mt-1 text-xs text-primary-700 hc-text-accent">
                 Your content will be restructured into: {getFormatLabels(selectedFormats)}
               </p>
             </div>

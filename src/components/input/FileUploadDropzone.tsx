@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
+import { InlineHelp } from '@/components/common/InlineHelp'
 import {
   getAcceptedFileTypes,
   getSupportedFormatsDisplay,
@@ -19,6 +20,7 @@ export const FileUploadDropzone = ({
 }: FileUploadDropzoneProps) => {
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [isDragging, setIsDragging] = useState(false)
+  const descriptionId = useId()
 
   const handleDragEnter = (e: React.DragEvent<HTMLDivElement>) => {
     e.preventDefault()
@@ -66,7 +68,7 @@ export const FileUploadDropzone = ({
   }
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    if (e.key === 'Enter' || e.key === ' ') {
+    if (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') {
       e.preventDefault()
       handleBrowseClick()
     }
@@ -78,7 +80,11 @@ export const FileUploadDropzone = ({
         isDragging
           ? 'border-primary-500 bg-primary-50'
           : 'border-neutral-300 bg-neutral-50'
-      } ${disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer hover:border-primary-400 hover:bg-primary-50/50'}`}
+      } ${
+        disabled
+          ? 'cursor-not-allowed opacity-50'
+          : 'cursor-pointer hover:border-primary-400 hover:bg-primary-50/50 focus-visible:ring-4 focus-visible:ring-primary-500/40'
+      }`}
       onDragEnter={handleDragEnter}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
@@ -88,6 +94,7 @@ export const FileUploadDropzone = ({
       role="button"
       tabIndex={disabled ? -1 : 0}
       aria-label="Upload files"
+      aria-describedby={descriptionId}
       aria-disabled={disabled}
     >
       <input
@@ -121,17 +128,23 @@ export const FileUploadDropzone = ({
         </div>
 
         {/* Main text */}
-        <div className="mb-2">
-          <p className="text-base font-semibold text-neutral-900">
-            {isDragging ? 'Drop files here' : 'Drop files or click to browse'}
-          </p>
-          <p className="mt-1 text-sm text-neutral-600">
+        <div className="mb-2 flex flex-col items-center gap-2">
+          <div className="flex items-center gap-2">
+            <p className="text-base font-semibold text-neutral-900">
+              {isDragging ? 'Drop files here' : 'Drop files or click to browse'}
+            </p>
+            <InlineHelp label="How does file upload work?">
+              Files never leave your browser. Synapse validates each file, enforces the 10 MB limit,
+              and extracts text locally before populating the workspace.
+            </InlineHelp>
+          </div>
+          <p className="text-sm text-neutral-600">
             {multiple ? 'Upload one or more files' : 'Upload a single file'}
           </p>
         </div>
 
         {/* Supported formats */}
-        <div className="mt-4 space-y-1 text-xs text-neutral-500">
+        <div id={descriptionId} className="mt-4 space-y-1 text-xs text-neutral-500">
           <p>
             <span className="font-medium">Supported formats:</span>{' '}
             {getSupportedFormatsDisplay()}

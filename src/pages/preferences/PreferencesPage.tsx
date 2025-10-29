@@ -336,7 +336,7 @@ export const PreferencesPage = () => {
                 type="button"
                 onClick={handleSave}
                 disabled={!canSave}
-                className="rounded-lg bg-primary-600 px-5 py-2 text-sm font-semibold text-white shadow hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-60"
+                className="rounded-lg bg-synapse-600 px-5 py-2 text-sm font-semibold text-white shadow-brand hover:bg-synapse-700 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 Save changes
               </button>

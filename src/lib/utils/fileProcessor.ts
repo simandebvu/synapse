@@ -5,6 +5,7 @@
 import * as pdfjsLib from 'pdfjs-dist'
 import mammoth from 'mammoth'
 import type { SupportedFileType } from './fileValidation'
+import { loadPreferences } from '@/lib/storage/preferences'
 
 /**
  * Configure PDF.js worker
@@ -31,11 +32,35 @@ const getWorkerUrl = (): string => {
 // Configure PDF.js worker
 pdfjsLib.GlobalWorkerOptions.workerSrc = getWorkerUrl()
 
-// Configure standard font data URL (optional but removes warning)
-// Using CDN for fonts is acceptable as they're non-executable resources
-if (typeof window !== 'undefined') {
-  ;(pdfjsLib as unknown as { GlobalWorkerOptions: { standardFontDataUrl?: string } }).GlobalWorkerOptions.standardFontDataUrl = `https://cdn.jsdelivr.net/npm/pdfjs-dist@${pdfjsLib.version}/standard_fonts/`
+/**
+ * Setup PDF fonts based on user preference
+ * Only loads external fonts if explicitly enabled by user
+ * Exported for dynamic reconfiguration when preference changes
+ */
+export const setupPdfFonts = () => {
+  if (typeof window === 'undefined') return
+
+  const prefs = loadPreferences()
+
+  // Only set CDN font URL if user has explicitly enabled it
+  // Default is false for privacy (no external requests)
+  if (prefs.useExternalPdfFonts) {
+    ;(pdfjsLib as unknown as { GlobalWorkerOptions: { standardFontDataUrl?: string } })
+      .GlobalWorkerOptions.standardFontDataUrl =
+      `https://cdn.jsdelivr.net/npm/pdfjs-dist@${pdfjsLib.version}/standard_fonts/`
+
+    console.log('[PDF Fonts] External fonts enabled - will load from CDN if needed')
+  } else {
+    // When disabled, clear the font URL and use fallback fonts
+    ;(pdfjsLib as unknown as { GlobalWorkerOptions: { standardFontDataUrl?: string } })
+      .GlobalWorkerOptions.standardFontDataUrl = undefined
+
+    console.log('[PDF Fonts] External fonts disabled - using fallback fonts for privacy')
+  }
 }
+
+// Initialize PDF fonts based on user preference
+setupPdfFonts()
 
 export interface ExtractionProgress {
   stage: 'reading' | 'parsing' | 'extracting' | 'complete' | 'error'
@@ -235,10 +260,15 @@ const extractFromPdf = async (
         pdf.getPage(i).then(async (page: pdfjsLib.PDFPageProxy) => {
           const textContent = await page.getTextContent()
           return textContent.items
-            .map((item: pdfjsLib.TextItem | pdfjsLib.TextMarkedContent) => {
-              // Type guard for text items
-              if ('str' in item && typeof item.str === 'string') {
-                return item.str
+            .map((item: unknown) => {
+              // Type guard for text items - items can be TextItem or TextMarkedContent
+              if (
+                typeof item === 'object' &&
+                item !== null &&
+                'str' in item &&
+                typeof (item as { str: unknown }).str === 'string'
+              ) {
+                return (item as { str: string }).str
               }
               return ''
             })

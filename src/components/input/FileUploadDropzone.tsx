@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { InlineHelp } from '@/components/common/InlineHelp'
 import {
   getAcceptedFileTypes,
@@ -20,6 +20,7 @@ export const FileUploadDropzone = ({
 }: FileUploadDropzoneProps) => {
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [isDragging, setIsDragging] = useState(false)
+  const descriptionId = useId()
 
   const handleDragEnter = (e: React.DragEvent<HTMLDivElement>) => {
     e.preventDefault()
@@ -67,7 +68,7 @@ export const FileUploadDropzone = ({
   }
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    if (e.key === 'Enter' || e.key === ' ') {
+    if (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') {
       e.preventDefault()
       handleBrowseClick()
     }
@@ -79,7 +80,11 @@ export const FileUploadDropzone = ({
         isDragging
           ? 'border-primary-500 bg-primary-50'
           : 'border-neutral-300 bg-neutral-50'
-      } ${disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer hover:border-primary-400 hover:bg-primary-50/50'}`}
+      } ${
+        disabled
+          ? 'cursor-not-allowed opacity-50'
+          : 'cursor-pointer hover:border-primary-400 hover:bg-primary-50/50 focus-visible:ring-4 focus-visible:ring-primary-500/40'
+      }`}
       onDragEnter={handleDragEnter}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
@@ -89,6 +94,7 @@ export const FileUploadDropzone = ({
       role="button"
       tabIndex={disabled ? -1 : 0}
       aria-label="Upload files"
+      aria-describedby={descriptionId}
       aria-disabled={disabled}
     >
       <input
@@ -138,7 +144,7 @@ export const FileUploadDropzone = ({
         </div>
 
         {/* Supported formats */}
-        <div className="mt-4 space-y-1 text-xs text-neutral-500">
+        <div id={descriptionId} className="mt-4 space-y-1 text-xs text-neutral-500">
           <p>
             <span className="font-medium">Supported formats:</span>{' '}
             {getSupportedFormatsDisplay()}

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { NavLink } from 'react-router-dom'
 import { Logo } from '@/components/common/Logo'
 import { ThemeToggle } from '@/components/common/ThemeToggle'
@@ -57,6 +57,15 @@ const mobileNavLinkClass = ({ isActive }: { isActive: boolean }) =>
 export const AppHeader = () => {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
   const { openHelp } = useHelpPanelContext()
+  const menuTriggerRef = useRef<HTMLButtonElement>(null)
+  const mobileMenuRef = useRef<HTMLDivElement>(null)
+
+  const closeMobileMenu = useCallback((focusTrigger = false) => {
+    setIsMobileMenuOpen(false)
+    if (focusTrigger) {
+      menuTriggerRef.current?.focus()
+    }
+  }, [])
 
   useEffect(() => {
     if (!isMobileMenuOpen) {
@@ -65,15 +74,78 @@ export const AppHeader = () => {
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        setIsMobileMenuOpen(false)
+        event.preventDefault()
+        closeMobileMenu(true)
+      }
+    }
+
+    document.addEventListener('keydown', handleKeyDown)
+    return () => document.removeEventListener('keydown', handleKeyDown)
+  }, [isMobileMenuOpen, closeMobileMenu])
+
+  useEffect(() => {
+    if (!isMobileMenuOpen) {
+      return
+    }
+
+    const menuEl = mobileMenuRef.current
+    if (!menuEl) {
+      return
+    }
+
+    const focusableSelector = [
+      'a[href]',
+      'button:not([disabled])',
+      'input:not([disabled])',
+      'select:not([disabled])',
+      'textarea:not([disabled])',
+      '[tabindex]:not([tabindex="-1"])',
+    ].join(',')
+
+    const getFocusableElements = () => {
+      const focusable = Array.from(menuEl.querySelectorAll<HTMLElement>(focusableSelector))
+      return focusable.filter(
+        (element) => !element.hasAttribute('data-focus-guard') && element.offsetParent !== null,
+      )
+    }
+
+    const focusableElements = getFocusableElements()
+    if (focusableElements.length > 0) {
+      focusableElements[0].focus()
+    }
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Tab') {
+        return
+      }
+
+      if (!menuEl.contains(document.activeElement)) {
+        return
+      }
+
+      const elements = getFocusableElements()
+      if (elements.length === 0) {
+        event.preventDefault()
+        return
+      }
+
+      const first = elements[0]
+      const last = elements[elements.length - 1]
+
+      if (event.shiftKey) {
+        if (document.activeElement === first) {
+          event.preventDefault()
+          last.focus()
+        }
+      } else if (document.activeElement === last) {
+        event.preventDefault()
+        first.focus()
       }
     }
 
     document.addEventListener('keydown', handleKeyDown)
     return () => document.removeEventListener('keydown', handleKeyDown)
   }, [isMobileMenuOpen])
-
-  const closeMobileMenu = () => setIsMobileMenuOpen(false)
 
   const renderMobileNav = (item: NavItem) => {
     if (item.external) {
@@ -84,7 +156,7 @@ export const AppHeader = () => {
           target="_blank"
           rel="noreferrer"
           className="flex items-center justify-between rounded-xl px-4 py-3 text-sm font-semibold text-neutral-800 transition hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-100 dark:hover:bg-neutral-800 dark:hover:text-neutral-50"
-          onClick={closeMobileMenu}
+          onClick={() => closeMobileMenu(true)}
         >
           <span>{item.label}</span>
           <svg
@@ -102,7 +174,12 @@ export const AppHeader = () => {
     }
 
     return (
-      <NavLink key={item.to} to={item.to} className={mobileNavLinkClass} onClick={closeMobileMenu}>
+      <NavLink
+        key={item.to}
+        to={item.to}
+        className={mobileNavLinkClass}
+        onClick={() => closeMobileMenu(true)}
+      >
         {item.label}
       </NavLink>
     )
@@ -113,6 +190,7 @@ export const AppHeader = () => {
       <div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-4 px-4 py-4 sm:px-6 lg:px-8">
         <div className="flex items-center gap-3">
           <button
+            ref={menuTriggerRef}
             type="button"
             onClick={() => setIsMobileMenuOpen(true)}
             className="flex h-10 w-10 items-center justify-center rounded-xl border border-neutral-200 text-neutral-600 transition hover:border-neutral-400 hover:text-neutral-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-synapse-500 dark:border-neutral-700 dark:text-neutral-300 dark:hover:border-neutral-500 dark:hover:text-white lg:hidden"
@@ -186,10 +264,19 @@ export const AppHeader = () => {
         <div className="lg:hidden">
           <div
             className="fixed inset-0 z-40 bg-neutral-900/50 backdrop-blur-sm dark:bg-black/70"
-            onClick={closeMobileMenu}
+            onClick={() => closeMobileMenu(true)}
             role="presentation"
           />
-          <div className="fixed inset-x-0 top-[72px] z-50 mx-4 rounded-3xl border border-neutral-200 bg-white/95 p-4 shadow-xl dark:border-neutral-700 dark:bg-neutral-900/95">
+          <div
+            ref={mobileMenuRef}
+            className="fixed inset-x-0 top-[72px] z-50 mx-4 rounded-3xl border border-neutral-200 bg-white/95 p-4 shadow-xl dark:border-neutral-700 dark:bg-neutral-900/95"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="mobile-menu-title"
+          >
+            <h2 id="mobile-menu-title" className="sr-only">
+              Navigation menu
+            </h2>
             <div className="space-y-3">
               <nav aria-label="Primary">
                 <div className="space-y-2">{primaryNavigation.map(renderMobileNav)}</div>
@@ -202,7 +289,7 @@ export const AppHeader = () => {
                     target="_blank"
                     rel="noreferrer"
                     className="flex items-center justify-between rounded-xl px-4 py-3 text-sm font-semibold text-neutral-700 transition hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-200 dark:hover:bg-neutral-800 dark:hover:text-neutral-50"
-                    onClick={closeMobileMenu}
+                    onClick={() => closeMobileMenu(true)}
                   >
                     <span>{item.label}</span>
                     <svg
@@ -228,7 +315,7 @@ export const AppHeader = () => {
               </div>
               <button
                 type="button"
-                onClick={closeMobileMenu}
+                onClick={() => closeMobileMenu(true)}
                 className="w-full rounded-xl border border-neutral-300 px-4 py-2 text-sm font-semibold text-neutral-700 transition hover:border-neutral-400 hover:bg-neutral-100 dark:border-neutral-700 dark:text-neutral-200 dark:hover:border-neutral-500 dark:hover:bg-neutral-800"
               >
                 Close menu

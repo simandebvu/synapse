@@ -2,20 +2,31 @@
 
 Synapse is a Vite + React + TypeScript application that turns complex content into accessible experiences using Chrome's built-in AI APIs. The application provides interactive demos and practical implementations of Chrome's Rewriter, Translator, and Prompt APIs with robust error handling, streaming support, and production-ready service wrappers.
 
-## Getting Started
+## Prerequisites
+
+- Node.js 18+ (LTS recommended) and npm 9+
+- Chrome Canary/Dev 130+ with the Chrome Built-in AI origin trial enabled
+- Valid Origin Trial token configured in `.env` (`VITE_CHROME_AI_ORIGIN_TRIAL_TOKEN`)
+- `chrome://flags/#optimization-guide-on-device-model` set to **Enabled**
+
+## Setup
 
 1. **Install dependencies**
    ```bash
    npm install
    ```
-2. **Configure Chrome AI origin trial**
-   - Request a token from [Chrome Origin Trials](https://developer.chrome.com/origintrials/#/trials/active).
-   - Create a `.env` file based on `.env.example` and paste the token in `VITE_CHROME_AI_ORIGIN_TRIAL_TOKEN`.
-3. **Run the dev server**
+2. **Create environment file**
+   ```bash
+   cp .env.example .env
+   ```
+3. **Configure Chrome AI origin trial**
+   - Request a token from [Chrome Origin Trials](https://developer.chrome.com/origintrials/#/trials/active)
+   - Paste the token into `.env` under `VITE_CHROME_AI_ORIGIN_TRIAL_TOKEN`
+4. **Run the dev server**
    ```bash
    npm run dev
    ```
-4. **Open in Chrome Canary** at the URL printed in the terminal (default `http://localhost:5173`). Ensure the matching origin trial flag is enabled.
+5. **Open in Chrome Canary/Dev** at the printed URL (default `http://localhost:5173`). Ensure the origin trial flag remains enabled and the token is valid for the local domain.
 
 ## User Documentation
 
@@ -45,6 +56,14 @@ Synapse is a Vite + React + TypeScript application that turns complex content in
 - **File Upload System**: Drag-and-drop file upload with support for TXT, PDF, and DOCX formats
   - Automatic text extraction with progress indicators
   - File content validation (magic number verification)
+
+## Accessibility
+
+- Skip navigation link and consistent page landmarks keep keyboard users oriented.
+- Global focus indicators respect system high-contrast preferences while remaining visible in all themes.
+- Theme toggle offers light, dark, system, and high-contrast palettes; preferences persist across sessions.
+- Menus, drawers, and pickers support full keyboard navigation, roving focus, and Escape to close.
+- File uploads, format selectors, and example loaders expose ARIA labels, status messaging, and focus management for assistive tech.
   - Duplicate file detection
   - Retry logic for failed extractions
   - Dynamic timeout scaling based on file size
@@ -111,6 +130,8 @@ npm run test:e2e:ui     # E2E interactive mode
 - **Local storage:** Namespaced helpers (`createLocalStorageNamespace`) and `preferencesStorage` wrapper
 - **Chrome AI readiness:** Origin trial token support via `<meta>` tag with comprehensive capability detection
 
+For diagrams and deeper explanations of each layer, read [`docs/architecture.md`](docs/architecture.md).
+
 ## Project Structure
 
 ```
@@ -154,7 +175,9 @@ Each demo includes:
 - Browser compatibility checks
 - Comprehensive diagnostics
 
-## Scripts
+## Developer Workflow
+
+Use the npm scripts below while iterating. Build and lint commands should pass before you open a pull request.
 
 - `npm run dev` – Start Vite dev server.
 - `npm run build` – Type-check and build for production.
@@ -516,3 +539,8 @@ You can verify our privacy claims by:
 - Implement Writer & Proofreader API demos
 - Integrate state management (Zustand) for cross-component state
 - Add visual regression testing (Percy/Chromatic)
+
+## Additional Documentation
+- [`docs/architecture.md`](docs/architecture.md) – Layer breakdown, data flow, and diagrams.
+- [`docs/chrome-ai-apis.md`](docs/chrome-ai-apis.md) – Chrome AI service contracts, initialization steps, and troubleshooting.
+- [`docs/adr`](docs/adr) – Architecture decision records for foundational choices.

@@ -18,15 +18,17 @@ export const LanguageCard = ({
       key={code}
       type="button"
       onClick={() => onToggleFavorite(code)}
-      className={`flex items-center gap-3 rounded-lg border px-4 py-3 text-left transition ${
+      className={`flex items-center gap-3 rounded-lg border px-4 py-3 text-left transition hc-surface ${
         isFavorite
-          ? 'border-yellow-300 bg-yellow-50'
+          ? 'border-yellow-300 bg-yellow-50 hc-surface--active'
           : 'border-neutral-200 bg-white hover:border-neutral-300 hover:bg-neutral-50'
       }`}
     >
       <svg
         className={`h-5 w-5 flex-shrink-0 ${
-          isFavorite ? 'fill-yellow-500 text-yellow-500' : 'text-neutral-300'
+          isFavorite
+            ? 'fill-yellow-500 text-yellow-500 hc-icon-accent'
+            : 'text-neutral-300'
         }`}
         xmlns="http://www.w3.org/2000/svg"
         viewBox="0 0 24 24"
@@ -39,7 +41,7 @@ export const LanguageCard = ({
       <div className="flex-1">
         <span
           className={`text-sm font-medium ${
-            isFavorite ? 'text-yellow-900' : 'text-neutral-700'
+            isFavorite ? 'text-yellow-900 hc-text-accent' : 'text-neutral-700'
           }`}
         >
           {name}

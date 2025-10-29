@@ -1,14 +1,13 @@
 import type { ReactElement } from 'react'
-
-type Theme = 'light' | 'dark' | 'system'
+import type { ThemeSetting } from '@/hooks/useTheme'
 
 interface ThemeSelectorProps {
-  currentTheme: Theme
-  onThemeChange: (theme: Theme) => void
+  currentTheme: ThemeSetting
+  onThemeChange: (theme: ThemeSetting) => void
 }
 
 interface ThemeOption {
-  value: Theme
+  value: ThemeSetting
   label: string
   description: string
   icon: ReactElement
@@ -75,6 +74,23 @@ const themes: ThemeOption[] = [
       </svg>
     ),
   },
+  {
+    value: 'high-contrast',
+    label: 'High contrast',
+    description: 'Yellow on black for maximum readability',
+    icon: (
+      <svg
+        className="h-5 w-5"
+        viewBox="0 0 24 24"
+        stroke="currentColor"
+        strokeWidth={1.5}
+        fill="none"
+      >
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 3a9 9 0 109 9H12z" fill="currentColor" stroke="none" />
+      </svg>
+    ),
+  },
 ]
 
 export const ThemeSelector = ({
@@ -82,7 +98,7 @@ export const ThemeSelector = ({
   onThemeChange,
 }: ThemeSelectorProps): ReactElement => {
   return (
-    <div className="grid gap-4 sm:grid-cols-3">
+    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
       {themes.map((themeOption) => {
         const isSelected = currentTheme === themeOption.value
         return (
@@ -90,10 +106,11 @@ export const ThemeSelector = ({
             key={themeOption.value}
             type="button"
             onClick={() => onThemeChange(themeOption.value)}
+            aria-pressed={isSelected}
             className={`flex flex-col items-start rounded-2xl border px-5 py-4 text-left transition ${
               isSelected
-                ? 'border-primary-600 shadow-[0_0_0_4px_rgba(59,130,246,0.15)]'
-                : 'border-neutral-200 hover:border-neutral-300'
+                ? 'border-primary-600 shadow-[0_0_0_4px_rgba(59,130,246,0.2)] focus-visible:ring-4 focus-visible:ring-primary-500/40'
+                : 'border-neutral-200 hover:border-neutral-300 focus-visible:ring-4 focus-visible:ring-primary-500/40'
             }`}
           >
             <div className="flex items-center gap-3">

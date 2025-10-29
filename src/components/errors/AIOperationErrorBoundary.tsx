@@ -1,4 +1,3 @@
-/* eslint-disable react-refresh/only-export-components */
 import { Component, type ErrorInfo, type ReactNode } from 'react'
 import { reportError } from '@/lib/errors/report-error'
 import { ErrorStateWithRetry } from './ErrorStateWithRetry'

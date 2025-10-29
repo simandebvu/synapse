@@ -50,7 +50,6 @@ const HelpIcon = ({ className }: { className?: string }) => (
 export const HelpButton = ({
   variant = 'icon',
   size = 'medium',
-  topicId: _topicId,
   onClick,
   children,
   className = '',

@@ -2,11 +2,16 @@ import { render as rtlRender } from '@testing-library/react'
 import type { RenderOptions } from '@testing-library/react'
 import type { ReactElement } from 'react'
 import { BrowserRouter } from 'react-router-dom'
+import { HelpPanelProvider } from '@/components/help/HelpPanelContext'
 
 // Custom render function that wraps components with necessary providers
 function render(ui: ReactElement, options?: Omit<RenderOptions, 'wrapper'>) {
   function Wrapper({ children }: { children: React.ReactNode }) {
-    return <BrowserRouter>{children}</BrowserRouter>
+    return (
+      <BrowserRouter>
+        <HelpPanelProvider>{children}</HelpPanelProvider>
+      </BrowserRouter>
+    )
   }
 
   return rtlRender(ui, { wrapper: Wrapper, ...options })

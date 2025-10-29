@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { InlineHelp } from '@/components/common/InlineHelp'
 import {
   getAcceptedFileTypes,
   getSupportedFormatsDisplay,
@@ -121,11 +122,17 @@ export const FileUploadDropzone = ({
         </div>
 
         {/* Main text */}
-        <div className="mb-2">
-          <p className="text-base font-semibold text-neutral-900">
-            {isDragging ? 'Drop files here' : 'Drop files or click to browse'}
-          </p>
-          <p className="mt-1 text-sm text-neutral-600">
+        <div className="mb-2 flex flex-col items-center gap-2">
+          <div className="flex items-center gap-2">
+            <p className="text-base font-semibold text-neutral-900">
+              {isDragging ? 'Drop files here' : 'Drop files or click to browse'}
+            </p>
+            <InlineHelp label="How does file upload work?">
+              Files never leave your browser. Synapse validates each file, enforces the 10 MB limit,
+              and extracts text locally before populating the workspace.
+            </InlineHelp>
+          </div>
+          <p className="text-sm text-neutral-600">
             {multiple ? 'Upload one or more files' : 'Upload a single file'}
           </p>
         </div>

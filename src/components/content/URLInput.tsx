@@ -1,4 +1,5 @@
 import { useState, useCallback, type FormEvent } from 'react'
+import { InlineHelp } from '@/components/common/InlineHelp'
 import { isLikelyURL } from '@/lib/content-extraction'
 
 export interface URLInputProps {
@@ -66,9 +67,15 @@ export const URLInput = ({
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-3">
       <div className="flex flex-col gap-2">
-        <label htmlFor="url-input" className="text-sm font-semibold text-neutral-700">
-          Article URL
-        </label>
+        <div className="flex items-center gap-2">
+          <label htmlFor="url-input" className="text-sm font-semibold text-neutral-700">
+            Article URL
+          </label>
+          <InlineHelp label="What types of URLs work best?">
+            Use public pages that expose readable article content. Some sites block cross-origin
+            requests; if extraction fails, try a different source or the file upload mode.
+          </InlineHelp>
+        </div>
         <div className="relative">
           <input
             id="url-input"

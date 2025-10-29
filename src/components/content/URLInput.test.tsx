@@ -229,7 +229,7 @@ describe('URLInput', () => {
 
     it('should disable submit button when loading', () => {
       render(<URLInput onSubmit={mockOnSubmit} isLoading={true} />)
-      const button = screen.getByRole('button')
+      const button = screen.getByRole('button', { name: /Extract/i })
       expect(button).toBeDisabled()
     })
 
@@ -339,7 +339,7 @@ describe('URLInput', () => {
       const user = userEvent.setup()
       render(<URLInput onSubmit={mockOnSubmit} isLoading={true} initialURL="https://example.com" />)
 
-      const button = screen.getByRole('button')
+      const button = screen.getByRole('button', { name: /Extract/i })
       await user.click(button)
 
       expect(mockOnSubmit).not.toHaveBeenCalled()
@@ -354,7 +354,7 @@ describe('URLInput', () => {
       const input = screen.getByLabelText('Article URL')
       await user.type(input, 'not a url')
 
-      const button = screen.getByRole('button')
+      const button = screen.getByRole('button', { name: /Extract/i })
       expect(button).toBeDisabled()
     })
 
@@ -365,19 +365,19 @@ describe('URLInput', () => {
       const input = screen.getByLabelText('Article URL')
       await user.type(input, 'https://example.com')
 
-      const button = screen.getByRole('button')
+      const button = screen.getByRole('button', { name: /Extract/i })
       expect(button).not.toBeDisabled()
     })
 
     it('should disable button for empty input', () => {
       render(<URLInput onSubmit={mockOnSubmit} />)
-      const button = screen.getByRole('button')
+      const button = screen.getByRole('button', { name: /Extract/i })
       expect(button).toBeDisabled()
     })
 
     it('should have disabled styling when disabled', () => {
       render(<URLInput onSubmit={mockOnSubmit} />)
-      const button = screen.getByRole('button')
+      const button = screen.getByRole('button', { name: /Extract/i })
       expect(button).toHaveClass('disabled:opacity-50', 'disabled:cursor-not-allowed')
     })
   })
@@ -468,7 +468,7 @@ describe('URLInput', () => {
       await user.click(input)
       await user.paste('https://example.com/article?id=123&name=test%20value')
 
-      const button = screen.getByRole('button')
+      const button = screen.getByRole('button', { name: /Extract/i })
       await user.click(button)
 
       expect(mockOnSubmit).toHaveBeenCalledWith('https://example.com/article?id=123&name=test%20value')
@@ -483,7 +483,7 @@ describe('URLInput', () => {
       await user.click(input)
       await user.paste('  https://example.com  ')
 
-      const button = screen.getByRole('button')
+      const button = screen.getByRole('button', { name: /Extract/i })
       await user.click(button)
 
       expect(mockOnSubmit).toHaveBeenCalledWith('https://example.com')

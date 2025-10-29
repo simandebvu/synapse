@@ -13,8 +13,9 @@ import { EmptyState, ProcessingState, SuccessMessage, MultiFormatProgress, type 
 import { useFileUpload } from '@/hooks/useFileUpload'
 import { useContentExtraction } from '@/hooks/useContentExtraction'
 import { useProcessingHistory } from '@/hooks/useProcessingHistory'
+import { useToast } from '@/hooks/useToast'
 import { loadPreferences, persistPreferences, PreferenceKey } from '@/lib/storage/preferences'
-import { getFormatLabels } from '@/constants/formats'
+import { FORMAT_OPTIONS, getFormatLabels } from '@/constants/formats'
 import type { FormatType } from '@/lib/chrome-ai/types'
 import type { ProcessingHistoryEntry, ProcessingHistorySource } from '@/lib/storage/history'
 import type {
@@ -97,6 +98,9 @@ export const WorkspacePage = () => {
     clearHistory: clearHistoryEntries,
     getExportPayload: getHistoryExportPayload,
   } = useProcessingHistory()
+
+  const { showSuccess, showError } = useToast()
+
   // Loaded but not yet used - will be used when language selector is added to workspace
   const [, setTargetLanguage] = useState<string>('en')
   const streamingResultsRef = useRef<Partial<Record<FormatType, string>>>({})
@@ -114,14 +118,41 @@ export const WorkspacePage = () => {
     onExtractionComplete: () => {
       // Combine extracted text from all files
       setExtractedText(fileUpload.getAllExtractedText())
+      showSuccess('File extracted', {
+        message: 'Text content successfully extracted from file',
+        duration: 3000,
+      })
     },
     onExtractionError: (error) => {
       console.error('File extraction error:', error)
+      showError('File extraction failed', {
+        message: error || 'Failed to extract text from file',
+        duration: 7000,
+      })
     },
   })
 
   // URL extraction hook
   const { extract, content, error: extractionError, isLoading, clear } = useContentExtraction()
+
+  // Show toasts for URL extraction
+  useEffect(() => {
+    if (content && content.textContent) {
+      showSuccess('Content extracted', {
+        message: 'Successfully extracted content from URL',
+        duration: 3000,
+      })
+    }
+  }, [content, showSuccess])
+
+  useEffect(() => {
+    if (extractionError) {
+      showError('Extraction failed', {
+        message: extractionError.message || 'Failed to extract content from URL',
+        duration: 7000,
+      })
+    }
+  }, [extractionError, showError])
 
   const selectInputMode = (mode: InputMode) => {
     if (mode === inputMode) {
@@ -227,6 +258,13 @@ export const WorkspacePage = () => {
 
     setLastSuccessMeta(buildSuccessMetrics(original, result, processingStartedAt))
     setProcessingStartedAt(null)
+
+    // Show success toast
+    const formatLabel = FORMAT_OPTIONS[formats[0]]?.label || formats[0]
+    showSuccess('Transformation complete', {
+      message: `Successfully transformed to ${formatLabel}`,
+      duration: 4000,
+    })
   }
 
   const handleMultiFormatComplete = (
@@ -268,6 +306,13 @@ export const WorkspacePage = () => {
     setLastSuccessMeta(buildSuccessMetrics(original, primaryResult, processingStartedAt))
     setProcessingStartedAt(null)
     completedFormatsRef.current = new Set()
+
+    // Show success toast for multi-format
+    const count = formats.length
+    showSuccess('All formats complete', {
+      message: `Successfully generated ${count} format${count > 1 ? 's' : ''}`,
+      duration: 4000,
+    })
   }
 
   const handleStreamingUpdate = useCallback(
@@ -320,6 +365,12 @@ export const WorkspacePage = () => {
     setOperationProgress(null)
     setMultiFormatProgressMap(new Map())
     setAggregateProgress(null)
+
+    // Show error toast
+    showError('Transformation failed', {
+      message: error.message || 'An error occurred during processing',
+      duration: 7000,
+    })
   }
 
   const handleClearResults = () => {

@@ -1,52 +1,90 @@
-import { useState, useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { loadPreferences, persistPreferences, PreferenceKey } from '@/lib/storage/preferences'
 
-type Theme = 'light' | 'dark' | 'system'
+export type ThemeSetting = 'light' | 'dark' | 'system' | 'high-contrast'
+
+const COLOR_SCHEME_QUERY = '(prefers-color-scheme: dark)'
+const CONTRAST_QUERY = '(prefers-contrast: more)'
+
+const resolveSystemTheme = (): Exclude<ThemeSetting, 'system'> => {
+  if (typeof window === 'undefined') {
+    return 'light'
+  }
+
+  const prefersHighContrast = window.matchMedia(CONTRAST_QUERY).matches
+  if (prefersHighContrast) {
+    return 'high-contrast'
+  }
+
+  const prefersDark = window.matchMedia(COLOR_SCHEME_QUERY).matches
+  return prefersDark ? 'dark' : 'light'
+}
 
 export const useTheme = () => {
-  const [theme, setThemeState] = useState<Theme>('system')
-  const themeRef = useRef<Theme>(theme)
+  const [theme, setThemeState] = useState<ThemeSetting>('system')
+  const themeRef = useRef<ThemeSetting>('system')
 
-  // Keep ref in sync with state
+  const applyTheme = useCallback((target: ThemeSetting) => {
+    if (typeof document === 'undefined') {
+      return
+    }
+
+    const root = document.documentElement
+    const themeToApply = target === 'system' ? resolveSystemTheme() : target
+    root.setAttribute('data-theme', themeToApply)
+  }, [])
+
+  // Keep ref in sync with state for event listeners
   useEffect(() => {
     themeRef.current = theme
   }, [theme])
 
+  // Initial load + listen for system changes
   useEffect(() => {
     const prefs = loadPreferences()
-    const savedTheme = prefs.theme ?? 'system'
+    const savedTheme = (prefs.theme as ThemeSetting) ?? 'system'
     setThemeState(savedTheme)
+    themeRef.current = savedTheme
     applyTheme(savedTheme)
 
-    // Listen for system theme changes when in system mode
-    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)')
-    const handler = () => {
-      // Use ref to avoid stale closure
+    if (typeof window === 'undefined') {
+      return
+    }
+
+    const colorSchemeQuery = window.matchMedia(COLOR_SCHEME_QUERY)
+    const contrastQuery = window.matchMedia(CONTRAST_QUERY)
+
+    const handleSystemPreferenceChange = () => {
       if (themeRef.current === 'system') {
         applyTheme('system')
+        persistPreferences({
+          [PreferenceKey.HighContrast]: resolveSystemTheme() === 'high-contrast',
+        })
       }
     }
 
-    mediaQuery.addEventListener('change', handler)
-    return () => mediaQuery.removeEventListener('change', handler)
-  }, [])
+    colorSchemeQuery.addEventListener('change', handleSystemPreferenceChange)
+    contrastQuery.addEventListener('change', handleSystemPreferenceChange)
 
-  const applyTheme = (newTheme: Theme) => {
-    const root = document.documentElement
-
-    if (newTheme === 'system') {
-      const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches
-      root.setAttribute('data-theme', prefersDark ? 'dark' : 'light')
-    } else {
-      root.setAttribute('data-theme', newTheme)
+    return () => {
+      colorSchemeQuery.removeEventListener('change', handleSystemPreferenceChange)
+      contrastQuery.removeEventListener('change', handleSystemPreferenceChange)
     }
-  }
+  }, [applyTheme])
 
-  const setTheme = (newTheme: Theme) => {
-    setThemeState(newTheme)
-    applyTheme(newTheme)
+  const setTheme = (nextTheme: ThemeSetting) => {
+    setThemeState(nextTheme)
+    themeRef.current = nextTheme
+    applyTheme(nextTheme)
+
     persistPreferences({
-      [PreferenceKey.Theme]: newTheme,
+      [PreferenceKey.Theme]: nextTheme,
+      [PreferenceKey.HighContrast]:
+        nextTheme === 'high-contrast'
+          ? true
+          : nextTheme === 'system'
+            ? resolveSystemTheme() === 'high-contrast'
+            : false,
     })
   }
 

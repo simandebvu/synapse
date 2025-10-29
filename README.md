@@ -45,6 +45,14 @@ Synapse is a Vite + React + TypeScript application that turns complex content in
 - **File Upload System**: Drag-and-drop file upload with support for TXT, PDF, and DOCX formats
   - Automatic text extraction with progress indicators
   - File content validation (magic number verification)
+
+## Accessibility
+
+- Skip navigation link and consistent page landmarks keep keyboard users oriented.
+- Global focus indicators respect system high-contrast preferences while remaining visible in all themes.
+- Theme toggle offers light, dark, system, and high-contrast palettes; preferences persist across sessions.
+- Menus, drawers, and pickers support full keyboard navigation, roving focus, and Escape to close.
+- File uploads, format selectors, and example loaders expose ARIA labels, status messaging, and focus management for assistive tech.
   - Duplicate file detection
   - Retry logic for failed extractions
   - Dynamic timeout scaling based on file size

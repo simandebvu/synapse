@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { InlineHelp } from '@/components/common/InlineHelp'
 import type { FormatType } from '@/lib/chrome-ai/types'
 import { FORMAT_OPTIONS, FORMAT_PRESETS, getFormatLabels } from '@/constants/formats'
@@ -18,6 +18,7 @@ export const FormatQuickSelector = ({
   className,
 }: FormatQuickSelectorProps) => {
   const [isExpanded, setIsExpanded] = useState(false)
+  const panelId = useId()
 
   const handleFormatToggle = (type: FormatType) => {
     const isSelected = selectedFormats.includes(type)
@@ -59,7 +60,10 @@ export const FormatQuickSelector = ({
         <button
           type="button"
           onClick={() => setIsExpanded(!isExpanded)}
-          className="flex flex-1 items-center justify-between rounded-lg border border-neutral-300 bg-white px-4 py-3 text-left transition hover:border-neutral-400 hover:bg-neutral-50 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:border-neutral-500 dark:hover:bg-neutral-800"
+          className="flex flex-1 items-center justify-between rounded-lg border border-neutral-300 bg-white px-4 py-3 text-left transition hover:border-neutral-400 hover:bg-neutral-50 focus-visible:ring-2 focus-visible:ring-primary-500 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:border-neutral-500 dark:hover:bg-neutral-800 hc-surface"
+          aria-haspopup="true"
+          aria-expanded={isExpanded}
+          aria-controls={isExpanded ? panelId : undefined}
         >
           <div className="flex items-center gap-3">
             <svg
@@ -100,7 +104,12 @@ export const FormatQuickSelector = ({
 
       {/* Expanded options */}
       {isExpanded && (
-        <div className="mt-2 rounded-lg border border-neutral-200 bg-white p-4 shadow-lg dark:border-neutral-700 dark:bg-neutral-900">
+        <div
+          id={panelId}
+          className="mt-2 rounded-lg border border-neutral-200 bg-white p-4 shadow-lg dark:border-neutral-700 dark:bg-neutral-900 hc-surface"
+          role="group"
+          aria-label="Output format options"
+        >
           {/* Quick presets */}
           <div className="mb-4">
             <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
@@ -112,7 +121,8 @@ export const FormatQuickSelector = ({
                   key={preset.id}
                   type="button"
                   onClick={() => handlePresetClick(preset.formats)}
-                  className="flex items-center justify-between rounded-lg border border-neutral-200 bg-white px-3 py-2 text-left transition hover:border-synapse-300 hover:bg-synapse-50 dark:border-neutral-700 dark:bg-neutral-900 dark:hover:border-synapse-500/40 dark:hover:bg-neutral-800"
+                  className="flex items-center justify-between rounded-lg border border-neutral-200 bg-white px-3 py-2 text-left transition hover:border-synapse-300 hover:bg-synapse-50 focus-visible:ring-2 focus-visible:ring-primary-500 dark:border-neutral-700 dark:bg-neutral-900 dark:hover:border-synapse-500/40 dark:hover:bg-neutral-800 hc-surface"
+                  aria-pressed={JSON.stringify(selectedFormats) === JSON.stringify(preset.formats)}
                 >
                   <div>
                     <p className="text-sm font-medium text-neutral-900 dark:text-neutral-100">{preset.label}</p>
@@ -120,7 +130,7 @@ export const FormatQuickSelector = ({
                   </div>
                   {JSON.stringify(selectedFormats) === JSON.stringify(preset.formats) && (
                     <svg
-                      className="h-5 w-5 text-synapse-600 dark:text-synapse-300"
+                      className="h-5 w-5 text-synapse-600 dark:text-synapse-300 hc-icon-accent"
                       fill="currentColor"
                       viewBox="0 0 20 20"
                     >
@@ -161,19 +171,20 @@ export const FormatQuickSelector = ({
                   type="button"
                   onClick={() => handleFormatToggle(config.type)}
                   disabled={isDisabled}
-                  className={`flex w-full items-center justify-between rounded-lg border px-3 py-2 text-left transition ${
+                  className={`flex w-full items-center justify-between rounded-lg border px-3 py-2 text-left transition hc-surface ${
                     isSelected
-                      ? 'border-synapse-300 bg-synapse-50 dark:border-synapse-500/40 dark:bg-synapse-500/10'
+                      ? 'border-synapse-300 bg-synapse-50 dark:border-synapse-500/40 dark:bg-synapse-500/10 hc-surface--active'
                       : isDisabled
                         ? 'cursor-not-allowed border-neutral-100 bg-neutral-50 opacity-50 dark:border-neutral-800 dark:bg-neutral-900'
                         : 'border-neutral-200 bg-white hover:border-neutral-300 hover:bg-neutral-50 dark:border-neutral-700 dark:bg-neutral-900 dark:hover:border-synapse-500/40 dark:hover:bg-neutral-800'
                   }`}
+                  aria-pressed={isSelected}
                 >
                   <div className="flex items-center gap-3">
                     <div
-                      className={`flex h-5 w-5 items-center justify-center rounded border-2 transition ${
+                      className={`flex h-5 w-5 items-center justify-center rounded border-2 transition hc-chip ${
                         isSelected
-                          ? 'border-synapse-600 bg-synapse-600'
+                          ? 'border-synapse-600 bg-synapse-600 hc-chip--fill'
                           : 'border-neutral-300 bg-white dark:border-neutral-600 dark:bg-neutral-800'
                       }`}
                     >
@@ -203,8 +214,8 @@ export const FormatQuickSelector = ({
           </div>
 
           {/* Selected count */}
-          <div className="mt-4 rounded-lg border border-synapse-200 bg-synapse-50 px-3 py-2 dark:border-synapse-500/40 dark:bg-synapse-500/10">
-            <p className="text-xs text-synapse-900 dark:text-synapse-100">
+          <div className="mt-4 rounded-lg border border-synapse-200 bg-synapse-50 px-3 py-2 dark:border-synapse-500/40 dark:bg-synapse-500/10 hc-surface hc-surface--active">
+            <p className="text-xs text-synapse-900 dark:text-synapse-100 hc-text-accent">
               <span className="font-semibold">{selectedFormats.length}</span> format
               {selectedFormats.length !== 1 ? 's' : ''} selected
             </p>

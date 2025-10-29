@@ -1,5 +1,8 @@
 import type { FormatConfig, FormatPreset, FormatType } from '@/lib/chrome-ai/types'
 
+// Re-export FormatType for convenience
+export type { FormatType } from '@/lib/chrome-ai/types'
+
 /**
  * Configuration for all available content restructuring formats
  */

@@ -12,6 +12,8 @@ import type {
   AIRewriterCreateOptions,
   AIRewriteOptions,
 } from '@/lib/chrome-ai/types'
+import type { OperationProgress, StreamingProgress } from '@/lib/chrome-ai/types/progress'
+import { createOperationProgress } from '@/lib/chrome-ai/utils/progressCalculator'
 
 export interface UseRewriterState {
   /** Current availability status of the Rewriter API */
@@ -31,20 +33,45 @@ export interface UseRewriterState {
 
   /** Download progress for model (when availability is 'downloadable') */
   downloadProgress: { loaded: number; total: number } | null
+
+  /** Current operation progress (for detailed tracking) */
+  operationProgress: OperationProgress | null
+
+  /** Streaming progress (for streaming operations) */
+  streamingProgress: StreamingProgress | null
+}
+
+export interface RewriteWithProgressOptions extends AIRewriteOptions {
+  /** Callback for detailed progress updates */
+  onProgress?: (progress: OperationProgress, error?: Error) => void
+}
+
+export interface RewriteStreamWithProgressOptions extends AIRewriteOptions {
+  /** Callback for streaming progress updates */
+  onStreamingProgress?: (progress: StreamingProgress) => void
 }
 
 export interface UseRewriterActions {
   /** Initialize the rewriter with options */
   initialize: (options?: AIRewriterCreateOptions) => Promise<void>
 
-  /** Rewrite text without streaming */
-  rewrite: (input: string, options?: AIRewriteOptions) => Promise<string>
+  /**
+   * Rewrite text without streaming
+   * @param input - Text to rewrite
+   * @param options - Rewrite options (supports onProgress callback)
+   */
+  rewrite: (input: string, options?: RewriteWithProgressOptions) => Promise<string>
 
-  /** Rewrite text with streaming, calling callback with each chunk */
+  /**
+   * Rewrite text with streaming, calling callback with each chunk
+   * @param input - Text to rewrite
+   * @param onChunk - Callback for each chunk
+   * @param options - Rewrite options (supports onStreamingProgress callback)
+   */
   rewriteStream: (
     input: string,
     onChunk: (chunk: string) => void,
-    options?: AIRewriteOptions
+    options?: RewriteStreamWithProgressOptions
   ) => Promise<void>
 
   /** Destroy the current rewriter instance */
@@ -52,6 +79,9 @@ export interface UseRewriterActions {
 
   /** Clear the current error */
   clearError: () => void
+
+  /** Clear progress state */
+  clearProgress: () => void
 }
 
 export type UseRewriterReturn = UseRewriterState & UseRewriterActions
@@ -90,6 +120,8 @@ export const useRewriter = (
     isReady: false,
     error: null,
     downloadProgress: null,
+    operationProgress: null,
+    streamingProgress: null,
   })
 
   const rewriterRef = useRef<AIRewriter | null>(null)
@@ -201,23 +233,64 @@ export const useRewriter = (
   )
 
   const rewrite = useCallback(
-    async (input: string, options?: AIRewriteOptions): Promise<string> => {
+    async (input: string, options?: RewriteWithProgressOptions): Promise<string> => {
       if (!rewriterRef.current) {
         throw new Error('Rewriter not initialized. Call initialize() first.')
       }
 
-      setState((prev) => ({ ...prev, isRewriting: true, error: null }))
+      const startTime = Date.now()
+      const { onProgress, ...rewriteOptions } = options || {}
+
+      // Initial progress
+      const initialProgress = createOperationProgress('initializing', 0, 1, 'Preparing to rewrite text...')
+      setState((prev) => ({
+        ...prev,
+        isRewriting: true,
+        error: null,
+        operationProgress: initialProgress,
+      }))
+      onProgress?.(initialProgress)
 
       try {
-        const result = await rewriteText(rewriterRef.current, input, options)
-        setState((prev) => ({ ...prev, isRewriting: false }))
+        // Processing progress
+        const processingProgress = createOperationProgress('processing', 1, 1, 'Rewriting text...', {
+          startTime,
+          inputLength: input.length,
+        })
+        setState((prev) => ({ ...prev, operationProgress: processingProgress }))
+        onProgress?.(processingProgress)
+
+        const result = await rewriteText(rewriterRef.current, input, rewriteOptions)
+
+        // Complete progress
+        const completeProgress = createOperationProgress('complete', 1, 1, 'Rewrite complete', {
+          startTime,
+          endTime: Date.now(),
+          inputLength: input.length,
+          outputLength: result.length,
+        })
+        setState((prev) => ({
+          ...prev,
+          isRewriting: false,
+          operationProgress: completeProgress,
+        }))
+        onProgress?.(completeProgress)
+
+        // Clear progress after a delay
+        setTimeout(() => {
+          setState((prev) => ({ ...prev, operationProgress: null }))
+        }, 1000)
+
         return result
       } catch (error) {
         setState((prev) => ({
           ...prev,
           isRewriting: false,
+          operationProgress: null,
           error: error instanceof Error ? error : new Error('Failed to rewrite text'),
         }))
+        const failedProgress = createOperationProgress('complete', 0, 1, 'Rewrite failed')
+        onProgress?.(failedProgress, error as Error)
         throw error
       }
     },
@@ -228,26 +301,78 @@ export const useRewriter = (
     async (
       input: string,
       onChunk: (chunk: string) => void,
-      options?: AIRewriteOptions
+      options?: RewriteStreamWithProgressOptions
     ): Promise<void> => {
       if (!rewriterRef.current) {
         throw new Error('Rewriter not initialized. Call initialize() first.')
       }
 
-      setState((prev) => ({ ...prev, isRewriting: true, error: null }))
+      const startTime = Date.now()
+      const { onStreamingProgress, ...rewriteOptions } = options || {}
+
+      setState((prev) => ({
+        ...prev,
+        isRewriting: true,
+        error: null,
+        streamingProgress: {
+          bytesReceived: 0,
+          chunksReceived: 0,
+          isComplete: false,
+        },
+      }))
 
       try {
-        const stream = rewriteTextStreaming(rewriterRef.current, input, options)
+        const stream = rewriteTextStreaming(rewriterRef.current, input, rewriteOptions)
+        let bytesReceived = 0
+        let chunksReceived = 0
+        let accumulatedText = ''
 
         for await (const chunk of stream) {
+          bytesReceived += chunk.length
+          chunksReceived += 1
+          accumulatedText += chunk
+
+          // Update streaming progress
+          const progress: StreamingProgress = {
+            bytesReceived,
+            chunksReceived,
+            isComplete: false,
+            partialContent: accumulatedText,
+            // Calculate streaming rate
+            streamingRate: Math.round(bytesReceived / ((Date.now() - startTime) / 1000)),
+          }
+
+          setState((prev) => ({ ...prev, streamingProgress: progress }))
+          onStreamingProgress?.(progress)
+
           onChunk(chunk)
         }
 
-        setState((prev) => ({ ...prev, isRewriting: false }))
+        // Mark as complete
+        const finalProgress: StreamingProgress = {
+          bytesReceived,
+          chunksReceived,
+          isComplete: true,
+          partialContent: accumulatedText,
+          streamingRate: Math.round(bytesReceived / ((Date.now() - startTime) / 1000)),
+        }
+
+        setState((prev) => ({
+          ...prev,
+          isRewriting: false,
+          streamingProgress: finalProgress,
+        }))
+        onStreamingProgress?.(finalProgress)
+
+        // Clear streaming progress after a delay
+        setTimeout(() => {
+          setState((prev) => ({ ...prev, streamingProgress: null }))
+        }, 1000)
       } catch (error) {
         setState((prev) => ({
           ...prev,
           isRewriting: false,
+          streamingProgress: null,
           error: error instanceof Error ? error : new Error('Failed to stream rewrite'),
         }))
         throw error
@@ -272,6 +397,14 @@ export const useRewriter = (
     setState((prev) => ({ ...prev, error: null }))
   }, [])
 
+  const clearProgress = useCallback(() => {
+    setState((prev) => ({
+      ...prev,
+      operationProgress: null,
+      streamingProgress: null,
+    }))
+  }, [])
+
   return {
     ...state,
     initialize,
@@ -279,6 +412,7 @@ export const useRewriter = (
     rewriteStream,
     destroy,
     clearError,
+    clearProgress,
   }
 }
 

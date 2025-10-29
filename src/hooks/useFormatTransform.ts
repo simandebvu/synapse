@@ -6,6 +6,17 @@ import {
 } from '@/lib/chrome-ai/services/FormatTransformService'
 import { checkPromptAvailability } from '@/lib/chrome-ai/prompt'
 import type { AICapabilityAvailability, FormatType } from '@/lib/chrome-ai/types'
+import type {
+  OperationProgress,
+  StreamingProgress,
+  MultiFormatProgress,
+  AggregateProgress,
+} from '@/lib/chrome-ai/types/progress'
+import {
+  createOperationProgress,
+  calculateStreamingProgress,
+  aggregateMultiFormatProgress,
+} from '@/lib/chrome-ai/utils/progressCalculator'
 
 const REQUEST_DEBOUNCE_MS = 250
 
@@ -28,8 +39,38 @@ export interface UseFormatTransformState {
   /** Download progress for model (when availability is 'downloadable') */
   downloadProgress: { loaded: number; total: number } | null
 
-  /** Progress tracking for multi-format transformations */
+  /** Progress tracking for multi-format transformations (legacy - number percentages) */
   formatProgress: Map<FormatType, number>
+
+  /** Current operation progress (for single-format operations) */
+  operationProgress: OperationProgress | null
+
+  /** Streaming progress (for streaming operations) */
+  streamingProgress: StreamingProgress | null
+
+  /** Multi-format progress (for detailed multi-format tracking) */
+  multiFormatProgress: Map<FormatType, MultiFormatProgress>
+
+  /** Aggregated progress across all formats */
+  aggregateProgress: AggregateProgress | null
+}
+
+export interface TransformWithProgressOptions extends TransformOptions {
+  /** Callback for detailed operation progress updates */
+  onProgress?: (progress: OperationProgress, error?: Error) => void
+}
+
+export interface TransformStreamWithProgressOptions extends TransformOptions {
+  /** Callback for streaming progress updates */
+  onStreamingProgress?: (progress: StreamingProgress) => void
+}
+
+export interface MultiFormatProgressOptions extends TransformOptions {
+  /** Callback for individual format progress updates */
+  onFormatProgress?: (format: FormatType, progress: MultiFormatProgress) => void
+
+  /** Callback for aggregate progress updates */
+  onAggregateProgress?: (progress: AggregateProgress) => void
 }
 
 export interface UseFormatTransformActions {
@@ -40,7 +81,7 @@ export interface UseFormatTransformActions {
   transformToFormat: (
     content: string,
     format: FormatType,
-    options?: TransformOptions
+    options?: TransformWithProgressOptions
   ) => Promise<string>
 
   /** Transform content to a single format with streaming */
@@ -48,14 +89,14 @@ export interface UseFormatTransformActions {
     content: string,
     format: FormatType,
     onChunk: (chunk: string) => void,
-    options?: TransformOptions
+    options?: TransformStreamWithProgressOptions
   ) => Promise<void>
 
   /** Transform content to multiple formats sequentially without streaming */
   transformToMultipleFormats: (
     content: string,
     formats: FormatType[],
-    options?: TransformOptions
+    options?: MultiFormatProgressOptions
   ) => Promise<Record<FormatType, string>>
 
   /**
@@ -66,7 +107,7 @@ export interface UseFormatTransformActions {
     content: string,
     formats: FormatType[],
     onUpdate: (format: FormatType, content: string, isComplete: boolean) => void,
-    options?: TransformOptions
+    options?: MultiFormatProgressOptions
   ) => Promise<void>
 
   /** Destroy the current service instance */
@@ -74,6 +115,9 @@ export interface UseFormatTransformActions {
 
   /** Clear the current error */
   clearError: () => void
+
+  /** Clear progress state */
+  clearProgress: () => void
 }
 
 export type UseFormatTransformReturn = UseFormatTransformState & UseFormatTransformActions
@@ -119,6 +163,10 @@ export const useFormatTransform = (
     error: null,
     downloadProgress: null,
     formatProgress: new Map(),
+    operationProgress: null,
+    streamingProgress: null,
+    multiFormatProgress: new Map(),
+    aggregateProgress: null,
   })
 
   const serviceRef = useRef<FormatTransformService | null>(null)
@@ -276,25 +324,81 @@ export const useFormatTransform = (
   )
 
   const transformToFormat = useCallback(
-    async (content: string, format: FormatType, options?: TransformOptions): Promise<string> => {
+    async (content: string, format: FormatType, options?: TransformWithProgressOptions): Promise<string> => {
       if (!serviceRef.current) {
         throw new Error('Format transform service not initialized. Call initialize() first.')
       }
 
       await ensureRequestSpacing()
 
-      setState((prev) => ({ ...prev, isTransforming: true, error: null }))
+      const startTime = Date.now()
+      const { onProgress, ...transformOptions } = options || {}
+
+      // Initial progress
+      const initialProgress = createOperationProgress(
+        'initializing',
+        0,
+        1,
+        `Preparing to transform to ${format}...`
+      )
+      setState((prev) => ({
+        ...prev,
+        isTransforming: true,
+        error: null,
+        operationProgress: initialProgress,
+      }))
+      onProgress?.(initialProgress)
 
       try {
-        const result = await serviceRef.current.transformToFormat(content, format, options)
-        setState((prev) => ({ ...prev, isTransforming: false }))
+        // Processing progress
+        const processingProgress = createOperationProgress(
+          'processing',
+          1,
+          1,
+          `Transforming to ${format}...`,
+          { startTime, format, inputLength: content.length }
+        )
+        setState((prev) => ({ ...prev, operationProgress: processingProgress }))
+        onProgress?.(processingProgress)
+
+        const result = await serviceRef.current.transformToFormat(content, format, transformOptions)
+
+        // Complete progress
+        const completeProgress = createOperationProgress(
+          'complete',
+          1,
+          1,
+          `Transformation to ${format} complete`,
+          {
+            startTime,
+            endTime: Date.now(),
+            format,
+            inputLength: content.length,
+            outputLength: result.length,
+          }
+        )
+        setState((prev) => ({
+          ...prev,
+          isTransforming: false,
+          operationProgress: completeProgress,
+        }))
+        onProgress?.(completeProgress)
+
+        // Clear progress after a delay
+        setTimeout(() => {
+          setState((prev) => ({ ...prev, operationProgress: null }))
+        }, 1000)
+
         return result
       } catch (error) {
         setState((prev) => ({
           ...prev,
           isTransforming: false,
+          operationProgress: null,
           error: error instanceof Error ? error : new Error('Failed to transform content'),
         }))
+        const failedProgress = createOperationProgress('complete', 0, 1, 'Transformation failed')
+        onProgress?.(failedProgress, error as Error)
         throw error
       }
     },
@@ -306,7 +410,7 @@ export const useFormatTransform = (
       content: string,
       format: FormatType,
       onChunk: (chunk: string) => void,
-      options?: TransformOptions
+      options?: TransformStreamWithProgressOptions
     ): Promise<void> => {
       if (!serviceRef.current) {
         throw new Error('Format transform service not initialized. Call initialize() first.')
@@ -314,20 +418,71 @@ export const useFormatTransform = (
 
       await ensureRequestSpacing()
 
-      setState((prev) => ({ ...prev, isTransforming: true, error: null }))
+      const startTime = Date.now()
+      const { onStreamingProgress, ...transformOptions } = options || {}
+
+      setState((prev) => ({
+        ...prev,
+        isTransforming: true,
+        error: null,
+        streamingProgress: {
+          bytesReceived: 0,
+          chunksReceived: 0,
+          isComplete: false,
+        },
+      }))
 
       try {
-        const stream = serviceRef.current.transformToFormatStreaming(content, format, options)
+        const stream = serviceRef.current.transformToFormatStreaming(content, format, transformOptions)
+        let bytesReceived = 0
+        let chunksReceived = 0
+        let accumulatedText = ''
 
         for await (const chunk of stream) {
+          bytesReceived += chunk.length
+          chunksReceived += 1
+          accumulatedText += chunk
+
+          // Update streaming progress
+          const progress = calculateStreamingProgress(
+            bytesReceived,
+            chunksReceived,
+            startTime,
+            undefined,
+            accumulatedText
+          )
+
+          setState((prev) => ({ ...prev, streamingProgress: progress }))
+          onStreamingProgress?.(progress)
+
           onChunk(chunk)
         }
 
-        setState((prev) => ({ ...prev, isTransforming: false }))
+        // Mark as complete
+        const finalProgress: StreamingProgress = {
+          bytesReceived,
+          chunksReceived,
+          isComplete: true,
+          partialContent: accumulatedText,
+          streamingRate: Math.round(bytesReceived / ((Date.now() - startTime) / 1000)),
+        }
+
+        setState((prev) => ({
+          ...prev,
+          isTransforming: false,
+          streamingProgress: finalProgress,
+        }))
+        onStreamingProgress?.(finalProgress)
+
+        // Clear streaming progress after a delay
+        setTimeout(() => {
+          setState((prev) => ({ ...prev, streamingProgress: null }))
+        }, 1000)
       } catch (error) {
         setState((prev) => ({
           ...prev,
           isTransforming: false,
+          streamingProgress: null,
           error: error instanceof Error ? error : new Error('Failed to stream transform'),
         }))
         throw error
@@ -340,32 +495,153 @@ export const useFormatTransform = (
     async (
       content: string,
       formats: FormatType[],
-      options?: TransformOptions
+      options?: MultiFormatProgressOptions
     ): Promise<Record<FormatType, string>> => {
       if (!serviceRef.current) {
         throw new Error('Format transform service not initialized. Call initialize() first.')
       }
+
+      const { onFormatProgress, onAggregateProgress, ...transformOptions } = options || {}
+      const startTime = Date.now()
+
+      // Initialize multi-format progress
+      const initialProgress = new Map<FormatType, MultiFormatProgress>(
+        formats.map((format) => [
+          format,
+          {
+            format,
+            status: 'pending',
+            percentage: 0,
+            startTime,
+          },
+        ])
+      )
 
       setState((prev) => ({
         ...prev,
         isTransforming: true,
         error: null,
         formatProgress: new Map(),
+        multiFormatProgress: initialProgress,
+        aggregateProgress: aggregateMultiFormatProgress(initialProgress),
       }))
 
       await ensureRequestSpacing()
 
       try {
-        const results = await serviceRef.current.transformToMultipleFormats(content, formats, options)
+        const results: Record<string, string> = {}
 
-        setState((prev) => ({ ...prev, isTransforming: false, formatProgress: new Map() }))
-        return results
+        // Process formats sequentially
+        for (let i = 0; i < formats.length; i++) {
+          const format = formats[i]
+
+          // Update format to processing
+          setState((prev) => {
+            const newProgress = new Map(prev.multiFormatProgress)
+            newProgress.set(format, {
+              format,
+              status: 'processing',
+              percentage: 0,
+              startTime: Date.now(),
+            })
+            const aggregate = aggregateMultiFormatProgress(newProgress)
+            return {
+              ...prev,
+              multiFormatProgress: newProgress,
+              aggregateProgress: aggregate,
+            }
+          })
+
+          const formatProgress = initialProgress.get(format)!
+          onFormatProgress?.(format, { ...formatProgress, status: 'processing' })
+
+          try {
+            // Transform this format
+            const result = await serviceRef.current.transformToFormat(content, format, transformOptions)
+            results[format] = result
+
+            // Update format to complete
+            setState((prev) => {
+              const newProgress = new Map(prev.multiFormatProgress)
+              newProgress.set(format, {
+                format,
+                status: 'complete',
+                percentage: 100,
+                startTime: formatProgress.startTime!,
+                endTime: Date.now(),
+              })
+              const aggregate = aggregateMultiFormatProgress(newProgress)
+              onAggregateProgress?.(aggregate)
+              return {
+                ...prev,
+                formatProgress: new Map(prev.formatProgress).set(format, 100),
+                multiFormatProgress: newProgress,
+                aggregateProgress: aggregate,
+              }
+            })
+
+            const completeProgress: MultiFormatProgress = {
+              format,
+              status: 'complete',
+              percentage: 100,
+              startTime: formatProgress.startTime!,
+              endTime: Date.now(),
+            }
+            onFormatProgress?.(format, completeProgress)
+          } catch (formatError) {
+            // Mark format as error
+            setState((prev) => {
+              const newProgress = new Map(prev.multiFormatProgress)
+              newProgress.set(format, {
+                format,
+                status: 'error',
+                percentage: 0,
+                error: formatError as Error,
+                startTime: formatProgress.startTime!,
+                endTime: Date.now(),
+              })
+              const aggregate = aggregateMultiFormatProgress(newProgress)
+              return {
+                ...prev,
+                multiFormatProgress: newProgress,
+                aggregateProgress: aggregate,
+              }
+            })
+
+            const errorProgress: MultiFormatProgress = {
+              format,
+              status: 'error',
+              percentage: 0,
+              error: formatError as Error,
+              startTime: formatProgress.startTime!,
+              endTime: Date.now(),
+            }
+            onFormatProgress?.(format, errorProgress)
+
+            // Continue with other formats
+          }
+        }
+
+        // Clear progress after a delay
+        setTimeout(() => {
+          setState((prev) => ({
+            ...prev,
+            formatProgress: new Map(),
+            multiFormatProgress: new Map(),
+            aggregateProgress: null,
+          }))
+        }, 1000)
+
+        setState((prev) => ({ ...prev, isTransforming: false }))
+        return results as Record<FormatType, string>
       } catch (error) {
         setState((prev) => ({
           ...prev,
           isTransforming: false,
           error: error instanceof Error ? error : new Error('Failed to transform content to multiple formats'),
           formatProgress: new Map(),
+          multiFormatProgress: new Map(),
+          aggregateProgress: null,
         }))
         throw error
       }
@@ -378,42 +654,121 @@ export const useFormatTransform = (
       content: string,
       formats: FormatType[],
       onUpdate: (format: FormatType, content: string, isComplete: boolean) => void,
-      options?: TransformOptions
+      options?: MultiFormatProgressOptions
     ): Promise<void> => {
       if (!serviceRef.current) {
         throw new Error('Format transform service not initialized. Call initialize() first.')
       }
+
+      const { onFormatProgress, onAggregateProgress, ...transformOptions } = options || {}
+      const startTime = Date.now()
+
+      // Initialize multi-format progress
+      const initialProgress = new Map<FormatType, MultiFormatProgress>(
+        formats.map((format) => [
+          format,
+          {
+            format,
+            status: 'pending',
+            percentage: 0,
+            startTime,
+          },
+        ])
+      )
 
       setState((prev) => ({
         ...prev,
         isTransforming: true,
         error: null,
         formatProgress: new Map(formats.map((f) => [f, 0])),
+        multiFormatProgress: initialProgress,
+        aggregateProgress: aggregateMultiFormatProgress(initialProgress),
       }))
 
       await ensureRequestSpacing()
 
       try {
-        const stream = serviceRef.current.transformToMultipleFormatsStreaming(content, formats, options)
+        const stream = serviceRef.current.transformToMultipleFormatsStreaming(content, formats, transformOptions)
+        const accumulatedContent = new Map<FormatType, string>()
 
         for await (const update of stream) {
-          onUpdate(update.format, update.content, update.isComplete)
+          // Accumulate content for each format
+          const currentContent = accumulatedContent.get(update.format) || ''
+          const newContent = currentContent + update.content
+          accumulatedContent.set(update.format, newContent)
 
-          // Update progress
+          // Update multi-format progress
           setState((prev) => {
-            const newProgress = new Map(prev.formatProgress)
-            newProgress.set(update.format, update.isComplete ? 100 : 50)
-            return { ...prev, formatProgress: newProgress }
+            const newProgress = new Map(prev.multiFormatProgress)
+            const existingProgress = newProgress.get(update.format)
+
+            newProgress.set(update.format, {
+              format: update.format,
+              status: update.isComplete ? 'complete' : 'processing',
+              percentage: update.isComplete ? 100 : 50,
+              partialResult: newContent,
+              startTime: existingProgress?.startTime || Date.now(),
+              endTime: update.isComplete ? Date.now() : undefined,
+            })
+
+            const aggregate = aggregateMultiFormatProgress(newProgress)
+
+            return {
+              ...prev,
+              formatProgress: new Map(prev.formatProgress).set(
+                update.format,
+                update.isComplete ? 100 : 50
+              ),
+              multiFormatProgress: newProgress,
+              aggregateProgress: aggregate,
+            }
           })
+
+          // Notify callbacks
+          const formatProgress = initialProgress.get(update.format)!
+          const updatedProgress: MultiFormatProgress = {
+            format: update.format,
+            status: update.isComplete ? 'complete' : 'processing',
+            percentage: update.isComplete ? 100 : 50,
+            partialResult: newContent,
+            startTime: formatProgress.startTime!,
+            endTime: update.isComplete ? Date.now() : undefined,
+          }
+          onFormatProgress?.(update.format, updatedProgress)
+
+          // Update aggregate progress
+          const currentState = await new Promise<UseFormatTransformState>((resolve) => {
+            setState((prev) => {
+              resolve(prev)
+              return prev
+            })
+          })
+          if (currentState.aggregateProgress) {
+            onAggregateProgress?.(currentState.aggregateProgress)
+          }
+
+          onUpdate(update.format, update.content, update.isComplete)
         }
 
-        setState((prev) => ({ ...prev, isTransforming: false, formatProgress: new Map() }))
+        // Clear progress after a delay
+        setTimeout(() => {
+          setState((prev) => ({
+            ...prev,
+            formatProgress: new Map(),
+            multiFormatProgress: new Map(),
+            aggregateProgress: null,
+          }))
+        }, 1000)
+
+        setState((prev) => ({ ...prev, isTransforming: false }))
       } catch (error) {
         setState((prev) => ({
           ...prev,
           isTransforming: false,
           error: error instanceof Error ? error : new Error('Failed to stream multi-format transform'),
           formatProgress: new Map(),
+          multiFormatProgress: new Map(),
+          aggregateProgress: null,
         }))
         throw error
       }
@@ -441,6 +796,16 @@ export const useFormatTransform = (
     setState((prev) => ({ ...prev, error: null }))
   }, [])
 
+  const clearProgress = useCallback(() => {
+    setState((prev) => ({
+      ...prev,
+      operationProgress: null,
+      streamingProgress: null,
+      multiFormatProgress: new Map(),
+      aggregateProgress: null,
+    }))
+  }, [])
+
   return {
     ...state,
     initialize,
@@ -450,5 +815,6 @@ export const useFormatTransform = (
     transformToMultipleFormatsStreaming,
     destroy,
     clearError,
+    clearProgress,
   }
 }

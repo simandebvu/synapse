@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { NavLink } from 'react-router-dom'
 import { Logo } from '@/components/common/Logo'
 import { ThemeToggle } from '@/components/common/ThemeToggle'
+import { HelpButton } from '@/components/help/HelpButton'
+import { useHelpPanelContext } from '@/components/help/HelpPanelContext'
 import { primaryNavigation, secondaryNavigation, type NavItem } from '@/config/navigation'
 
 const desktopNavClassName = ({ isActive }: { isActive: boolean }) =>
@@ -54,6 +56,7 @@ const mobileNavLinkClass = ({ isActive }: { isActive: boolean }) =>
 
 export const AppHeader = () => {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
+  const { openHelp } = useHelpPanelContext()
 
   useEffect(() => {
     if (!isMobileMenuOpen) {
@@ -154,6 +157,7 @@ export const AppHeader = () => {
               <path strokeLinecap="round" strokeLinejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
             </svg>
           </NavLink>
+          <HelpButton variant="icon" onClick={openHelp} />
           <ThemeToggle />
           <NavLink
             to="/workspace"

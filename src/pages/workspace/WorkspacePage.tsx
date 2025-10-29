@@ -9,7 +9,7 @@ import { FormattedOutput } from '@/components/output'
 import { FormatQuickSelector } from '@/components/workspace/FormatQuickSelector'
 import { ProcessingHistoryPanel } from '@/components/history/ProcessingHistoryPanel'
 import { ComparisonView } from '@/components/content/ComparisonView'
-import { EmptyState, ProcessingState, SuccessMessage, type SuccessMetric } from '@/components/ui'
+import { EmptyState, ProcessingState, SuccessMessage, MultiFormatProgress, type SuccessMetric } from '@/components/ui'
 import { useFileUpload } from '@/hooks/useFileUpload'
 import { useContentExtraction } from '@/hooks/useContentExtraction'
 import { useProcessingHistory } from '@/hooks/useProcessingHistory'
@@ -17,6 +17,11 @@ import { loadPreferences, persistPreferences, PreferenceKey } from '@/lib/storag
 import { getFormatLabels } from '@/constants/formats'
 import type { FormatType } from '@/lib/chrome-ai/types'
 import type { ProcessingHistoryEntry, ProcessingHistorySource } from '@/lib/storage/history'
+import type {
+  OperationProgress,
+  MultiFormatProgress as MultiFormatProgressType,
+  AggregateProgress,
+} from '@/lib/chrome-ai/types/progress'
 
 type InputMode = 'text' | 'file' | 'url' | 'writing-tools'
 type ViewMode = 'output' | 'comparison'
@@ -42,6 +47,11 @@ export const WorkspacePage = () => {
     useState<ProcessingHistorySource>('text')
   const [processingStartedAt, setProcessingStartedAt] = useState<number | null>(null)
   const [lastSuccessMeta, setLastSuccessMeta] = useState<SuccessMetric[] | null>(null)
+  const [operationProgress, setOperationProgress] = useState<OperationProgress | null>(null)
+  const [multiFormatProgressMap, setMultiFormatProgressMap] = useState<
+    Map<FormatType, MultiFormatProgressType>
+  >(new Map())
+  const [aggregateProgress, setAggregateProgress] = useState<AggregateProgress | null>(null)
 
   const formatReadingLevelLabel = (level?: string | null) => {
     if (!level) return 'Adaptive'
@@ -146,7 +156,25 @@ export const WorkspacePage = () => {
     setStreamingResults({})
     setCompletedFormats(new Set())
     setIsStreaming(false)
+    setOperationProgress(null)
+    setMultiFormatProgressMap(new Map())
+    setAggregateProgress(null)
   }
+
+  const handleOperationProgress = useCallback((progress: OperationProgress | null) => {
+    setOperationProgress(progress)
+  }, [])
+
+  const handleMultiFormatProgress = useCallback(
+    (
+      formatProgress: Map<FormatType, MultiFormatProgressType>,
+      aggregate: AggregateProgress | null
+    ) => {
+      setMultiFormatProgressMap(formatProgress)
+      setAggregateProgress(aggregate)
+    },
+    []
+  )
 
   const updateStreamingResults = useCallback((format: FormatType, content: string) => {
     streamingResultsRef.current = {
@@ -170,6 +198,9 @@ export const WorkspacePage = () => {
     setOriginalText(original)
     setProcessedResults(null)
     setProcessingError(null)
+    setOperationProgress(null)
+    setMultiFormatProgressMap(new Map())
+    setAggregateProgress(null)
 
     const formats = selectedFormats.length > 0 ? selectedFormats : []
     if (formats.length === 0) {
@@ -210,6 +241,9 @@ export const WorkspacePage = () => {
     streamingResultsRef.current = {}
     setCompletedFormats(new Set())
     setOriginalText(original)
+    setOperationProgress(null)
+    setMultiFormatProgressMap(new Map())
+    setAggregateProgress(null)
 
     const orderedFormats = selectedFormats.filter((format) => results[format] !== undefined)
     const formats =
@@ -283,6 +317,9 @@ export const WorkspacePage = () => {
     setLastSuccessMeta(null)
     streamingResultsRef.current = {}
     completedFormatsRef.current = new Set()
+    setOperationProgress(null)
+    setMultiFormatProgressMap(new Map())
+    setAggregateProgress(null)
   }
 
   const handleClearResults = () => {
@@ -752,6 +789,8 @@ export const WorkspacePage = () => {
                 selectedFormats={selectedFormats}
                 onInputStateChange={setHasTextInput}
                 onProcessingStart={handleProcessingStart}
+                onOperationProgress={handleOperationProgress}
+                onMultiFormatProgress={handleMultiFormatProgress}
               />
             ) : inputMode === 'file' ? (
               <div className="grid gap-6">
@@ -1049,22 +1088,37 @@ export const WorkspacePage = () => {
             {processingError ? (
               <ProcessingState status="error" title="Processing failed" description={processingError.message} />
             ) : shouldShowProcessingState ? (
-              <ProcessingState
-                status={hasStreamingContent || isStreaming ? 'processing' : 'preparing'}
-                description={
-                  currentlyProcessingLabel
-                    ? `Currently generating ${currentlyProcessingLabel}.`
-                    : 'Chrome is reshaping your text with the selected formats.'
-                }
-                progress={selectedFormats.length > 0 ? processingProgress : undefined}
-                showProgress={selectedFormats.length > 1}
-              >
-                {selectedFormats.length > 1 && (
-                  <p className="text-xs text-neutral-500 dark:text-neutral-400">
-                    {completedFormats.size} of {selectedFormats.length} formats finished.
-                  </p>
+              <div className="space-y-4">
+                <ProcessingState
+                  status={hasStreamingContent || isStreaming ? 'processing' : 'preparing'}
+                  description={
+                    currentlyProcessingLabel
+                      ? `Currently generating ${currentlyProcessingLabel}.`
+                      : 'Chrome is reshaping your text with the selected formats.'
+                  }
+                  progress={selectedFormats.length > 0 ? processingProgress : undefined}
+                  showProgress={selectedFormats.length === 1}
+                  operationProgress={selectedFormats.length === 1 ? operationProgress : null}
+                  showStage={selectedFormats.length === 1}
+                  showTimeRemaining={selectedFormats.length === 1}
+                >
+                  {selectedFormats.length > 1 && (
+                    <p className="text-xs text-neutral-500 dark:text-neutral-400">
+                      {completedFormats.size} of {selectedFormats.length} formats finished.
+                    </p>
+                  )}
+                </ProcessingState>
+
+                {/* Show multi-format progress when processing multiple formats */}
+                {selectedFormats.length > 1 && multiFormatProgressMap.size > 0 && (
+                  <MultiFormatProgress
+                    formats={multiFormatProgressMap}
+                    aggregate={aggregateProgress}
+                    variant="compact"
+                    showPartialResults={false}
+                  />
                 )}
-              </ProcessingState>
+              </div>
             ) : null}
 
             {!processingError && !shouldShowProcessingState && lastSuccessMeta && (

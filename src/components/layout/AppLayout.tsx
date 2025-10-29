@@ -2,8 +2,12 @@ import { Outlet } from 'react-router-dom'
 import { AppFooter } from '@/components/layout/AppFooter'
 import { AppHeader } from '@/components/layout/AppHeader'
 import { PrivacyBanner } from '@/components/privacy/PrivacyBanner'
+import { HelpPanel } from '@/components/help/HelpPanel'
+import { HelpPanelProvider, useHelpPanelContext } from '@/components/help/HelpPanelContext'
 
-export const AppLayout = () => {
+const AppLayoutContent = () => {
+  const { isOpen, topicId, closeHelp } = useHelpPanelContext()
+
   return (
     <div className="flex min-h-screen flex-col bg-[rgb(var(--bg-primary))] text-[rgb(var(--text-primary))] transition-colors">
       <AppHeader />
@@ -14,6 +18,17 @@ export const AppLayout = () => {
       </main>
 
       <AppFooter />
+
+      {/* Help Panel */}
+      <HelpPanel isOpen={isOpen} onClose={closeHelp} initialTopicId={topicId} />
     </div>
+  )
+}
+
+export const AppLayout = () => {
+  return (
+    <HelpPanelProvider>
+      <AppLayoutContent />
+    </HelpPanelProvider>
   )
 }

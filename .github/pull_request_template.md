@@ -12,11 +12,6 @@
 - [ ] Code refactoring
 - [ ] Test addition/modification
 
-## Related Issues
-
-<!-- Link to related issues using #issue_number -->
-
-Closes #
 
 ## Changes Made
 
@@ -65,6 +60,10 @@ Closes #
 ## Deployment Notes
 
 <!-- Any special deployment considerations or environment variable changes -->
+
+## Steps to test 
+
+
 
 ## Additional Context
 

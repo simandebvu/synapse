@@ -790,26 +790,24 @@ export const WorkspacePage = () => {
           {stepItems.map((step, index) => (
             <motion.li
               key={step.id}
-              className={`rounded-2xl border px-4 py-4 transition dark:border-neutral-700 ${
-                step.status === 'complete'
-                  ? 'border-accessibility-success/40 bg-accessibility-success/10 dark:border-accessibility-success/50 dark:bg-accessibility-success/15'
-                  : step.status === 'current'
-                    ? 'border-synapse-200 bg-synapse-50/70 shadow-sm dark:border-synapse-500/40 dark:bg-synapse-500/10'
-                    : 'border-neutral-200 bg-white/70 dark:border-neutral-700 dark:bg-neutral-900/50'
-              }`}
+              className={`rounded-2xl border px-4 py-4 transition dark:border-neutral-700 ${step.status === 'complete'
+                ? 'border-accessibility-success/40 bg-accessibility-success/10 dark:border-accessibility-success/50 dark:bg-accessibility-success/15'
+                : step.status === 'current'
+                  ? 'border-synapse-200 bg-synapse-50/70 shadow-sm dark:border-synapse-500/40 dark:bg-synapse-500/10'
+                  : 'border-neutral-200 bg-white/70 dark:border-neutral-700 dark:bg-neutral-900/50'
+                }`}
               initial={{ opacity: 0, transform: 'translateY(18px)' }}
               animate={{ opacity: 1, transform: 'translateY(0)' }}
               transition={{ duration: 0.5, ease: 'easeOut', delay: 0.12 + index * 0.08 }}
             >
               <div className="flex items-start gap-3">
                 <span
-                  className={`mt-0.5 flex h-8 w-8 items-center justify-center rounded-full border text-sm font-semibold ${
-                    step.status === 'complete'
-                      ? 'border-accessibility-success bg-accessibility-success text-white'
-                      : step.status === 'current'
-                        ? 'border-synapse-500 bg-synapse-600 text-white'
-                        : 'border-neutral-300 bg-neutral-100 text-neutral-500 dark:border-neutral-600 dark:bg-neutral-800 dark:text-neutral-300'
-                  }`}
+                  className={`mt-0.5 flex h-8 w-8 items-center justify-center rounded-full border text-sm font-semibold ${step.status === 'complete'
+                    ? 'border-accessibility-success bg-accessibility-success text-white'
+                    : step.status === 'current'
+                      ? 'border-synapse-500 bg-synapse-600 text-white'
+                      : 'border-neutral-300 bg-neutral-100 text-neutral-500 dark:border-neutral-600 dark:bg-neutral-800 dark:text-neutral-300'
+                    }`}
                 >
                   {step.status === 'complete' ? (
                     <svg className="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
@@ -940,11 +938,10 @@ export const WorkspacePage = () => {
                   setLastProcessingSource('text')
                 }}
                 aria-pressed={inputMode === 'text'}
-                className={`flex-1 min-w-[160px] rounded-lg px-4 py-2 text-sm font-semibold transition ${
-                  inputMode === 'text'
-                    ? 'bg-synapse-600 text-white shadow-sm'
-                    : 'text-neutral-600 hover:bg-neutral-50 hover:text-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800'
-                }`}
+                className={`flex-1 min-w-[160px] rounded-lg px-4 py-2 text-sm font-semibold transition ${inputMode === 'text'
+                  ? 'bg-synapse-600 text-white shadow-sm'
+                  : 'text-neutral-600 hover:bg-neutral-50 hover:text-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800'
+                  }`}
               >
                 <span className="flex items-center justify-center gap-2">
                   <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -971,11 +968,10 @@ export const WorkspacePage = () => {
                   setLastProcessingSource('file')
                 }}
                 aria-pressed={inputMode === 'file'}
-                className={`flex-1 min-w-[160px] rounded-lg px-4 py-2 text-sm font-semibold transition ${
-                  inputMode === 'file'
-                    ? 'bg-synapse-600 text-white shadow-sm'
-                    : 'text-neutral-600 hover:bg-neutral-50 hover:text-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800'
-                }`}
+                className={`flex-1 min-w-[160px] rounded-lg px-4 py-2 text-sm font-semibold transition ${inputMode === 'file'
+                  ? 'bg-synapse-600 text-white shadow-sm'
+                  : 'text-neutral-600 hover:bg-neutral-50 hover:text-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800'
+                  }`}
               >
                 <span className="flex items-center justify-center gap-2">
                   <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -1002,11 +998,10 @@ export const WorkspacePage = () => {
                   setLastProcessingSource('url')
                 }}
                 aria-pressed={inputMode === 'url'}
-                className={`flex-1 min-w-[160px] rounded-lg px-4 py-2 text-sm font-semibold transition ${
-                  inputMode === 'url'
-                    ? 'bg-synapse-600 text-white shadow-sm'
-                    : 'text-neutral-600 hover:bg-neutral-50 hover:text-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800'
-                }`}
+                className={`flex-1 min-w-[160px] rounded-lg px-4 py-2 text-sm font-semibold transition ${inputMode === 'url'
+                  ? 'bg-synapse-600 text-white shadow-sm'
+                  : 'text-neutral-600 hover:bg-neutral-50 hover:text-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800'
+                  }`}
               >
                 <span className="flex items-center justify-center gap-2">
                   <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -1033,11 +1028,10 @@ export const WorkspacePage = () => {
                   setLastProcessingSource('text')
                 }}
                 aria-pressed={inputMode === 'writing-tools'}
-                className={`flex-1 min-w-[160px] rounded-lg px-4 py-2 text-sm font-semibold transition ${
-                  inputMode === 'writing-tools'
-                    ? 'bg-synapse-600 text-white shadow-sm'
-                    : 'text-neutral-600 hover:bg-neutral-50 hover:text-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800'
-                }`}
+                className={`flex-1 min-w-[160px] rounded-lg px-4 py-2 text-sm font-semibold transition ${inputMode === 'writing-tools'
+                  ? 'bg-synapse-600 text-white shadow-sm'
+                  : 'text-neutral-600 hover:bg-neutral-50 hover:text-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800'
+                  }`}
               >
                 <span className="flex items-center justify-center gap-2">
                   <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -1362,8 +1356,8 @@ export const WorkspacePage = () => {
                   {inputMode === 'text'
                     ? 'Your transformed text will appear here after processing.'
                     : inputMode === 'writing-tools'
-                    ? 'Writing-tool templates populate the text workspace so you can run a full transformation.'
-                    : 'Process extracted content with Chrome AI to see results.'}
+                      ? 'Writing-tool templates populate the text workspace so you can run a full transformation.'
+                      : 'Process extracted content with Chrome AI to see results.'}
                 </p>
               </div>
 
@@ -1373,11 +1367,10 @@ export const WorkspacePage = () => {
                     type="button"
                     onClick={() => setViewMode('output')}
                     aria-pressed={viewMode === 'output'}
-                    className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                      viewMode === 'output'
-                        ? 'bg-synapse-600 text-white shadow-sm'
-                        : 'text-neutral-600 hover:bg-neutral-50 hover:text-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800'
-                    }`}
+                    className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${viewMode === 'output'
+                      ? 'bg-synapse-600 text-white shadow-sm'
+                      : 'text-neutral-600 hover:bg-neutral-50 hover:text-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800'
+                      }`}
                   >
                     Single
                   </button>
@@ -1387,13 +1380,12 @@ export const WorkspacePage = () => {
                     disabled={!originalText}
                     aria-pressed={viewMode === 'comparison'}
                     title={!originalText ? 'Comparison view is only available after processing text.' : 'View side-by-side comparison.'}
-                    className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                      viewMode === 'comparison'
-                        ? 'bg-synapse-600 text-white shadow-sm'
-                        : !originalText
+                    className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${viewMode === 'comparison'
+                      ? 'bg-synapse-600 text-white shadow-sm'
+                      : !originalText
                         ? 'cursor-not-allowed text-neutral-400 opacity-50'
                         : 'text-neutral-600 hover:bg-neutral-50 hover:text-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800'
-                    }`}
+                      }`}
                   >
                     Comparison
                   </button>
@@ -1451,7 +1443,6 @@ export const WorkspacePage = () => {
 
             <div className="transition-opacity duration-300 ease-in-out">
               {(() => {
-                console.log('[WorkspacePage RENDER] hasStreamingContent:', hasStreamingContent, 'processedResults:', processedResults ? Object.keys(processedResults) : null)
                 return null
               })()}
               {hasStreamingContent ? (
@@ -1461,9 +1452,13 @@ export const WorkspacePage = () => {
                   isLoading={new Map(
                     selectedFormats.map((f) => {
                       const progress = multiFormatProgressMap.get(f)
-                      // Only show as loading if format is actively being processed
-                      // Not if it's still pending in queue
-                      return [f, progress?.status === 'processing']
+                      const status = progress?.status
+                      const isComplete =
+                        completedFormats.has(f) ||
+                        status === 'complete' ||
+                        status === 'error'
+
+                      return [f, !isComplete]
                     })
                   )}
                   onClear={handleClearResults}

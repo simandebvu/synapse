@@ -133,19 +133,44 @@ export const FormattedOutput = ({
 
   const progress = useMemo(() => {
     const total = formats.length
-    const completed = formats.filter((format) => !isLoading?.get(format)).length
-    const active = formats.find((format) => isLoading?.get(format))
-    const isInProgress = formats.some((format) => isLoading?.get(format))
+    let completed = 0
+    let active: FormatType | undefined
+
+    for (const format of formats) {
+      const status = isLoading?.get(format)
+      const hasResult = Boolean(results[format])
+
+      const isComplete =
+        status === false ||
+        (status === undefined && !isLoading && hasResult) ||
+        (status === undefined && hasResult)
+
+      if (isComplete) {
+        completed += 1
+        continue
+      }
+
+      if (!active) {
+        if (status === true) {
+          active = format
+        } else if (!hasResult) {
+          active = format
+        }
+      }
+    }
+
+    const hasLoadingInfo = Boolean(isLoading && isLoading.size > 0)
+    const isInProgress = hasLoadingInfo && completed < total
     const percent = total > 0 ? (completed / total) * 100 : 0
 
     return {
       total,
       completed,
-      active,
+      active: isInProgress ? active : undefined,
       isInProgress,
       percent,
     }
-  }, [formats, isLoading])
+  }, [formats, isLoading, results])
 
   const formatCountLabel = useMemo(() => {
     const suffix = progress.total !== 1 ? 's' : ''

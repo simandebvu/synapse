@@ -16,6 +16,8 @@ import { useProcessingHistory } from '@/hooks/useProcessingHistory'
 import { useToast } from '@/hooks/useToast'
 import { loadPreferences, persistPreferences, PreferenceKey } from '@/lib/storage/preferences'
 import { FORMAT_OPTIONS, getFormatLabels } from '@/constants/formats'
+import { LanguageSelector, type LanguageSelectorValue } from '@/components/input/LanguageSelector'
+import { LANGUAGE_OPTIONS, findLanguageByCode } from '@/constants/languages'
 import type { FormatType } from '@/lib/chrome-ai/types'
 import type { ProcessingHistoryEntry, ProcessingHistorySource } from '@/lib/storage/history'
 import type {
@@ -40,6 +42,8 @@ export const WorkspacePage = () => {
   const [completedFormats, setCompletedFormats] = useState<Set<FormatType>>(new Set())
   const [isStreaming, setIsStreaming] = useState(false)
   const [selectedFormats, setSelectedFormats] = useState<FormatType[]>(['paragraphs'])
+  const [targetLanguage, setTargetLanguage] = useState<string>('en')
+  const [favoriteLanguages, setFavoriteLanguages] = useState<string[]>([])
   const [processingError, setProcessingError] = useState<Error | null>(null)
   const [extractedText, setExtractedText] = useState<string>('')
   const [textInputKey, setTextInputKey] = useState(0) // Key to force re-render
@@ -102,8 +106,6 @@ export const WorkspacePage = () => {
 
   const { showSuccess, showError } = useToast()
 
-  // Loaded but not yet used - will be used when language selector is added to workspace
-  const [, setTargetLanguage] = useState<string>('en')
   const streamingResultsRef = useRef<Partial<Record<FormatType, string>>>({})
   const completedFormatsRef = useRef<Set<FormatType>>(new Set())
 
@@ -112,6 +114,10 @@ export const WorkspacePage = () => {
     const prefs = loadPreferences()
     setSelectedFormats(prefs.formatSelection || ['paragraphs'])
     setTargetLanguage(prefs.targetLanguage || 'en')
+    setFavoriteLanguages(prefs.favoriteLanguages || [])
+    if (prefs.showComparison) {
+      setViewMode('comparison')
+    }
   }, [])
 
   // File upload hook
@@ -239,13 +245,16 @@ export const WorkspacePage = () => {
       [formats[0]]: result,
     }
 
+    const preferences = loadPreferences()
+
     addHistoryEntry({
       source: lastProcessingSource,
       inputText: original,
       formats,
       results: resultsRecord,
       metadata: {
-        readingLevel: loadPreferences().readingLevel || undefined,
+        readingLevel: preferences.readingLevel || undefined,
+        targetLanguage,
       },
     })
 
@@ -293,13 +302,16 @@ export const WorkspacePage = () => {
       return
     }
 
+    const preferences = loadPreferences()
+
     addHistoryEntry({
       source: lastProcessingSource,
       inputText: original,
       formats,
       results: mergedResults,
       metadata: {
-        readingLevel: loadPreferences().readingLevel || undefined,
+        readingLevel: preferences.readingLevel || undefined,
+        targetLanguage,
       },
     })
 
@@ -391,12 +403,40 @@ export const WorkspacePage = () => {
     })
   }
 
+  const handleTargetLanguageChange = (language: LanguageSelectorValue) => {
+    if (language === 'auto') {
+      return
+    }
+
+    setTargetLanguage(language)
+    persistPreferences({
+      [PreferenceKey.TargetLanguage]: language,
+    })
+  }
+
+  const handleToggleFavoriteLanguage = (code: string) => {
+    setFavoriteLanguages((prev) => {
+      const next = prev.includes(code) ? prev.filter((item) => item !== code) : [...prev, code]
+      persistPreferences({
+        [PreferenceKey.FavoriteLanguages]: next,
+      })
+      return next
+    })
+  }
+
   const handleHistoryRestore = (entry: ProcessingHistoryEntry) => {
     const restoredFormats = entry.formats.length > 0 ? entry.formats : selectedFormats
     if (restoredFormats.length > 0) {
       setSelectedFormats(restoredFormats)
       persistPreferences({
         [PreferenceKey.FormatSelection]: restoredFormats,
+      })
+    }
+
+    if (entry.metadata?.targetLanguage && entry.metadata.targetLanguage !== targetLanguage) {
+      setTargetLanguage(entry.metadata.targetLanguage)
+      persistPreferences({
+        [PreferenceKey.TargetLanguage]: entry.metadata.targetLanguage,
       })
     }
 
@@ -484,9 +524,11 @@ export const WorkspacePage = () => {
     handleProcessingStart()
 
     try {
+      const preferences = loadPreferences()
       const { FormatTransformService } = await import('@/lib/chrome-ai/services/FormatTransformService')
       const service = new FormatTransformService({
-        readingLevel: loadPreferences().readingLevel || undefined,
+        readingLevel: preferences.readingLevel || undefined,
+        targetLanguage,
       })
 
       // Initialize service
@@ -495,7 +537,8 @@ export const WorkspacePage = () => {
       if (selectedFormats.length === 1) {
         // Single format processing
         const result = await service.transformToFormat(textContent, selectedFormats[0], {
-          readingLevel: loadPreferences().readingLevel || undefined,
+          readingLevel: preferences.readingLevel || undefined,
+          targetLanguage,
         })
 
         handleProcessingComplete(result, textContent)
@@ -507,7 +550,8 @@ export const WorkspacePage = () => {
           textContent,
           selectedFormats,
           {
-            readingLevel: loadPreferences().readingLevel || undefined,
+            readingLevel: preferences.readingLevel || undefined,
+            targetLanguage,
           }
         )) {
           if (update.isComplete) {
@@ -574,9 +618,11 @@ export const WorkspacePage = () => {
     handleProcessingStart()
 
     try {
+      const preferences = loadPreferences()
       const { FormatTransformService } = await import('@/lib/chrome-ai/services/FormatTransformService')
       const service = new FormatTransformService({
-        readingLevel: loadPreferences().readingLevel || undefined,
+        readingLevel: preferences.readingLevel || undefined,
+        targetLanguage,
       })
 
       // Initialize service
@@ -585,7 +631,8 @@ export const WorkspacePage = () => {
       if (selectedFormats.length === 1) {
         // Single format processing
         const result = await service.transformToFormat(textContent, selectedFormats[0], {
-          readingLevel: loadPreferences().readingLevel || undefined,
+          readingLevel: preferences.readingLevel || undefined,
+          targetLanguage,
         })
 
         handleProcessingComplete(result, textContent)
@@ -597,7 +644,8 @@ export const WorkspacePage = () => {
           textContent,
           selectedFormats,
           {
-            readingLevel: loadPreferences().readingLevel || undefined,
+            readingLevel: preferences.readingLevel || undefined,
+            targetLanguage,
           }
         )) {
           if (update.isComplete) {
@@ -1048,6 +1096,30 @@ export const WorkspacePage = () => {
               <FormatQuickSelector selectedFormats={selectedFormats} onChangeFormats={handleFormatChange} />
             </div>
 
+            <div className="mt-6">
+              <div className="rounded-2xl border border-neutral-200 bg-white/80 p-4 shadow-soft dark:border-neutral-700 dark:bg-neutral-900/60">
+                <div className="mb-3 flex items-center justify-between">
+                  <div>
+                    <p className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">Output language</p>
+                    <p className="text-xs text-neutral-500 dark:text-neutral-400">
+                      Applies to future transformations and updates your saved preference.
+                    </p>
+                  </div>
+                  <span className="text-xs font-semibold uppercase tracking-wide text-neutral-400 dark:text-neutral-500">
+                    {findLanguageByCode(targetLanguage)?.code ?? targetLanguage}
+                  </span>
+                </div>
+                <LanguageSelector
+                  label="Choose target language"
+                  value={targetLanguage}
+                  onChange={handleTargetLanguageChange}
+                  languages={LANGUAGE_OPTIONS}
+                  favorites={favoriteLanguages}
+                  onToggleFavorite={handleToggleFavoriteLanguage}
+                />
+              </div>
+            </div>
+
             {inputMode === 'text' ? (
               <TextInputPanel
                 key={textInputKey}
@@ -1057,6 +1129,7 @@ export const WorkspacePage = () => {
                 onProcessingError={handleProcessingError}
                 initialText={extractedText}
                 selectedFormats={selectedFormats}
+                targetLanguage={targetLanguage}
                 onInputStateChange={setHasTextInput}
                 onProcessingStart={handleProcessingStart}
                 onOperationProgress={handleOperationProgress}

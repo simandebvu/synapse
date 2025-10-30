@@ -175,10 +175,10 @@ export const PreferencesPage = () => {
 
         <ThemeSelector currentTheme={theme} onThemeChange={setTheme} />
 
-        <div className="rounded-xl border border-primary-200 bg-primary-50 p-4">
+        <div className="rounded-xl border border-primary-200 bg-primary-50 p-4 dark:border-primary-500/40 dark:bg-primary-900/30">
           <div className="flex items-start gap-3">
             <svg
-              className="mt-0.5 h-5 w-5 flex-shrink-0 text-primary-600"
+              className="mt-0.5 h-5 w-5 flex-shrink-0 text-primary-600 dark:text-primary-300"
               fill="none"
               viewBox="0 0 24 24"
               stroke="currentColor"
@@ -191,8 +191,8 @@ export const PreferencesPage = () => {
               />
             </svg>
             <div>
-              <p className="text-sm font-semibold text-primary-900">Theme preference</p>
-              <p className="mt-1 text-xs text-primary-700">
+              <p className="text-sm font-semibold text-primary-900 dark:text-primary-100">Theme preference</p>
+              <p className="mt-1 text-xs text-primary-700 dark:text-primary-200">
                 Currently using <span className="font-semibold">{theme}</span> mode. Your
                 preference is saved automatically.
               </p>
@@ -301,11 +301,11 @@ export const PreferencesPage = () => {
       </section>
 
       {hasPendingChanges && (
-        <section className="rounded-3xl border border-primary-200 bg-primary-50 p-6 shadow-soft sm:p-8">
+        <section className="rounded-3xl border border-primary-200 bg-primary-50 p-6 shadow-soft sm:p-8 dark:border-primary-500/40 dark:bg-primary-900/40">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-start gap-3">
               <svg
-                className="mt-0.5 h-5 w-5 flex-shrink-0 text-primary-600"
+                className="mt-0.5 h-5 w-5 flex-shrink-0 text-primary-600 dark:text-primary-300"
                 fill="none"
                 viewBox="0 0 24 24"
                 stroke="currentColor"
@@ -318,8 +318,8 @@ export const PreferencesPage = () => {
                 />
               </svg>
               <div>
-                <p className="text-sm font-semibold text-primary-900">Unsaved changes</p>
-                <p className="mt-1 text-xs text-primary-700">
+                <p className="text-sm font-semibold text-primary-900 dark:text-primary-100">Unsaved changes</p>
+                <p className="mt-1 text-xs text-primary-700 dark:text-primary-200">
                   You have unsaved changes to your preferences. Click Save to apply them.
                 </p>
               </div>
@@ -328,7 +328,7 @@ export const PreferencesPage = () => {
               <button
                 type="button"
                 onClick={handleReset}
-                className="rounded-lg border border-primary-300 bg-white px-4 py-2 text-sm font-semibold text-primary-700 hover:bg-primary-50"
+                className="rounded-lg border border-primary-300 bg-white px-4 py-2 text-sm font-semibold text-primary-700 hover:bg-primary-50 dark:border-primary-500/60 dark:bg-primary-900/30 dark:text-primary-100 dark:hover:bg-primary-900/50"
               >
                 Discard changes
               </button>

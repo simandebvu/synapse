@@ -21,10 +21,10 @@ export const ExampleContentMenu = ({
 
   const getCategoryColor = (category: ExampleContent['category']) => {
     const colors = {
-      technical: 'bg-blue-100 text-blue-700',
-      academic: 'bg-purple-100 text-purple-700',
-      news: 'bg-green-100 text-green-700',
-      legal: 'bg-amber-100 text-amber-700',
+      technical: 'bg-blue-100 text-blue-700 dark:bg-blue-900/50 dark:text-blue-200',
+      academic: 'bg-purple-100 text-purple-700 dark:bg-purple-900/50 dark:text-purple-200',
+      news: 'bg-green-100 text-green-700 dark:bg-green-900/50 dark:text-green-200',
+      legal: 'bg-amber-100 text-amber-700 dark:bg-amber-900/60 dark:text-amber-200',
     }
     return colors[category]
   }
@@ -143,13 +143,13 @@ export const ExampleContentMenu = ({
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
         disabled={disabled}
-        className="flex items-center gap-2 rounded-xl border border-neutral-300 bg-white px-4 py-2.5 text-sm font-medium text-neutral-700 transition hover:border-primary-300 hover:bg-primary-50 hover:text-primary-700 focus-visible:ring-2 focus-visible:ring-primary-500 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-neutral-300 disabled:hover:bg-white disabled:hover:text-neutral-700"
+        className="flex items-center gap-2 rounded-xl border border-neutral-300 bg-white px-4 py-2.5 text-sm font-medium text-neutral-700 transition hover:border-primary-300 hover:bg-primary-50 hover:text-primary-700 focus-visible:ring-2 focus-visible:ring-primary-500 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-neutral-300 disabled:hover:bg-white disabled:hover:text-neutral-700 dark:border-neutral-600 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:border-primary-400 dark:hover:bg-primary-400/10 dark:hover:text-primary-200"
         aria-haspopup="menu"
         aria-expanded={isOpen}
         aria-controls={isOpen ? menuId : undefined}
       >
         <svg
-          className="h-5 w-5"
+          className="h-5 w-5 text-current"
           fill="none"
           viewBox="0 0 24 24"
           stroke="currentColor"
@@ -162,7 +162,7 @@ export const ExampleContentMenu = ({
             d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
           />
         </svg>
-        <span>Load example</span>
+        <span className="text-current">Load example</span>
         <svg
           className={`h-4 w-4 transition-transform ${isOpen ? 'rotate-180' : ''}`}
           fill="none"
@@ -177,13 +177,13 @@ export const ExampleContentMenu = ({
       {isOpen && (
         <div
           id={menuId}
-          className="absolute left-0 right-0 z-10 mt-2 min-w-[320px] rounded-xl border border-neutral-200 bg-white shadow-soft"
+          className="absolute left-0 right-0 z-10 mt-2 min-w-[320px] rounded-xl border border-neutral-200 bg-white shadow-soft dark:border-neutral-700 dark:bg-neutral-950"
           role="menu"
           aria-orientation="vertical"
           onKeyDown={handleMenuKeyDown}
         >
-          <div className="border-b border-neutral-200 px-4 py-3">
-            <p className="text-xs font-semibold uppercase tracking-wide text-neutral-500">
+          <div className="border-b border-neutral-200 px-4 py-3 dark:border-neutral-800">
+            <p className="text-xs font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
               Example content
             </p>
           </div>
@@ -199,7 +199,7 @@ export const ExampleContentMenu = ({
                 tabIndex={focusedIndex === index ? 0 : -1}
                 onClick={() => handleSelectExample(example)}
                 onFocus={() => setFocusedIndex(index)}
-                className="w-full px-4 py-3 text-left transition hover:bg-neutral-50 focus:bg-neutral-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+                className="w-full px-4 py-3 text-left transition hover:bg-neutral-50 focus:bg-neutral-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:hover:bg-neutral-800/70 dark:focus:bg-neutral-800/70"
                 role="menuitem"
               >
                 <div className="flex items-start gap-3">
@@ -210,8 +210,8 @@ export const ExampleContentMenu = ({
                   </span>
 
                   <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium text-neutral-900">{example.title}</p>
-                    <p className="mt-1 line-clamp-2 text-xs text-neutral-600">
+                    <p className="truncate font-medium text-neutral-900 dark:text-neutral-100">{example.title}</p>
+                    <p className="mt-1 line-clamp-2 text-xs text-neutral-600 dark:text-neutral-400">
                       {example.description}
                     </p>
                   </div>

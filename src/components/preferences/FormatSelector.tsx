@@ -76,10 +76,12 @@ export const FormatSelector = ({
       {/* Divider */}
       <div className="relative my-6">
         <div className="absolute inset-0 flex items-center">
-          <div className="w-full border-t border-neutral-200" />
+          <div className="w-full border-t border-neutral-200 dark:border-neutral-700" />
         </div>
         <div className="relative flex justify-center text-xs">
-          <span className="bg-white px-2 text-neutral-500">or choose individual formats</span>
+          <span className="bg-white px-2 text-neutral-500 dark:bg-neutral-900 dark:text-neutral-400">
+            or choose individual formats
+          </span>
         </div>
       </div>
 
@@ -97,10 +99,10 @@ export const FormatSelector = ({
 
       {/* Selected formats summary */}
       {selectedFormats.length > 0 && isValidFormatCombination(selectedFormats) && (
-        <div className="mt-6 rounded-xl border border-primary-200 bg-primary-50 p-4 hc-surface hc-surface--active">
+        <div className="mt-6 rounded-xl border border-primary-200 bg-primary-50 p-4 hc-surface hc-surface--active dark:border-primary-500/40 dark:bg-primary-900/30">
           <div className="flex items-start gap-3">
             <svg
-              className="mt-0.5 h-5 w-5 flex-shrink-0 text-primary-600 hc-icon-accent"
+              className="mt-0.5 h-5 w-5 flex-shrink-0 text-primary-600 hc-icon-accent dark:text-primary-200"
               fill="none"
               viewBox="0 0 24 24"
               stroke="currentColor"
@@ -114,10 +116,10 @@ export const FormatSelector = ({
               />
             </svg>
             <div>
-              <p className="text-sm font-semibold text-primary-900 hc-text-accent">
+              <p className="text-sm font-semibold text-primary-900 hc-text-accent dark:text-primary-100">
                 {selectedFormats.length} format{selectedFormats.length > 1 ? 's' : ''} selected
               </p>
-              <p className="mt-1 text-xs text-primary-700 hc-text-accent">
+              <p className="mt-1 text-xs text-primary-700 hc-text-accent dark:text-primary-200">
                 Your content will be restructured into: {getFormatLabels(selectedFormats)}
               </p>
             </div>
@@ -127,10 +129,10 @@ export const FormatSelector = ({
 
       {/* Warning for invalid combinations */}
       {!isValidFormatCombination(selectedFormats) && (
-        <div className="mt-4 rounded-xl border border-orange-200 bg-orange-50 p-4">
+        <div className="mt-4 rounded-xl border border-orange-200 bg-orange-50 p-4 dark:border-orange-500/40 dark:bg-orange-900/30">
           <div className="flex items-start gap-3">
             <svg
-              className="mt-0.5 h-5 w-5 flex-shrink-0 text-orange-600"
+              className="mt-0.5 h-5 w-5 flex-shrink-0 text-orange-600 dark:text-orange-300"
               fill="none"
               viewBox="0 0 24 24"
               stroke="currentColor"
@@ -144,8 +146,8 @@ export const FormatSelector = ({
               />
             </svg>
             <div>
-              <p className="text-sm font-semibold text-orange-900">Invalid format combination</p>
-              <p className="mt-1 text-xs text-orange-700">
+              <p className="text-sm font-semibold text-orange-900 dark:text-orange-200">Invalid format combination</p>
+              <p className="mt-1 text-xs text-orange-700 dark:text-orange-200/80">
                 Please select at least one format.
               </p>
             </div>

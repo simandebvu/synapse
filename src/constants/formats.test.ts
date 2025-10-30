@@ -77,7 +77,7 @@ describe('formats constants', () => {
       const summary = FORMAT_OPTIONS.summary
 
       expect(summary.label).toBe('Summary')
-      expect(summary.supportsCombination).toBe(false)
+      expect(summary.supportsCombination).toBe(true) // Summary can now be combined with other formats
       expect(summary.preview).toContain('Summary:')
     })
   })
@@ -244,30 +244,35 @@ describe('formats constants', () => {
       it('should return true for all combinable formats together', () => {
         expect(isValidFormatCombination(['bullets', 'paragraphs', 'steps', 'qa'])).toBe(true)
       })
+
+      it('should return true for summary with other formats', () => {
+        // Summary can now be combined with other formats for multi-audience content
+        expect(isValidFormatCombination(['summary', 'bullets'])).toBe(true)
+        expect(isValidFormatCombination(['summary', 'paragraphs'])).toBe(true)
+        expect(isValidFormatCombination(['bullets', 'summary'])).toBe(true)
+      })
+
+      it('should return true for summary with multiple formats', () => {
+        expect(isValidFormatCombination(['summary', 'bullets', 'qa'])).toBe(true)
+        expect(isValidFormatCombination(['paragraphs', 'summary', 'steps'])).toBe(true)
+      })
+
+      it('should return true for all formats including summary', () => {
+        expect(isValidFormatCombination(['bullets', 'paragraphs', 'steps', 'qa', 'summary'])).toBe(true)
+      })
     })
 
     describe('invalid combinations', () => {
       it('should return false for empty array', () => {
         expect(isValidFormatCombination([])).toBe(false)
       })
-
-      it('should return false for summary with other formats', () => {
-        expect(isValidFormatCombination(['summary', 'bullets'])).toBe(false)
-        expect(isValidFormatCombination(['summary', 'paragraphs'])).toBe(false)
-        expect(isValidFormatCombination(['bullets', 'summary'])).toBe(false)
-      })
-
-      it('should return false for summary with multiple formats', () => {
-        expect(isValidFormatCombination(['summary', 'bullets', 'qa'])).toBe(false)
-        expect(isValidFormatCombination(['paragraphs', 'summary', 'steps'])).toBe(false)
-      })
     })
 
     describe('edge cases', () => {
       it('should handle duplicate formats', () => {
-        // Duplicates still count as multiple items
+        // Duplicates still count as multiple items, and summary can now be combined
         expect(isValidFormatCombination(['bullets', 'bullets'])).toBe(true)
-        expect(isValidFormatCombination(['summary', 'summary'])).toBe(false)
+        expect(isValidFormatCombination(['summary', 'summary'])).toBe(true)
       })
 
       it('should throw for null or undefined input', () => {
@@ -279,9 +284,7 @@ describe('formats constants', () => {
       })
 
       it('should accept arrays with invalid elements (no validation of array contents)', () => {
-        // Note: Function doesn't validate array contents, only checks for:
-        // 1. Empty array
-        // 2. Multiple items with summary
+        // Note: Function doesn't validate array contents, only checks for empty array
         // @ts-expect-error Testing runtime behavior with invalid input
         expect(isValidFormatCombination([null])).toBe(true)
         // @ts-expect-error Testing runtime behavior with invalid input
@@ -338,34 +341,29 @@ describe('formats constants', () => {
   })
 
   describe('integration - presets and validation', () => {
-    it('should have study-guide preset that uses summary (special case)', () => {
+    it('should have study-guide preset that combines summary with other formats', () => {
       const studyGuide = FORMAT_PRESETS.find((p) => p.id === 'study-guide')
 
       /**
-       * Known Design Decision: The study-guide preset combines 'summary' + 'qa',
-       * which violates isValidFormatCombination rules (summary cannot be combined).
+       * Design Decision: The study-guide preset combines 'summary' + 'qa',
+       * which is now fully supported as summary can be combined with other formats.
        *
-       * Rationale: Presets are carefully curated combinations that prioritize
-       * user experience over strict validation rules. The study-guide preset
-       * provides both a summary overview AND Q&A format because that's pedagogically
-       * valuable for learning materials.
+       * Rationale: Multi-audience and multi-purpose content benefits from multiple formats.
+       * The study-guide preset provides both a summary overview AND Q&A format because
+       * that's pedagogically valuable for learning materials.
        *
-       * This is acceptable because:
-       * 1. Presets are defined by developers, not user input
-       * 2. Each preset is manually tested for quality
-       * 3. Validation rules apply to arbitrary user combinations
-       *
-       * TODO: Consider adding a `validatePreset()` function with relaxed rules
-       * or adding a `bypassesValidation: true` flag to preset definitions.
+       * This combination is valid for use cases like:
+       * - Summary for quick overview
+       * - Q&A for practice and deeper understanding
+       * - Different formats for different learning styles
        */
       expect(studyGuide?.formats).toContain('summary')
       expect(studyGuide?.formats).toContain('qa')
+      expect(isValidFormatCombination(studyGuide!.formats)).toBe(true)
     })
 
-    it('should validate non-summary presets correctly', () => {
-      const nonSummaryPresets = FORMAT_PRESETS.filter((p) => !p.formats.includes('summary'))
-
-      nonSummaryPresets.forEach((preset) => {
+    it('should validate all presets correctly', () => {
+      FORMAT_PRESETS.forEach((preset) => {
         const isValid = isValidFormatCombination(preset.formats)
         expect(isValid).toBe(true)
       })

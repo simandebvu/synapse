@@ -208,10 +208,14 @@ export const WorkspacePage = () => {
   )
 
   const updateStreamingResults = useCallback((format: FormatType, content: string) => {
+    console.log(`[WorkspacePage] updateStreamingResults: ${format}, content length=${content.length}`)
+
     streamingResultsRef.current = {
       ...streamingResultsRef.current,
       [format]: content,
     }
+
+    console.log(`[WorkspacePage] streamingResultsRef.current after update:`, Object.keys(streamingResultsRef.current), 'Lengths:', Object.fromEntries(Object.entries(streamingResultsRef.current).map(([k, v]) => [k, v?.length || 0])))
 
     setStreamingResults((prev) => {
       if (prev[format] === content) {
@@ -235,13 +239,13 @@ export const WorkspacePage = () => {
 
     const formats = selectedFormats.length > 0 ? selectedFormats : []
     if (formats.length === 0) {
-      return
       setIsStreaming(false)
-    setStreamingResults({})
-    setCompletedFormats(new Set())
-    streamingResultsRef.current = {}
-    completedFormatsRef.current = new Set()
-  }
+      setStreamingResults({})
+      setCompletedFormats(new Set())
+      streamingResultsRef.current = {}
+      completedFormatsRef.current = new Set()
+      return
+    }
     const resultsRecord: ProcessingHistoryEntry['results'] = {
       [formats[0]]: result,
     }
@@ -271,7 +275,16 @@ export const WorkspacePage = () => {
     results: Partial<Record<FormatType, string>>,
     original: string
   ) => {
-    setProcessedResults(results)
+    console.log('[WorkspacePage] Multi-format complete. Results:', Object.keys(results), 'Lengths:', Object.fromEntries(Object.entries(results).map(([k, v]) => [k, v?.length || 0])))
+    console.log('[WorkspacePage] streamingResults state:', Object.keys(streamingResults), 'Lengths:', Object.fromEntries(Object.entries(streamingResults).map(([k, v]) => [k, v?.length || 0])))
+    console.log('[WorkspacePage] streamingResultsRef.current:', Object.keys(streamingResultsRef.current), 'Lengths:', Object.fromEntries(Object.entries(streamingResultsRef.current).map(([k, v]) => [k, v?.length || 0])))
+
+    // Merge streaming results ref with final results to avoid losing any content
+    // Use ref instead of state because state might already be cleared
+    const mergedResults = { ...streamingResultsRef.current, ...results }
+    console.log('[WorkspacePage] Merged results:', Object.keys(mergedResults), 'Lengths:', Object.fromEntries(Object.entries(mergedResults).map(([k, v]) => [k, v?.length || 0])))
+
+    setProcessedResults(mergedResults)
     setProcessedResult(null)
     setProcessingError(null)
     setIsStreaming(false)
@@ -283,9 +296,9 @@ export const WorkspacePage = () => {
     setMultiFormatProgressMap(new Map())
     setAggregateProgress(null)
 
-    const orderedFormats = selectedFormats.filter((format) => results[format] !== undefined)
+    const orderedFormats = selectedFormats.filter((format) => mergedResults[format] !== undefined)
     const formats =
-      orderedFormats.length > 0 ? orderedFormats : (Object.keys(results) as FormatType[])
+      orderedFormats.length > 0 ? orderedFormats : (Object.keys(mergedResults) as FormatType[])
 
     if (formats.length === 0) {
       return
@@ -295,14 +308,14 @@ export const WorkspacePage = () => {
       source: lastProcessingSource,
       inputText: original,
       formats,
-      results,
+      results: mergedResults,
       metadata: {
         readingLevel: loadPreferences().readingLevel || undefined,
       },
     })
 
     const primaryFormat = formats[0]
-    const primaryResult = (results[primaryFormat] ?? Object.values(results)[0]) ?? null
+    const primaryResult = (mergedResults[primaryFormat] ?? Object.values(mergedResults)[0]) ?? null
     setLastSuccessMeta(buildSuccessMetrics(original, primaryResult, processingStartedAt))
     setProcessingStartedAt(null)
     completedFormatsRef.current = new Set()
@@ -317,38 +330,22 @@ export const WorkspacePage = () => {
 
   const handleStreamingUpdate = useCallback(
     (format: FormatType, content: string, isComplete: boolean) => {
+      console.log(`[WorkspacePage] handleStreamingUpdate: format=${format}, isComplete=${isComplete}, content length=${content.length}`)
       setIsStreaming(true)
       updateStreamingResults(format, content)
 
       if (isComplete) {
+        console.log(`[WorkspacePage] Format ${format} marked complete`)
         setCompletedFormats((prev) => {
           const next = new Set(prev)
           next.add(format)
           completedFormatsRef.current = next
-
-          const allComplete = selectedFormats.every((f) => next.has(f))
-
-          if (allComplete) {
-            const finalResults: Record<FormatType, string> = {} as Record<FormatType, string>
-            selectedFormats.forEach((f) => {
-              finalResults[f] =
-                f === format ? content : streamingResultsRef.current[f] ?? ''
-            })
-
-            setProcessedResults(finalResults)
-            setIsStreaming(false)
-            setStreamingResults({})
-            streamingResultsRef.current = {}
-            completedFormatsRef.current = new Set()
-
-            return new Set()
-          }
-
+          console.log(`[WorkspacePage] Completed formats:`, Array.from(next))
           return next
         })
       }
     },
-    [selectedFormats, updateStreamingResults]
+    [updateStreamingResults]
   )
 
   const handleProcessingError = (error: Error) => {
@@ -479,6 +476,18 @@ export const WorkspacePage = () => {
 
   const handleClearExtraction = () => {
     clear()
+  }
+
+  const handleUseExtractedURLContent = () => {
+    if (!content) return
+
+    // Get extracted text and switch to text mode
+    setExtractedText(content.textContent)
+    setHasTextInput(content.textContent.trim().length > 0)
+    setTextInputKey(prev => prev + 1) // Force TextInputPanel to re-render with new text
+    selectInputMode('text')
+    setLastProcessingSource('url')
+    setLastSuccessMeta(null)
   }
 
   const resetWorkspaceOutputs = () => {
@@ -1051,7 +1060,11 @@ export const WorkspacePage = () => {
 
                 {content && (
                   <div className="mt-4">
-                    <ExtractedContent content={content} onClear={handleClearExtraction} />
+                    <ExtractedContent
+                      content={content}
+                      onClear={handleClearExtraction}
+                      onProcessWithAI={handleUseExtractedURLContent}
+                    />
                   </div>
                 )}
 
@@ -1187,11 +1200,22 @@ export const WorkspacePage = () => {
             <FormatQuickSelector selectedFormats={selectedFormats} onChangeFormats={handleFormatChange} />
 
             <div className="transition-opacity duration-300 ease-in-out">
+              {(() => {
+                console.log('[WorkspacePage RENDER] hasStreamingContent:', hasStreamingContent, 'processedResults:', processedResults ? Object.keys(processedResults) : null)
+                return null
+              })()}
               {hasStreamingContent ? (
                 <FormattedOutput
                   results={streamingResults}
                   formats={selectedFormats}
-                  isLoading={new Map(selectedFormats.map((f) => [f, !completedFormats.has(f)]))}
+                  isLoading={new Map(
+                    selectedFormats.map((f) => {
+                      const progress = multiFormatProgressMap.get(f)
+                      // Only show as loading if format is actively being processed
+                      // Not if it's still pending in queue
+                      return [f, progress?.status === 'processing']
+                    })
+                  )}
                   onClear={handleClearResults}
                 />
               ) : processedResults ? (

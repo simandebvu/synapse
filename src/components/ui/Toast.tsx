@@ -18,31 +18,31 @@ interface ToastProps {
   toast: ToastType
 }
 
-// Toast type configurations
+// Toast type configurations with high contrast support
 const toastConfig = {
   success: {
-    bgColor: 'bg-accessibility-success/10 dark:bg-accessibility-success/15',
-    borderColor: 'border-accessibility-success/40 dark:border-accessibility-success/30',
-    textColor: 'text-accessibility-success',
-    iconBg: 'bg-accessibility-success/20',
+    bgColor: 'bg-green-50 dark:bg-green-900/90 forced-colors:bg-[Canvas]',
+    borderColor: 'border-green-400 dark:border-green-500 forced-colors:border-[ButtonText]',
+    textColor: 'text-green-800 dark:text-green-100 forced-colors:text-[ButtonText]',
+    iconBg: 'bg-green-100 dark:bg-green-800 forced-colors:bg-[ButtonFace]',
   },
   error: {
-    bgColor: 'bg-red-50 dark:bg-red-900/20',
-    borderColor: 'border-red-400/40 dark:border-red-400/30',
-    textColor: 'text-red-600 dark:text-red-400',
-    iconBg: 'bg-red-100 dark:bg-red-900/40',
+    bgColor: 'bg-red-50 dark:bg-red-900/90 forced-colors:bg-[Canvas]',
+    borderColor: 'border-red-400 dark:border-red-500 forced-colors:border-[ButtonText]',
+    textColor: 'text-red-800 dark:text-red-100 forced-colors:text-[ButtonText]',
+    iconBg: 'bg-red-100 dark:bg-red-800 forced-colors:bg-[ButtonFace]',
   },
   warning: {
-    bgColor: 'bg-yellow-50 dark:bg-yellow-900/20',
-    borderColor: 'border-yellow-400/40 dark:border-yellow-400/30',
-    textColor: 'text-yellow-700 dark:text-yellow-400',
-    iconBg: 'bg-yellow-100 dark:bg-yellow-900/40',
+    bgColor: 'bg-yellow-50 dark:bg-yellow-900/90 forced-colors:bg-[Canvas]',
+    borderColor: 'border-yellow-400 dark:border-yellow-500 forced-colors:border-[ButtonText]',
+    textColor: 'text-yellow-800 dark:text-yellow-100 forced-colors:text-[ButtonText]',
+    iconBg: 'bg-yellow-100 dark:bg-yellow-800 forced-colors:bg-[ButtonFace]',
   },
   info: {
-    bgColor: 'bg-blue-50 dark:bg-blue-900/20',
-    borderColor: 'border-blue-400/40 dark:border-blue-400/30',
-    textColor: 'text-blue-600 dark:text-blue-400',
-    iconBg: 'bg-blue-100 dark:bg-blue-900/40',
+    bgColor: 'bg-blue-50 dark:bg-blue-900/90 forced-colors:bg-[Canvas]',
+    borderColor: 'border-blue-400 dark:border-blue-500 forced-colors:border-[ButtonText]',
+    textColor: 'text-blue-800 dark:text-blue-100 forced-colors:text-[ButtonText]',
+    iconBg: 'bg-blue-100 dark:bg-blue-800 forced-colors:bg-[ButtonFace]',
   },
 }
 
@@ -134,7 +134,7 @@ export const Toast = ({ toast }: ToastProps) => {
       aria-live={toast.type === 'error' ? 'assertive' : 'polite'}
       aria-atomic="true"
       className={`
-        pointer-events-auto flex w-full max-w-md flex-col gap-2 rounded-xl border p-4 shadow-lg
+        pointer-events-auto flex w-full max-w-md flex-col gap-2 rounded-xl border-2 p-4 shadow-xl backdrop-blur-sm
         transition-all duration-200 ease-in-out
         ${config.bgColor} ${config.borderColor}
         ${isExiting ? 'translate-x-full opacity-0' : 'translate-x-0 opacity-100'}
@@ -152,7 +152,7 @@ export const Toast = ({ toast }: ToastProps) => {
             {toast.title}
           </p>
           {toast.message && (
-            <p className="text-sm text-neutral-600 dark:text-neutral-300">
+            <p className="text-sm text-neutral-600 dark:text-neutral-300 forced-colors:text-[ButtonText]">
               {toast.message}
             </p>
           )}
@@ -162,7 +162,7 @@ export const Toast = ({ toast }: ToastProps) => {
         {toast.dismissible && (
           <button
             onClick={handleDismiss}
-            className="flex-shrink-0 rounded-lg p-1 text-neutral-500 transition-colors hover:bg-neutral-200/50 hover:text-neutral-700 dark:text-neutral-400 dark:hover:bg-neutral-700/50 dark:hover:text-neutral-200"
+            className="flex-shrink-0 rounded-lg p-1 text-neutral-500 transition-colors hover:bg-neutral-200/50 hover:text-neutral-700 dark:text-neutral-400 dark:hover:bg-neutral-700/50 dark:hover:text-neutral-200 forced-colors:border forced-colors:border-[ButtonText] forced-colors:text-[ButtonText]"
             aria-label="Dismiss notification"
           >
             <CloseIcon />
@@ -175,7 +175,7 @@ export const Toast = ({ toast }: ToastProps) => {
         <div className="ml-9">
           <button
             onClick={handleAction}
-            className={`rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${config.textColor} hover:bg-neutral-200/50 dark:hover:bg-neutral-700/50`}
+            className={`rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${config.textColor} hover:bg-neutral-200/50 dark:hover:bg-neutral-700/50 forced-colors:border forced-colors:border-[ButtonText] forced-colors:text-[ButtonText]`}
           >
             {toast.action.label}
           </button>
@@ -184,9 +184,9 @@ export const Toast = ({ toast }: ToastProps) => {
 
       {/* Progress bar */}
       {toast.duration && toast.duration > 0 && (
-        <div className="ml-9 h-1 overflow-hidden rounded-full bg-neutral-200 dark:bg-neutral-700">
+        <div className="ml-9 h-1 overflow-hidden rounded-full bg-neutral-200 dark:bg-neutral-700 forced-colors:bg-[ButtonFace] forced-colors:border forced-colors:border-[ButtonText]">
           <div
-            className={`h-full transition-all duration-100 ease-linear ${config.textColor} opacity-60`}
+            className={`h-full transition-all duration-100 ease-linear ${config.textColor} opacity-60 forced-colors:bg-[Highlight] forced-colors:opacity-100`}
             style={{ width: `${progress}%` }}
           />
         </div>

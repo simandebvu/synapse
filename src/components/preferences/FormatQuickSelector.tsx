@@ -148,12 +148,6 @@ export const FormatQuickSelector = ({
           </>
         )}
       </div>
-
-      {selectedFormats.includes('summary') && selectedFormats.length > 1 && (
-        <p className="mt-1 text-xs text-orange-600">
-          Summary cannot be combined with other formats
-        </p>
-      )}
     </div>
   )
 }

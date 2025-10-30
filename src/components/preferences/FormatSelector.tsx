@@ -146,9 +146,7 @@ export const FormatSelector = ({
             <div>
               <p className="text-sm font-semibold text-orange-900">Invalid format combination</p>
               <p className="mt-1 text-xs text-orange-700">
-                {selectedFormats.length === 0
-                  ? 'Please select at least one format.'
-                  : 'Summary cannot be combined with other formats. Please select either Summary alone or other formats without Summary.'}
+                Please select at least one format.
               </p>
             </div>
           </div>

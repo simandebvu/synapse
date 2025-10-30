@@ -238,8 +238,12 @@ export const TextInputPanel = ({
           text,
           selectedFormats,
           (format, content, isComplete) => {
+            console.log('[TextInputPanel] Streaming callback:', format, 'isComplete:', isComplete, 'content length:', content.length)
             if (isComplete) {
               aggregatedResults[format] = content
+              console.log('[TextInputPanel] ✅ Format SAVED to aggregatedResults:', format, 'Content length:', content.length)
+            } else {
+              console.log('[TextInputPanel] ⏳ Format streaming (not saved yet):', format)
             }
             // Pass streaming updates to parent
             onStreamingUpdate?.(format, content, isComplete)
@@ -250,6 +254,7 @@ export const TextInputPanel = ({
         )
 
         // Success
+        console.log('[TextInputPanel] All formats complete. Results:', Object.keys(aggregatedResults), 'Lengths:', Object.fromEntries(Object.entries(aggregatedResults).map(([k, v]) => [k, v.length])))
         setStatus('success')
         onMultiFormatComplete?.(aggregatedResults, originalTextSnapshot)
       }

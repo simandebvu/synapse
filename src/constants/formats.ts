@@ -57,7 +57,7 @@ A: This is important because it helps you understand the key principles.`,
     description: 'Condense content into a brief summary',
     icon: 'document-duplicate',
     preview: `Summary: This concise overview captures the essential points and key takeaways from the content, providing a quick understanding of the main ideas without requiring a full read.`,
-    supportsCombination: false,
+    supportsCombination: true,
   },
 }
 
@@ -125,12 +125,8 @@ export const isValidFormatCombination = (formats: FormatType[]): boolean => {
     return false
   }
 
-  // Summary cannot be combined with other formats
-  if (formats.includes('summary') && formats.length > 1) {
-    return false
-  }
-
-  // All other combinations are valid
+  // All format combinations are now valid!
+  // Summary can be combined with other formats for multi-audience content
   return true
 }
 

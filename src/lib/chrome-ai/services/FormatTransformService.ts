@@ -276,7 +276,7 @@ export class FormatTransformService {
     // Validate format combination
     if (!isValidFormatCombination(formats)) {
       throw new PromptError(
-        'Invalid format combination. Summary cannot be combined with other formats, and at least one format must be selected.',
+        'Invalid format combination. At least one format must be selected.',
         'INVALID_INPUT'
       )
     }
@@ -306,7 +306,7 @@ export class FormatTransformService {
     // Validate format combination
     if (!isValidFormatCombination(formats)) {
       throw new PromptError(
-        'Invalid format combination. Summary cannot be combined with other formats, and at least one format must be selected.',
+        'Invalid format combination. At least one format must be selected.',
         'INVALID_INPUT'
       )
     }
@@ -317,12 +317,36 @@ export class FormatTransformService {
       }
 
       let fullContent = ''
+      let chunkCount = 0
 
       for await (const chunk of this.transformToFormatStreaming(content, format, options)) {
         fullContent += chunk
-        yield { format, content: fullContent, isComplete: false }
+        chunkCount++
+
+        console.log(`[FormatTransform] ${format} chunk ${chunkCount}: length=${chunk.length}, total=${fullContent.length}`)
+
+        // Always split chunks for consistent streaming (more aggressive)
+        // Even small chunks get split for smooth progressive display
+        if (chunk.length > 20) {
+          // Split chunks into words for progressive display
+          const words = chunk.split(/(\s+)/)
+          let accumulated = fullContent.slice(0, fullContent.length - chunk.length)
+
+          for (const word of words) {
+            accumulated += word
+            yield { format, content: accumulated, isComplete: false }
+            // Delay for smooth animation (adjusted for better visibility)
+            if (word.trim()) {
+              await new Promise(resolve => setTimeout(resolve, 15))
+            }
+          }
+        } else {
+          // Very small chunk, emit as-is
+          yield { format, content: fullContent, isComplete: false }
+        }
       }
 
+      console.log(`[FormatTransform] ${format} complete: ${chunkCount} chunks, ${fullContent.length} chars total`)
       yield { format, content: fullContent, isComplete: true }
     }
   }

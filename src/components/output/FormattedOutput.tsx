@@ -40,9 +40,14 @@ export const FormattedOutput = ({
   onCopy,
   onClear,
 }: FormattedOutputProps) => {
+  console.log('[FormattedOutput PROPS] formats:', formats, 'results keys:', Object.keys(results), 'results lengths:', Object.fromEntries(Object.entries(results).map(([k, v]) => [k, v?.length || 0])))
+
+  // Expand all formats by default - user selected them to see them!
   const [expandedFormats, setExpandedFormats] = useState<Set<FormatType>>(
-    new Set(formats.slice(0, 1))
+    new Set(formats)
   )
+
+  console.log('[FormattedOutput STATE] expandedFormats:', Array.from(expandedFormats))
 
   useEffect(() => {
     if (Object.keys(results).length > 0 && expandedFormats.size === 0) {
@@ -282,14 +287,19 @@ export const FormattedOutput = ({
         {formats.map((format) => {
           const onToggle = toggleHandlers.get(format) ?? (() => toggleFormat(format))
           const onCopyFormat = copyHandlers.get(format) ?? (() => handleCopy(format))
+          const content = results[format] ?? ''
+          const isFormatLoading = isLoading?.get(format) ?? false
+          const isFormatExpanded = expandedFormats.has(format)
+
+          console.log(`[FormattedOutput RENDER FormatSection] format: ${format}, content length: ${content.length}, isLoading: ${isFormatLoading}, isExpanded: ${isFormatExpanded}`)
 
           return (
             <FormatSection
               key={format}
               format={format}
-              content={results[format] ?? ''}
-              isLoading={isLoading?.get(format) ?? false}
-              isExpanded={expandedFormats.has(format)}
+              content={content}
+              isLoading={isFormatLoading}
+              isExpanded={isFormatExpanded}
               onToggle={onToggle}
               onCopy={onCopyFormat}
             />

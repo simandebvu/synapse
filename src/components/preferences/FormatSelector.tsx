@@ -25,32 +25,23 @@ export const FormatSelector = ({
   const handleFormatToggle = (type: FormatType) => {
     const isSelected = selectedFormats.includes(type)
 
-    // If toggling summary
-    if (type === 'summary') {
-      if (isSelected) {
-        // Deselecting summary
-        onChangeFormats(selectedFormats.filter((f) => f !== type))
-      } else {
-        // Selecting summary - replace all other formats
-        onChangeFormats(['summary'])
+    let updatedFormats: FormatType[]
+
+    if (isSelected) {
+      const next = selectedFormats.filter((format) => format !== type)
+
+      // Prevent empty selection – keep at least one format
+      if (next.length === 0) {
+        return
       }
+
+      updatedFormats = next
     } else {
-      // Toggling a non-summary format
-      if (isSelected) {
-        // Deselecting this format - prevent empty selection
-        const newFormats = selectedFormats.filter((f) => f !== type)
-        if (newFormats.length > 0) {
-          onChangeFormats(newFormats)
-        }
-        // If this would result in empty selection, do nothing (keep at least one format)
-      } else {
-        // Selecting this format - remove summary if present
-        const newFormats = selectedFormats.filter((f) => f !== 'summary')
-        onChangeFormats([...newFormats, type])
-      }
+      updatedFormats = [...selectedFormats, type]
     }
 
-    // Clear preset when manual selection changes
+    onChangeFormats(updatedFormats)
+
     if (selectedPreset) {
       onChangePreset(null)
     }

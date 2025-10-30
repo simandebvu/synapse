@@ -9,14 +9,20 @@ import { FormattedOutput } from '@/components/output'
 import { FormatQuickSelector } from '@/components/workspace/FormatQuickSelector'
 import { ProcessingHistoryPanel } from '@/components/history/ProcessingHistoryPanel'
 import { ComparisonView } from '@/components/content/ComparisonView'
-import { EmptyState, ProcessingState, SuccessMessage, type SuccessMetric } from '@/components/ui'
+import { EmptyState, ProcessingState, SuccessMessage, MultiFormatProgress, type SuccessMetric } from '@/components/ui'
 import { useFileUpload } from '@/hooks/useFileUpload'
 import { useContentExtraction } from '@/hooks/useContentExtraction'
 import { useProcessingHistory } from '@/hooks/useProcessingHistory'
+import { useToast } from '@/hooks/useToast'
 import { loadPreferences, persistPreferences, PreferenceKey } from '@/lib/storage/preferences'
-import { getFormatLabels } from '@/constants/formats'
+import { FORMAT_OPTIONS, getFormatLabels } from '@/constants/formats'
 import type { FormatType } from '@/lib/chrome-ai/types'
 import type { ProcessingHistoryEntry, ProcessingHistorySource } from '@/lib/storage/history'
+import type {
+  OperationProgress,
+  MultiFormatProgress as MultiFormatProgressType,
+  AggregateProgress,
+} from '@/lib/chrome-ai/types/progress'
 
 type InputMode = 'text' | 'file' | 'url' | 'writing-tools'
 type ViewMode = 'output' | 'comparison'
@@ -42,6 +48,12 @@ export const WorkspacePage = () => {
     useState<ProcessingHistorySource>('text')
   const [processingStartedAt, setProcessingStartedAt] = useState<number | null>(null)
   const [lastSuccessMeta, setLastSuccessMeta] = useState<SuccessMetric[] | null>(null)
+  const [operationProgress, setOperationProgress] = useState<OperationProgress | null>(null)
+  const [historyExpanded, setHistoryExpanded] = useState(true)
+  const [multiFormatProgressMap, setMultiFormatProgressMap] = useState<
+    Map<FormatType, MultiFormatProgressType>
+  >(new Map())
+  const [aggregateProgress, setAggregateProgress] = useState<AggregateProgress | null>(null)
 
   const formatReadingLevelLabel = (level?: string | null) => {
     if (!level) return 'Adaptive'
@@ -87,6 +99,9 @@ export const WorkspacePage = () => {
     clearHistory: clearHistoryEntries,
     getExportPayload: getHistoryExportPayload,
   } = useProcessingHistory()
+
+  const { showSuccess, showError } = useToast()
+
   // Loaded but not yet used - will be used when language selector is added to workspace
   const [, setTargetLanguage] = useState<string>('en')
   const streamingResultsRef = useRef<Partial<Record<FormatType, string>>>({})
@@ -104,14 +119,29 @@ export const WorkspacePage = () => {
     onExtractionComplete: () => {
       // Combine extracted text from all files
       setExtractedText(fileUpload.getAllExtractedText())
+      // Toast removed - inline status is sufficient
     },
     onExtractionError: (error) => {
       console.error('File extraction error:', error)
+      showError('File extraction failed', {
+        message: error || 'Failed to extract text from file',
+        duration: 7000,
+      })
     },
   })
 
   // URL extraction hook
   const { extract, content, error: extractionError, isLoading, clear } = useContentExtraction()
+
+  // Show error toast for URL extraction (success is shown inline)
+  useEffect(() => {
+    if (extractionError) {
+      showError('Extraction failed', {
+        message: extractionError.message || 'Failed to extract content from URL',
+        duration: 7000,
+      })
+    }
+  }, [extractionError, showError])
 
   const selectInputMode = (mode: InputMode) => {
     if (mode === inputMode) {
@@ -146,13 +176,35 @@ export const WorkspacePage = () => {
     setStreamingResults({})
     setCompletedFormats(new Set())
     setIsStreaming(false)
+    setOperationProgress(null)
+    setMultiFormatProgressMap(new Map())
+    setAggregateProgress(null)
   }
 
+  const handleOperationProgress = useCallback((progress: OperationProgress | null) => {
+    setOperationProgress(progress)
+  }, [])
+
+  const handleMultiFormatProgress = useCallback(
+    (
+      formatProgress: Map<FormatType, MultiFormatProgressType>,
+      aggregate: AggregateProgress | null
+    ) => {
+      setMultiFormatProgressMap(formatProgress)
+      setAggregateProgress(aggregate)
+    },
+    []
+  )
+
   const updateStreamingResults = useCallback((format: FormatType, content: string) => {
+    console.log(`[WorkspacePage] updateStreamingResults: ${format}, content length=${content.length}`)
+
     streamingResultsRef.current = {
       ...streamingResultsRef.current,
       [format]: content,
     }
+
+    console.log(`[WorkspacePage] streamingResultsRef.current after update:`, Object.keys(streamingResultsRef.current), 'Lengths:', Object.fromEntries(Object.entries(streamingResultsRef.current).map(([k, v]) => [k, v?.length || 0])))
 
     setStreamingResults((prev) => {
       if (prev[format] === content) {
@@ -170,16 +222,19 @@ export const WorkspacePage = () => {
     setOriginalText(original)
     setProcessedResults(null)
     setProcessingError(null)
+    setOperationProgress(null)
+    setMultiFormatProgressMap(new Map())
+    setAggregateProgress(null)
 
     const formats = selectedFormats.length > 0 ? selectedFormats : []
     if (formats.length === 0) {
-      return
       setIsStreaming(false)
-    setStreamingResults({})
-    setCompletedFormats(new Set())
-    streamingResultsRef.current = {}
-    completedFormatsRef.current = new Set()
-  }
+      setStreamingResults({})
+      setCompletedFormats(new Set())
+      streamingResultsRef.current = {}
+      completedFormatsRef.current = new Set()
+      return
+    }
     const resultsRecord: ProcessingHistoryEntry['results'] = {
       [formats[0]]: result,
     }
@@ -196,13 +251,29 @@ export const WorkspacePage = () => {
 
     setLastSuccessMeta(buildSuccessMetrics(original, result, processingStartedAt))
     setProcessingStartedAt(null)
+
+    // Show success toast
+    const formatLabel = FORMAT_OPTIONS[formats[0]]?.label || formats[0]
+    showSuccess('Transformation complete', {
+      message: `Successfully transformed to ${formatLabel}`,
+      duration: 4000,
+    })
   }
 
   const handleMultiFormatComplete = (
     results: Partial<Record<FormatType, string>>,
     original: string
   ) => {
-    setProcessedResults(results)
+    console.log('[WorkspacePage] Multi-format complete. Results:', Object.keys(results), 'Lengths:', Object.fromEntries(Object.entries(results).map(([k, v]) => [k, v?.length || 0])))
+    console.log('[WorkspacePage] streamingResults state:', Object.keys(streamingResults), 'Lengths:', Object.fromEntries(Object.entries(streamingResults).map(([k, v]) => [k, v?.length || 0])))
+    console.log('[WorkspacePage] streamingResultsRef.current:', Object.keys(streamingResultsRef.current), 'Lengths:', Object.fromEntries(Object.entries(streamingResultsRef.current).map(([k, v]) => [k, v?.length || 0])))
+
+    // Merge streaming results ref with final results to avoid losing any content
+    // Use ref instead of state because state might already be cleared
+    const mergedResults = { ...streamingResultsRef.current, ...results }
+    console.log('[WorkspacePage] Merged results:', Object.keys(mergedResults), 'Lengths:', Object.fromEntries(Object.entries(mergedResults).map(([k, v]) => [k, v?.length || 0])))
+
+    setProcessedResults(mergedResults)
     setProcessedResult(null)
     setProcessingError(null)
     setIsStreaming(false)
@@ -210,10 +281,13 @@ export const WorkspacePage = () => {
     streamingResultsRef.current = {}
     setCompletedFormats(new Set())
     setOriginalText(original)
+    setOperationProgress(null)
+    setMultiFormatProgressMap(new Map())
+    setAggregateProgress(null)
 
-    const orderedFormats = selectedFormats.filter((format) => results[format] !== undefined)
+    const orderedFormats = selectedFormats.filter((format) => mergedResults[format] !== undefined)
     const formats =
-      orderedFormats.length > 0 ? orderedFormats : (Object.keys(results) as FormatType[])
+      orderedFormats.length > 0 ? orderedFormats : (Object.keys(mergedResults) as FormatType[])
 
     if (formats.length === 0) {
       return
@@ -223,53 +297,44 @@ export const WorkspacePage = () => {
       source: lastProcessingSource,
       inputText: original,
       formats,
-      results,
+      results: mergedResults,
       metadata: {
         readingLevel: loadPreferences().readingLevel || undefined,
       },
     })
 
     const primaryFormat = formats[0]
-    const primaryResult = (results[primaryFormat] ?? Object.values(results)[0]) ?? null
+    const primaryResult = (mergedResults[primaryFormat] ?? Object.values(mergedResults)[0]) ?? null
     setLastSuccessMeta(buildSuccessMetrics(original, primaryResult, processingStartedAt))
     setProcessingStartedAt(null)
     completedFormatsRef.current = new Set()
+
+    // Show success toast for multi-format
+    const count = formats.length
+    showSuccess('All formats complete', {
+      message: `Successfully generated ${count} format${count > 1 ? 's' : ''}`,
+      duration: 4000,
+    })
   }
 
   const handleStreamingUpdate = useCallback(
     (format: FormatType, content: string, isComplete: boolean) => {
+      console.log(`[WorkspacePage] handleStreamingUpdate: format=${format}, isComplete=${isComplete}, content length=${content.length}`)
       setIsStreaming(true)
       updateStreamingResults(format, content)
 
       if (isComplete) {
+        console.log(`[WorkspacePage] Format ${format} marked complete`)
         setCompletedFormats((prev) => {
           const next = new Set(prev)
           next.add(format)
           completedFormatsRef.current = next
-
-          const allComplete = selectedFormats.every((f) => next.has(f))
-
-          if (allComplete) {
-            const finalResults: Record<FormatType, string> = {} as Record<FormatType, string>
-            selectedFormats.forEach((f) => {
-              finalResults[f] =
-                f === format ? content : streamingResultsRef.current[f] ?? ''
-            })
-
-            setProcessedResults(finalResults)
-            setIsStreaming(false)
-            setStreamingResults({})
-            streamingResultsRef.current = {}
-            completedFormatsRef.current = new Set()
-
-            return new Set()
-          }
-
+          console.log(`[WorkspacePage] Completed formats:`, Array.from(next))
           return next
         })
       }
     },
-    [selectedFormats, updateStreamingResults]
+    [updateStreamingResults]
   )
 
   const handleProcessingError = (error: Error) => {
@@ -283,6 +348,15 @@ export const WorkspacePage = () => {
     setLastSuccessMeta(null)
     streamingResultsRef.current = {}
     completedFormatsRef.current = new Set()
+    setOperationProgress(null)
+    setMultiFormatProgressMap(new Map())
+    setAggregateProgress(null)
+
+    // Show error toast
+    showError('Transformation failed', {
+      message: error.message || 'An error occurred during processing',
+      duration: 7000,
+    })
   }
 
   const handleClearResults = () => {
@@ -296,6 +370,17 @@ export const WorkspacePage = () => {
     setCompletedFormats(new Set())
     streamingResultsRef.current = {}
     completedFormatsRef.current = new Set()
+  }
+
+  const handleEditOriginal = () => {
+    // Load original text back into text input for iterative refinement
+    if (originalText) {
+      setExtractedText(originalText)
+      setHasTextInput(true)
+      setTextInputKey(prev => prev + 1) // Force re-render
+      selectInputMode('text')
+      // Keep the results visible while editing (don't clear)
+    }
   }
 
   const handleFormatChange = (formats: FormatType[]) => {
@@ -367,7 +452,7 @@ export const WorkspacePage = () => {
   }
 
   const handleUseExtractedText = () => {
-    // Get the latest extracted text and switch to text mode
+    // Get the latest extracted text and switch to text mode for editing
     const allText = fileUpload.getAllExtractedText()
     setExtractedText(allText)
     setHasTextInput(allText.trim().length > 0)
@@ -375,6 +460,68 @@ export const WorkspacePage = () => {
     selectInputMode('text')
     setLastProcessingSource('file')
     setLastSuccessMeta(null)
+  }
+
+  const handleProcessExtractedFileContent = async () => {
+    const textContent = fileUpload.getAllExtractedText()
+    if (!textContent || textContent.trim().length === 0) {
+      showError('No text extracted', {
+        message: 'Please extract text from files first',
+        duration: 5000,
+      })
+      return
+    }
+
+    if (selectedFormats.length === 0) {
+      showError('No formats selected', {
+        message: 'Please select at least one output format',
+        duration: 5000,
+      })
+      return
+    }
+
+    setOriginalText(textContent)
+    handleProcessingStart()
+
+    try {
+      const { FormatTransformService } = await import('@/lib/chrome-ai/services/FormatTransformService')
+      const service = new FormatTransformService({
+        readingLevel: loadPreferences().readingLevel || undefined,
+      })
+
+      // Initialize service
+      await service.initialize()
+
+      if (selectedFormats.length === 1) {
+        // Single format processing
+        const result = await service.transformToFormat(textContent, selectedFormats[0], {
+          readingLevel: loadPreferences().readingLevel || undefined,
+        })
+
+        handleProcessingComplete(result, textContent)
+      } else {
+        // Multi-format processing
+        const aggregatedResults: Partial<Record<FormatType, string>> = {}
+
+        for await (const update of service.transformToMultipleFormatsStreaming(
+          textContent,
+          selectedFormats,
+          {
+            readingLevel: loadPreferences().readingLevel || undefined,
+          }
+        )) {
+          if (update.isComplete) {
+            aggregatedResults[update.format] = update.content
+          }
+          handleStreamingUpdate(update.format, update.content, update.isComplete)
+        }
+
+        handleMultiFormatComplete(aggregatedResults, textContent)
+      }
+    } catch (error) {
+      console.error('File processing error:', error)
+      handleProcessingError(error instanceof Error ? error : new Error('Processing failed'))
+    }
   }
 
   const handleLoadExample = () => {
@@ -391,6 +538,80 @@ export const WorkspacePage = () => {
 
   const handleClearExtraction = () => {
     clear()
+  }
+
+  const handleUseExtractedURLContent = () => {
+    if (!content) return
+
+    // Get extracted text and switch to text mode for editing
+    setExtractedText(content.textContent)
+    setHasTextInput(content.textContent.trim().length > 0)
+    setTextInputKey(prev => prev + 1) // Force TextInputPanel to re-render with new text
+    selectInputMode('text')
+    setLastProcessingSource('url')
+    setLastSuccessMeta(null)
+  }
+
+  const handleProcessExtractedURLContent = async () => {
+    if (!content) {
+      showError('No content extracted', {
+        message: 'Please extract content from a URL first',
+        duration: 5000,
+      })
+      return
+    }
+
+    if (selectedFormats.length === 0) {
+      showError('No formats selected', {
+        message: 'Please select at least one output format',
+        duration: 5000,
+      })
+      return
+    }
+
+    const textContent = content.textContent
+    setOriginalText(textContent)
+    handleProcessingStart()
+
+    try {
+      const { FormatTransformService } = await import('@/lib/chrome-ai/services/FormatTransformService')
+      const service = new FormatTransformService({
+        readingLevel: loadPreferences().readingLevel || undefined,
+      })
+
+      // Initialize service
+      await service.initialize()
+
+      if (selectedFormats.length === 1) {
+        // Single format processing
+        const result = await service.transformToFormat(textContent, selectedFormats[0], {
+          readingLevel: loadPreferences().readingLevel || undefined,
+        })
+
+        handleProcessingComplete(result, textContent)
+      } else {
+        // Multi-format processing
+        const aggregatedResults: Partial<Record<FormatType, string>> = {}
+
+        for await (const update of service.transformToMultipleFormatsStreaming(
+          textContent,
+          selectedFormats,
+          {
+            readingLevel: loadPreferences().readingLevel || undefined,
+          }
+        )) {
+          if (update.isComplete) {
+            aggregatedResults[update.format] = update.content
+          }
+          handleStreamingUpdate(update.format, update.content, update.isComplete)
+        }
+
+        handleMultiFormatComplete(aggregatedResults, textContent)
+      }
+    } catch (error) {
+      console.error('URL processing error:', error)
+      handleProcessingError(error instanceof Error ? error : new Error('Processing failed'))
+    }
   }
 
   const resetWorkspaceOutputs = () => {
@@ -569,26 +790,24 @@ export const WorkspacePage = () => {
           {stepItems.map((step, index) => (
             <motion.li
               key={step.id}
-              className={`rounded-2xl border px-4 py-4 transition dark:border-neutral-700 ${
-                step.status === 'complete'
-                  ? 'border-accessibility-success/40 bg-accessibility-success/10 dark:border-accessibility-success/50 dark:bg-accessibility-success/15'
-                  : step.status === 'current'
-                    ? 'border-synapse-200 bg-synapse-50/70 shadow-sm dark:border-synapse-500/40 dark:bg-synapse-500/10'
-                    : 'border-neutral-200 bg-white/70 dark:border-neutral-700 dark:bg-neutral-900/50'
-              }`}
+              className={`rounded-2xl border px-4 py-4 transition dark:border-neutral-700 ${step.status === 'complete'
+                ? 'border-accessibility-success/40 bg-accessibility-success/10 dark:border-accessibility-success/50 dark:bg-accessibility-success/15'
+                : step.status === 'current'
+                  ? 'border-synapse-200 bg-synapse-50/70 shadow-sm dark:border-synapse-500/40 dark:bg-synapse-500/10'
+                  : 'border-neutral-200 bg-white/70 dark:border-neutral-700 dark:bg-neutral-900/50'
+                }`}
               initial={{ opacity: 0, transform: 'translateY(18px)' }}
               animate={{ opacity: 1, transform: 'translateY(0)' }}
               transition={{ duration: 0.5, ease: 'easeOut', delay: 0.12 + index * 0.08 }}
             >
               <div className="flex items-start gap-3">
                 <span
-                  className={`mt-0.5 flex h-8 w-8 items-center justify-center rounded-full border text-sm font-semibold ${
-                    step.status === 'complete'
-                      ? 'border-accessibility-success bg-accessibility-success text-white'
-                      : step.status === 'current'
-                        ? 'border-synapse-500 bg-synapse-600 text-white'
-                        : 'border-neutral-300 bg-neutral-100 text-neutral-500 dark:border-neutral-600 dark:bg-neutral-800 dark:text-neutral-300'
-                  }`}
+                  className={`mt-0.5 flex h-8 w-8 items-center justify-center rounded-full border text-sm font-semibold ${step.status === 'complete'
+                    ? 'border-accessibility-success bg-accessibility-success text-white'
+                    : step.status === 'current'
+                      ? 'border-synapse-500 bg-synapse-600 text-white'
+                      : 'border-neutral-300 bg-neutral-100 text-neutral-500 dark:border-neutral-600 dark:bg-neutral-800 dark:text-neutral-300'
+                    }`}
                 >
                   {step.status === 'complete' ? (
                     <svg className="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
@@ -602,10 +821,97 @@ export const WorkspacePage = () => {
                     step.id
                   )}
                 </span>
-                <div>
+                <div className="flex-1">
                   <p className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">{step.title}</p>
                   <p className="mt-1 text-xs text-neutral-600 dark:text-neutral-400">{step.description}</p>
                   <p className="mt-2 text-xs font-medium text-neutral-500 dark:text-neutral-400">{step.helper}</p>
+
+                  {/* Actionable next step button */}
+                  {step.status === 'current' && (
+                    <div className="mt-3">
+                      {step.id === 1 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            // Focus text input or scroll to it
+                            const textArea = document.querySelector('textarea') as HTMLTextAreaElement
+                            if (textArea) {
+                              textArea.focus()
+                              textArea.scrollIntoView({ behavior: 'smooth', block: 'center' })
+                            }
+                          }}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-synapse-500 bg-synapse-50 px-3 py-1.5 text-xs font-semibold text-synapse-700 transition hover:bg-synapse-100 dark:border-synapse-500/40 dark:bg-synapse-500/10 dark:text-synapse-200 dark:hover:bg-synapse-500/20"
+                        >
+                          <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7l5 5m0 0l-5 5m5-5H6" />
+                          </svg>
+                          <span>Next: Add content</span>
+                        </button>
+                      )}
+                      {step.id === 2 && !hasTextInput && (
+                        <p className="text-xs text-amber-700 dark:text-amber-300">
+                          ⚠️ Please add content in Step 1 first
+                        </p>
+                      )}
+                      {step.id === 2 && hasTextInput && selectedFormats.length === 0 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            // Scroll to format selector
+                            const formatSelector = document.querySelector('[aria-label="Output format options"]')
+                            if (formatSelector) {
+                              formatSelector.scrollIntoView({ behavior: 'smooth', block: 'center' })
+                              // Open it if collapsed
+                              const button = formatSelector.previousElementSibling as HTMLButtonElement
+                              if (button && button.getAttribute('aria-expanded') === 'false') {
+                                button.click()
+                              }
+                            }
+                          }}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-synapse-500 bg-synapse-50 px-3 py-1.5 text-xs font-semibold text-synapse-700 transition hover:bg-synapse-100 dark:border-synapse-500/40 dark:bg-synapse-500/10 dark:text-synapse-200 dark:hover:bg-synapse-500/20"
+                        >
+                          <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7l5 5m0 0l-5 5m5-5H6" />
+                          </svg>
+                          <span>Next: Select formats</span>
+                        </button>
+                      )}
+                      {step.id === 2 && hasTextInput && selectedFormats.length > 0 && (
+                        <p className="flex items-center gap-1.5 text-xs text-green-700 dark:text-green-300">
+                          <svg className="h-3.5 w-3.5" fill="currentColor" viewBox="0 0 20 20">
+                            <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+                          </svg>
+                          <span>Ready to process!</span>
+                        </p>
+                      )}
+                      {step.id === 3 && !hasTextInput && (
+                        <p className="text-xs text-amber-700 dark:text-amber-300">
+                          ⚠️ Complete Steps 1 & 2 first
+                        </p>
+                      )}
+                      {step.id === 3 && hasTextInput && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            // Find and click the Process button
+                            const processButton = Array.from(document.querySelectorAll('button')).find(
+                              btn => btn.textContent?.includes('Process')
+                            )
+                            if (processButton) {
+                              processButton.scrollIntoView({ behavior: 'smooth', block: 'center' })
+                              setTimeout(() => processButton.click(), 300)
+                            }
+                          }}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-synapse-500 bg-synapse-50 px-3 py-1.5 text-xs font-semibold text-synapse-700 transition hover:bg-synapse-100 dark:border-synapse-500/40 dark:bg-synapse-500/10 dark:text-synapse-200 dark:hover:bg-synapse-500/20"
+                        >
+                          <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
+                          </svg>
+                          <span>Next: Process text</span>
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </div>
               </div>
             </motion.li>
@@ -632,11 +938,10 @@ export const WorkspacePage = () => {
                   setLastProcessingSource('text')
                 }}
                 aria-pressed={inputMode === 'text'}
-                className={`flex-1 min-w-[160px] rounded-lg px-4 py-2 text-sm font-semibold transition ${
-                  inputMode === 'text'
-                    ? 'bg-synapse-600 text-white shadow-sm'
-                    : 'text-neutral-600 hover:bg-neutral-50 hover:text-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800'
-                }`}
+                className={`flex-1 min-w-[160px] rounded-lg px-4 py-2 text-sm font-semibold transition ${inputMode === 'text'
+                  ? 'bg-synapse-600 text-white shadow-sm'
+                  : 'text-neutral-600 hover:bg-neutral-50 hover:text-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800'
+                  }`}
               >
                 <span className="flex items-center justify-center gap-2">
                   <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -663,11 +968,10 @@ export const WorkspacePage = () => {
                   setLastProcessingSource('file')
                 }}
                 aria-pressed={inputMode === 'file'}
-                className={`flex-1 min-w-[160px] rounded-lg px-4 py-2 text-sm font-semibold transition ${
-                  inputMode === 'file'
-                    ? 'bg-synapse-600 text-white shadow-sm'
-                    : 'text-neutral-600 hover:bg-neutral-50 hover:text-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800'
-                }`}
+                className={`flex-1 min-w-[160px] rounded-lg px-4 py-2 text-sm font-semibold transition ${inputMode === 'file'
+                  ? 'bg-synapse-600 text-white shadow-sm'
+                  : 'text-neutral-600 hover:bg-neutral-50 hover:text-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800'
+                  }`}
               >
                 <span className="flex items-center justify-center gap-2">
                   <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -694,11 +998,10 @@ export const WorkspacePage = () => {
                   setLastProcessingSource('url')
                 }}
                 aria-pressed={inputMode === 'url'}
-                className={`flex-1 min-w-[160px] rounded-lg px-4 py-2 text-sm font-semibold transition ${
-                  inputMode === 'url'
-                    ? 'bg-synapse-600 text-white shadow-sm'
-                    : 'text-neutral-600 hover:bg-neutral-50 hover:text-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800'
-                }`}
+                className={`flex-1 min-w-[160px] rounded-lg px-4 py-2 text-sm font-semibold transition ${inputMode === 'url'
+                  ? 'bg-synapse-600 text-white shadow-sm'
+                  : 'text-neutral-600 hover:bg-neutral-50 hover:text-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800'
+                  }`}
               >
                 <span className="flex items-center justify-center gap-2">
                   <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -725,11 +1028,10 @@ export const WorkspacePage = () => {
                   setLastProcessingSource('text')
                 }}
                 aria-pressed={inputMode === 'writing-tools'}
-                className={`flex-1 min-w-[160px] rounded-lg px-4 py-2 text-sm font-semibold transition ${
-                  inputMode === 'writing-tools'
-                    ? 'bg-synapse-600 text-white shadow-sm'
-                    : 'text-neutral-600 hover:bg-neutral-50 hover:text-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800'
-                }`}
+                className={`flex-1 min-w-[160px] rounded-lg px-4 py-2 text-sm font-semibold transition ${inputMode === 'writing-tools'
+                  ? 'bg-synapse-600 text-white shadow-sm'
+                  : 'text-neutral-600 hover:bg-neutral-50 hover:text-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800'
+                  }`}
               >
                 <span className="flex items-center justify-center gap-2">
                   <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -739,6 +1041,11 @@ export const WorkspacePage = () => {
                   Writing tools
                 </span>
               </button>
+            </div>
+
+            {/* Format Selector - Always visible for all input modes */}
+            <div className="mt-6">
+              <FormatQuickSelector selectedFormats={selectedFormats} onChangeFormats={handleFormatChange} />
             </div>
 
             {inputMode === 'text' ? (
@@ -752,6 +1059,8 @@ export const WorkspacePage = () => {
                 selectedFormats={selectedFormats}
                 onInputStateChange={setHasTextInput}
                 onProcessingStart={handleProcessingStart}
+                onOperationProgress={handleOperationProgress}
+                onMultiFormatProgress={handleMultiFormatProgress}
               />
             ) : inputMode === 'file' ? (
               <div className="grid gap-6">
@@ -779,37 +1088,15 @@ export const WorkspacePage = () => {
                     />
 
                     <div className="flex flex-wrap items-center gap-3">
-                      <button
-                        type="button"
-                        onClick={handleExtractText}
-                        disabled={
-                          fileUpload.isProcessing ||
-                          fileUpload.files.every((f) => f.status !== 'pending')
-                        }
-                        className="flex items-center gap-2 rounded-xl bg-synapse-600 px-6 py-3 text-sm font-semibold text-white shadow-brand transition hover:bg-synapse-700 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-synapse-600"
-                      >
-                        <svg
-                          className="h-5 w-5"
-                          fill="none"
-                          viewBox="0 0 24 24"
-                          stroke="currentColor"
-                          aria-hidden="true"
-                        >
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth={2}
-                            d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"
-                          />
-                        </svg>
-                        <span>Extract text</span>
-                      </button>
-
-                      {fileUpload.files.some((f) => f.status === 'complete') && (
+                      {!fileUpload.files.some((f) => f.status === 'complete') ? (
                         <button
                           type="button"
-                          onClick={handleUseExtractedText}
-                          className="flex items-center gap-2 rounded-xl border border-synapse-500 bg-white px-6 py-3 text-sm font-semibold text-synapse-600 transition hover:border-synapse-600 hover:bg-synapse-50 disabled:cursor-not-allowed disabled:opacity-50"
+                          onClick={handleExtractText}
+                          disabled={
+                            fileUpload.isProcessing ||
+                            fileUpload.files.every((f) => f.status !== 'pending')
+                          }
+                          className="flex items-center gap-2 rounded-xl bg-synapse-600 px-6 py-3 text-sm font-semibold text-white shadow-brand transition hover:bg-synapse-700 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-synapse-600"
                         >
                           <svg
                             className="h-5 w-5"
@@ -822,11 +1109,66 @@ export const WorkspacePage = () => {
                               strokeLinecap="round"
                               strokeLinejoin="round"
                               strokeWidth={2}
-                              d="M13 10V3L4 14h7v7l9-11h-7z"
+                              d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"
                             />
                           </svg>
-                          <span>Use extracted text</span>
+                          <span>Extract text</span>
                         </button>
+                      ) : (
+                        <>
+                          <div className="flex flex-col gap-2">
+                            <button
+                              type="button"
+                              onClick={handleProcessExtractedFileContent}
+                              disabled={selectedFormats.length === 0}
+                              className="flex items-center gap-2 rounded-xl bg-primary-600 px-6 py-3 text-sm font-semibold text-white shadow-brand transition hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-primary-600"
+                              title={selectedFormats.length === 0 ? 'Please select output formats first' : 'Transform extracted text'}
+                            >
+                              <svg
+                                className="h-5 w-5"
+                                fill="none"
+                                viewBox="0 0 24 24"
+                                stroke="currentColor"
+                                aria-hidden="true"
+                              >
+                                <path
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                  strokeWidth={2}
+                                  d="M13 10V3L4 14h7v7l9-11h-7z"
+                                />
+                              </svg>
+                              <span>Transform with Chrome AI</span>
+                            </button>
+                            {selectedFormats.length === 0 && (
+                              <p className="text-xs text-amber-700 dark:text-amber-300">
+                                ⚠️ Please select at least one output format above
+                              </p>
+                            )}
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={handleUseExtractedText}
+                            className="flex items-center gap-2 rounded-xl border border-primary-500 bg-white px-6 py-3 text-sm font-semibold text-primary-600 transition hover:border-primary-600 hover:bg-primary-50"
+                          >
+                            <svg
+                              className="h-5 w-5"
+                              fill="none"
+                              viewBox="0 0 24 24"
+                              stroke="currentColor"
+                              aria-hidden="true"
+                            >
+                              <path
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                strokeWidth={2}
+                                d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"
+                              />
+                            </svg>
+                            <span>Edit as text</span>
+                          </button>
+                        </>
                       )}
 
                       <button
@@ -961,7 +1303,14 @@ export const WorkspacePage = () => {
 
                 {content && (
                   <div className="mt-4">
-                    <ExtractedContent content={content} onClear={handleClearExtraction} />
+                    <ExtractedContent
+                      content={content}
+                      onClear={handleClearExtraction}
+                      onProcessWithAI={handleProcessExtractedURLContent}
+                      onEditAsText={handleUseExtractedURLContent}
+                      processDisabled={selectedFormats.length === 0}
+                      processDisabledReason="Please select at least one output format above"
+                    />
                   </div>
                 )}
 
@@ -1007,8 +1356,8 @@ export const WorkspacePage = () => {
                   {inputMode === 'text'
                     ? 'Your transformed text will appear here after processing.'
                     : inputMode === 'writing-tools'
-                    ? 'Writing-tool templates populate the text workspace so you can run a full transformation.'
-                    : 'Process extracted content with Chrome AI to see results.'}
+                      ? 'Writing-tool templates populate the text workspace so you can run a full transformation.'
+                      : 'Process extracted content with Chrome AI to see results.'}
                 </p>
               </div>
 
@@ -1018,11 +1367,10 @@ export const WorkspacePage = () => {
                     type="button"
                     onClick={() => setViewMode('output')}
                     aria-pressed={viewMode === 'output'}
-                    className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                      viewMode === 'output'
-                        ? 'bg-synapse-600 text-white shadow-sm'
-                        : 'text-neutral-600 hover:bg-neutral-50 hover:text-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800'
-                    }`}
+                    className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${viewMode === 'output'
+                      ? 'bg-synapse-600 text-white shadow-sm'
+                      : 'text-neutral-600 hover:bg-neutral-50 hover:text-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800'
+                      }`}
                   >
                     Single
                   </button>
@@ -1032,13 +1380,12 @@ export const WorkspacePage = () => {
                     disabled={!originalText}
                     aria-pressed={viewMode === 'comparison'}
                     title={!originalText ? 'Comparison view is only available after processing text.' : 'View side-by-side comparison.'}
-                    className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                      viewMode === 'comparison'
-                        ? 'bg-synapse-600 text-white shadow-sm'
-                        : !originalText
+                    className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${viewMode === 'comparison'
+                      ? 'bg-synapse-600 text-white shadow-sm'
+                      : !originalText
                         ? 'cursor-not-allowed text-neutral-400 opacity-50'
                         : 'text-neutral-600 hover:bg-neutral-50 hover:text-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800'
-                    }`}
+                      }`}
                   >
                     Comparison
                   </button>
@@ -1049,22 +1396,37 @@ export const WorkspacePage = () => {
             {processingError ? (
               <ProcessingState status="error" title="Processing failed" description={processingError.message} />
             ) : shouldShowProcessingState ? (
-              <ProcessingState
-                status={hasStreamingContent || isStreaming ? 'processing' : 'preparing'}
-                description={
-                  currentlyProcessingLabel
-                    ? `Currently generating ${currentlyProcessingLabel}.`
-                    : 'Chrome is reshaping your text with the selected formats.'
-                }
-                progress={selectedFormats.length > 0 ? processingProgress : undefined}
-                showProgress={selectedFormats.length > 1}
-              >
-                {selectedFormats.length > 1 && (
-                  <p className="text-xs text-neutral-500 dark:text-neutral-400">
-                    {completedFormats.size} of {selectedFormats.length} formats finished.
-                  </p>
+              <div className="space-y-4">
+                <ProcessingState
+                  status={hasStreamingContent || isStreaming ? 'processing' : 'preparing'}
+                  description={
+                    currentlyProcessingLabel
+                      ? `Currently generating ${currentlyProcessingLabel}.`
+                      : 'Chrome is reshaping your text with the selected formats.'
+                  }
+                  progress={selectedFormats.length > 0 ? processingProgress : undefined}
+                  showProgress={selectedFormats.length === 1}
+                  operationProgress={selectedFormats.length === 1 ? operationProgress : null}
+                  showStage={selectedFormats.length === 1}
+                  showTimeRemaining={selectedFormats.length === 1}
+                >
+                  {selectedFormats.length > 1 && (
+                    <p className="text-xs text-neutral-500 dark:text-neutral-400">
+                      {completedFormats.size} of {selectedFormats.length} formats finished.
+                    </p>
+                  )}
+                </ProcessingState>
+
+                {/* Show multi-format progress when processing multiple formats */}
+                {selectedFormats.length > 1 && multiFormatProgressMap.size > 0 && (
+                  <MultiFormatProgress
+                    formats={multiFormatProgressMap}
+                    aggregate={aggregateProgress}
+                    variant="compact"
+                    showPartialResults={false}
+                  />
                 )}
-              </ProcessingState>
+              </div>
             ) : null}
 
             {!processingError && !shouldShowProcessingState && lastSuccessMeta && (
@@ -1079,18 +1441,38 @@ export const WorkspacePage = () => {
               />
             )}
 
-            <FormatQuickSelector selectedFormats={selectedFormats} onChangeFormats={handleFormatChange} />
-
             <div className="transition-opacity duration-300 ease-in-out">
+              {(() => {
+                return null
+              })()}
               {hasStreamingContent ? (
                 <FormattedOutput
                   results={streamingResults}
                   formats={selectedFormats}
-                  isLoading={new Map(selectedFormats.map((f) => [f, !completedFormats.has(f)]))}
+                  isLoading={new Map(
+                    selectedFormats.map((f) => {
+                      const progress = multiFormatProgressMap.get(f)
+                      const status = progress?.status
+                      const isComplete =
+                        completedFormats.has(f) ||
+                        status === 'complete' ||
+                        status === 'error'
+
+                      return [f, !isComplete]
+                    })
+                  )}
                   onClear={handleClearResults}
+                  onEditOriginal={handleEditOriginal}
+                  originalText={originalText}
                 />
               ) : processedResults ? (
-                <FormattedOutput results={processedResults} formats={selectedFormats} onClear={handleClearResults} />
+                <FormattedOutput
+                  results={processedResults}
+                  formats={selectedFormats}
+                  onClear={handleClearResults}
+                  onEditOriginal={handleEditOriginal}
+                  originalText={originalText}
+                />
               ) : processedResult && viewMode === 'comparison' && originalText ? (
                 <ComparisonView originalText={originalText} simplifiedText={processedResult} />
               ) : processedResult ? (
@@ -1151,13 +1533,53 @@ export const WorkspacePage = () => {
         </section>
       </div>
 
-      <ProcessingHistoryPanel
-        entries={historyEntries}
-        onToggleFavorite={toggleHistoryFavorite}
-        onClearHistory={clearHistoryEntries}
-        onExportHistory={handleHistoryExport}
-        onRestoreEntry={handleHistoryRestore}
-      />
+      {/* History Section with Toggle */}
+      <div className="space-y-4">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <h2 className="font-display text-2xl font-semibold text-neutral-900 dark:text-neutral-100">
+              Processing History
+            </h2>
+            {historyEntries.length > 0 && (
+              <span className="rounded-full bg-synapse-100 px-3 py-1 text-xs font-semibold text-synapse-700 dark:bg-synapse-500/20 dark:text-synapse-200">
+                {historyEntries.length} {historyEntries.length === 1 ? 'entry' : 'entries'}
+              </span>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={() => setHistoryExpanded(!historyExpanded)}
+            className="flex items-center gap-2 rounded-xl border border-neutral-300 px-4 py-2 text-sm font-semibold text-neutral-700 transition hover:border-neutral-400 hover:bg-neutral-50 dark:border-neutral-700 dark:text-neutral-200 dark:hover:border-neutral-600 dark:hover:bg-neutral-800"
+            aria-expanded={historyExpanded}
+          >
+            {historyExpanded ? (
+              <>
+                <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                </svg>
+                <span>Hide History</span>
+              </>
+            ) : (
+              <>
+                <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                </svg>
+                <span>Show History</span>
+              </>
+            )}
+          </button>
+        </div>
+
+        {historyExpanded && (
+          <ProcessingHistoryPanel
+            entries={historyEntries}
+            onToggleFavorite={toggleHistoryFavorite}
+            onClearHistory={clearHistoryEntries}
+            onExportHistory={handleHistoryExport}
+            onRestoreEntry={handleHistoryRestore}
+          />
+        )}
+      </div>
 
       {/* Info section */}
       <section className="rounded-2xl border border-dashed border-synapse-200 bg-synapse-50/70 p-6 dark:border-synapse-500/30 dark:bg-neutral-900/50">

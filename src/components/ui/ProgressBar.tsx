@@ -65,6 +65,19 @@ const variantClasses = {
   error: 'bg-accessibility-error',
 }
 
+const getFillClassName = (
+  variant: keyof typeof variantClasses,
+  animated: boolean
+) => {
+  const classes = ['progress-bar-fill', 'h-full', variantClasses[variant]]
+
+  if (animated) {
+    classes.push('progress-bar-fill--animated')
+  }
+
+  return classes.join(' ')
+}
+
 export const ProgressBar = ({
   value,
   max = 100,
@@ -95,7 +108,7 @@ export const ProgressBar = ({
         aria-label={label || 'Progress'}
       >
         <motion.div
-          className={`h-full ${variantClasses[variant]} ${animated ? 'animate-pulse-slow' : ''}`}
+          className={getFillClassName(variant, animated)}
           initial={{ width: 0 }}
           animate={{ width: `${percentage}%` }}
           transition={{ duration: 0.45, ease: 'easeOut' }}
@@ -159,7 +172,7 @@ export const DetailedProgressBar = ({
         aria-valuemax={max}
       >
         <motion.div
-          className={`h-full ${variantClasses[variant]} ${animated ? 'animate-pulse-slow' : ''}`}
+          className={getFillClassName(variant, animated)}
           initial={{ width: 0 }}
           animate={{ width: `${percentage}%` }}
           transition={{ duration: 0.45, ease: 'easeOut' }}

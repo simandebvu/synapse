@@ -329,7 +329,7 @@ describe('useRewriter', () => {
         rewriteResult = await result.current.rewrite('Original text')
       })
 
-      expect(rewriteText).toHaveBeenCalledWith(mockRewriter, 'Original text', undefined)
+      expect(rewriteText).toHaveBeenCalledWith(mockRewriter, 'Original text', {})
       expect(rewriteResult).toBe('Rewritten text')
     })
 

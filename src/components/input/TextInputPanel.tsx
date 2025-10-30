@@ -9,6 +9,11 @@ import { ExampleContentMenu } from './ExampleContentMenu'
 import { loadPreferences } from '@/lib/storage/preferences'
 import type { ExampleContent } from '@/constants/exampleContent'
 import type { FormatType } from '@/lib/chrome-ai/types'
+import type {
+  OperationProgress,
+  MultiFormatProgress,
+  AggregateProgress,
+} from '@/lib/chrome-ai/types/progress'
 
 interface TextInputPanelProps {
   onProcessingComplete?: (result: string, originalText: string) => void
@@ -22,6 +27,11 @@ interface TextInputPanelProps {
   selectedFormats?: FormatType[]
   onInputStateChange?: (hasText: boolean) => void
   onProcessingStart?: () => void
+  onOperationProgress?: (progress: OperationProgress | null) => void
+  onMultiFormatProgress?: (
+    formatProgress: Map<FormatType, MultiFormatProgress>,
+    aggregateProgress: AggregateProgress | null
+  ) => void
 }
 
 export const TextInputPanel = ({
@@ -33,6 +43,8 @@ export const TextInputPanel = ({
   selectedFormats: propSelectedFormats,
   onInputStateChange,
   onProcessingStart,
+  onOperationProgress,
+  onMultiFormatProgress,
 }: TextInputPanelProps) => {
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const [showClearConfirm, setShowClearConfirm] = useState(false)
@@ -89,6 +101,22 @@ export const TextInputPanel = ({
   const formatTransform = useFormatTransform(true, {
     readingLevel: loadPreferences().readingLevel || undefined,
   })
+
+  // Pass progress updates to parent
+  useEffect(() => {
+    onOperationProgress?.(formatTransform.operationProgress)
+  }, [formatTransform.operationProgress, onOperationProgress])
+
+  useEffect(() => {
+    onMultiFormatProgress?.(
+      formatTransform.multiFormatProgress,
+      formatTransform.aggregateProgress
+    )
+  }, [
+    formatTransform.multiFormatProgress,
+    formatTransform.aggregateProgress,
+    onMultiFormatProgress,
+  ])
 
   // Handle paste event
   useEffect(() => {
@@ -210,8 +238,12 @@ export const TextInputPanel = ({
           text,
           selectedFormats,
           (format, content, isComplete) => {
+            console.log('[TextInputPanel] Streaming callback:', format, 'isComplete:', isComplete, 'content length:', content.length)
             if (isComplete) {
               aggregatedResults[format] = content
+              console.log('[TextInputPanel] ✅ Format SAVED to aggregatedResults:', format, 'Content length:', content.length)
+            } else {
+              console.log('[TextInputPanel] ⏳ Format streaming (not saved yet):', format)
             }
             // Pass streaming updates to parent
             onStreamingUpdate?.(format, content, isComplete)
@@ -222,6 +254,7 @@ export const TextInputPanel = ({
         )
 
         // Success
+        console.log('[TextInputPanel] All formats complete. Results:', Object.keys(aggregatedResults), 'Lengths:', Object.fromEntries(Object.entries(aggregatedResults).map(([k, v]) => [k, v.length])))
         setStatus('success')
         onMultiFormatComplete?.(aggregatedResults, originalTextSnapshot)
       }

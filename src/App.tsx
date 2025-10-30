@@ -1,6 +1,8 @@
 import { useEffect } from 'react'
 import { RouterProvider } from 'react-router-dom'
 import { AppErrorBoundary } from '@/components/errors/AppErrorBoundary'
+import { ToastContainer } from '@/components/ui/ToastContainer'
+import { ErrorToastIntegration } from '@/components/feedback/ErrorToastIntegration'
 import { appRouter } from '@/routes/app-router'
 import { loadPreferences } from '@/lib/storage/preferences'
 
@@ -22,6 +24,8 @@ const App = () => {
   return (
     <AppErrorBoundary>
       <RouterProvider router={appRouter} />
+      <ToastContainer />
+      <ErrorToastIntegration />
     </AppErrorBoundary>
   )
 }

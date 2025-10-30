@@ -14,14 +14,16 @@ describe('SuccessMessage', () => {
       expect(screen.getByText('Operation completed successfully')).toBeInTheDocument()
     })
 
-    it('should render without icon', () => {
+    it('should render with default icon', () => {
       const { container } = render(<SuccessMessage message="Success!" />)
-      // When there's no icon, the icon div should not exist
-      // The message still has .text-accessibility-success, so we check structure
+      // When no custom icon is provided, the component renders a default icon
       const flexContainer = container.querySelector('.flex.items-start.gap-3')
       expect(flexContainer).toBeInTheDocument()
-      // Should only have 1 child (the message container) when no icon
-      expect(flexContainer?.children).toHaveLength(1)
+      // Should have 2 children: icon div + content div (no dismiss button by default)
+      expect(flexContainer?.children).toHaveLength(2)
+      // Verify default icon is present
+      const iconDiv = flexContainer?.querySelector('.text-accessibility-success')
+      expect(iconDiv).toBeInTheDocument()
     })
   })
 

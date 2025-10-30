@@ -28,6 +28,16 @@ export interface FormattedOutputProps {
    * Callback when clear all is clicked
    */
   onClear?: () => void
+
+  /**
+   * Callback when edit original is clicked (iterative refinement)
+   */
+  onEditOriginal?: () => void
+
+  /**
+   * Original text for comparison view
+   */
+  originalText?: string
 }
 
 /**
@@ -39,10 +49,16 @@ export const FormattedOutput = ({
   isLoading,
   onCopy,
   onClear,
+  onEditOriginal,
+  originalText,
 }: FormattedOutputProps) => {
+  // Expand all formats by default - user selected them to see them!
   const [expandedFormats, setExpandedFormats] = useState<Set<FormatType>>(
-    new Set(formats.slice(0, 1))
+    new Set(formats)
   )
+
+  // Original text visibility state
+  const [showOriginal, setShowOriginal] = useState(true)
 
   useEffect(() => {
     if (Object.keys(results).length > 0 && expandedFormats.size === 0) {
@@ -117,19 +133,44 @@ export const FormattedOutput = ({
 
   const progress = useMemo(() => {
     const total = formats.length
-    const completed = formats.filter((format) => !isLoading?.get(format)).length
-    const active = formats.find((format) => isLoading?.get(format))
-    const isInProgress = formats.some((format) => isLoading?.get(format))
+    let completed = 0
+    let active: FormatType | undefined
+
+    for (const format of formats) {
+      const status = isLoading?.get(format)
+      const hasResult = Boolean(results[format])
+
+      const isComplete =
+        status === false ||
+        (status === undefined && !isLoading && hasResult) ||
+        (status === undefined && hasResult)
+
+      if (isComplete) {
+        completed += 1
+        continue
+      }
+
+      if (!active) {
+        if (status === true) {
+          active = format
+        } else if (!hasResult) {
+          active = format
+        }
+      }
+    }
+
+    const hasLoadingInfo = Boolean(isLoading && isLoading.size > 0)
+    const isInProgress = hasLoadingInfo && completed < total
     const percent = total > 0 ? (completed / total) * 100 : 0
 
     return {
       total,
       completed,
-      active,
+      active: isInProgress ? active : undefined,
       isInProgress,
       percent,
     }
-  }, [formats, isLoading])
+  }, [formats, isLoading, results])
 
   const formatCountLabel = useMemo(() => {
     const suffix = progress.total !== 1 ? 's' : ''
@@ -254,6 +295,27 @@ export const FormattedOutput = ({
             </span>
           </button>
 
+          {onEditOriginal && (
+            <button
+              type="button"
+              onClick={onEditOriginal}
+              className="rounded-lg border border-synapse-600 bg-white px-3 py-2 text-sm font-semibold text-synapse-600 transition hover:bg-synapse-50 dark:border-synapse-500 dark:bg-neutral-900 dark:text-synapse-200 dark:hover:bg-synapse-500/10"
+              aria-label="Edit original text and reprocess"
+            >
+              <span className="flex items-center gap-1.5">
+                <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"
+                  />
+                </svg>
+                <span>Edit & Reprocess</span>
+              </span>
+            </button>
+          )}
+
           {onClear && (
             <button
               type="button"
@@ -277,19 +339,80 @@ export const FormattedOutput = ({
         </div>
       </div>
 
+      {/* Original text reference card (optional, collapsible) */}
+      {originalText && (
+        <div className="rounded-xl border border-blue-200 bg-blue-50/50 dark:border-blue-500/30 dark:bg-blue-500/10">
+          <button
+            type="button"
+            onClick={() => setShowOriginal(!showOriginal)}
+            className="flex w-full items-center justify-between p-4 text-left transition hover:bg-blue-100/50 dark:hover:bg-blue-500/15"
+            aria-expanded={showOriginal}
+          >
+            <div className="flex items-center gap-3">
+              <svg className="h-5 w-5 text-blue-600 dark:text-blue-300" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+              </svg>
+              <div>
+                <h4 className="font-semibold text-blue-900 dark:text-blue-100">Original Text</h4>
+                <p className="text-xs text-blue-700 dark:text-blue-200/80">
+                  {originalText.split(/\s+/).length} words · Click to {showOriginal ? 'hide' : 'show'}
+                </p>
+              </div>
+            </div>
+            <svg
+              className={`h-5 w-5 text-blue-600 transition-transform dark:text-blue-300 ${showOriginal ? 'rotate-180' : ''}`}
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+            >
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+            </svg>
+          </button>
+          {showOriginal && (
+            <div className="border-t border-blue-200 p-4 dark:border-blue-500/30">
+              <div className="max-h-64 overflow-y-auto rounded-lg border border-blue-200 bg-white p-4 dark:border-blue-500/30 dark:bg-neutral-900">
+                <pre className="whitespace-pre-wrap text-sm leading-relaxed text-neutral-700 dark:text-neutral-300">
+                  {originalText}
+                </pre>
+              </div>
+              <div className="mt-2 flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => navigator.clipboard.writeText(originalText)}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-blue-300 px-3 py-1.5 text-xs font-medium text-blue-700 transition hover:bg-blue-100 dark:border-blue-500/40 dark:text-blue-200 dark:hover:bg-blue-500/20"
+                >
+                  <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                  </svg>
+                  Copy original
+                </button>
+                <p className="text-xs text-blue-600 dark:text-blue-300">
+                  {originalText.length.toLocaleString()} characters
+                </p>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Format sections */}
       <div className="grid gap-4">
         {formats.map((format) => {
           const onToggle = toggleHandlers.get(format) ?? (() => toggleFormat(format))
           const onCopyFormat = copyHandlers.get(format) ?? (() => handleCopy(format))
+          const content = results[format] ?? ''
+          const isFormatLoading = isLoading?.get(format) ?? false
+          const isFormatExpanded = expandedFormats.has(format)
+
+          console.log(`[FormattedOutput RENDER FormatSection] format: ${format}, content length: ${content.length}, isLoading: ${isFormatLoading}, isExpanded: ${isFormatExpanded}`)
 
           return (
             <FormatSection
               key={format}
               format={format}
-              content={results[format] ?? ''}
-              isLoading={isLoading?.get(format) ?? false}
-              isExpanded={expandedFormats.has(format)}
+              content={content}
+              isLoading={isFormatLoading}
+              isExpanded={isFormatExpanded}
               onToggle={onToggle}
               onCopy={onCopyFormat}
             />
@@ -316,7 +439,7 @@ export const FormattedOutput = ({
             <div>
               <p className="font-semibold text-primary-900 dark:text-primary-100">Tip: Compare outputs</p>
               <p className="mt-1 text-sm text-primary-800 dark:text-primary-100/80">
-                Collapse completed formats to focus on the one you are currently refining. Copy or clear individual sections as you go.
+                The original text is always available above for reference. Expand or collapse formats as needed. Use "Edit & Reprocess" to refine and try again.
               </p>
             </div>
           </div>

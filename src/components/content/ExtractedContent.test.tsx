@@ -288,13 +288,13 @@ describe('ExtractedContent', () => {
 
     it('should render process button when onProcessWithAI provided', () => {
       render(<ExtractedContent content={mockContent} onProcessWithAI={mockOnProcessWithAI} />)
-      expect(screen.getByRole('button', { name: 'Process with Chrome AI' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Transform with Chrome AI' })).toBeInTheDocument()
     })
 
     it('should not render process button when onProcessWithAI not provided', () => {
       render(<ExtractedContent content={mockContent} />)
       expect(
-        screen.queryByRole('button', { name: 'Process with Chrome AI' })
+        screen.queryByRole('button', { name: 'Transform with Chrome AI' })
       ).not.toBeInTheDocument()
     })
 
@@ -302,7 +302,7 @@ describe('ExtractedContent', () => {
       const user = userEvent.setup()
       render(<ExtractedContent content={mockContent} onProcessWithAI={mockOnProcessWithAI} />)
 
-      await user.click(screen.getByRole('button', { name: 'Process with Chrome AI' }))
+      await user.click(screen.getByRole('button', { name: 'Transform with Chrome AI' }))
       expect(mockOnProcessWithAI).toHaveBeenCalledTimes(1)
     })
   })
@@ -338,7 +338,7 @@ describe('ExtractedContent', () => {
       )
 
       expect(screen.getByRole('button', { name: 'Clear content' })).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: 'Process with Chrome AI' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Transform with Chrome AI' })).toBeInTheDocument()
     })
 
     it('should use semantic heading elements', () => {

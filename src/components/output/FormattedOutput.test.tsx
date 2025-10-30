@@ -176,13 +176,18 @@ describe('FormattedOutput', () => {
   })
 
   describe('Action Buttons', () => {
-    it('should render expand all button when not all expanded', () => {
+    it('should render expand all button when not all expanded', async () => {
+      const user = userEvent.setup()
       render(
         <FormattedOutput
           results={{ bullets: 'test' }}
           formats={['bullets', 'paragraphs']}
         />
       )
+
+      const collapseButton = screen.getByLabelText('Collapse all sections')
+      await user.click(collapseButton)
+
       expect(screen.getByLabelText('Expand all sections')).toBeInTheDocument()
     })
 
@@ -239,6 +244,9 @@ describe('FormattedOutput', () => {
           formats={['bullets', 'paragraphs']}
         />
       )
+
+      const collapseButton = screen.getByLabelText('Collapse all sections')
+      await user.click(collapseButton)
 
       const expandButton = screen.getByLabelText('Expand all sections')
       await user.click(expandButton)

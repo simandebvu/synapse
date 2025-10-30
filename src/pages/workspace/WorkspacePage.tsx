@@ -14,7 +14,12 @@ import { useFileUpload } from '@/hooks/useFileUpload'
 import { useContentExtraction } from '@/hooks/useContentExtraction'
 import { useProcessingHistory } from '@/hooks/useProcessingHistory'
 import { useToast } from '@/hooks/useToast'
-import { loadPreferences, persistPreferences, PreferenceKey } from '@/lib/storage/preferences'
+import {
+  loadPreferences,
+  persistPreferences,
+  PreferenceKey,
+  preferencesStorage,
+} from '@/lib/storage/preferences'
 import { FORMAT_OPTIONS, getFormatLabels } from '@/constants/formats'
 import { LanguageSelector, type LanguageSelectorValue } from '@/components/input/LanguageSelector'
 import { LANGUAGE_OPTIONS, findLanguageByCode } from '@/constants/languages'
@@ -117,6 +122,31 @@ export const WorkspacePage = () => {
     setFavoriteLanguages(prefs.favoriteLanguages || [])
     if (prefs.showComparison) {
       setViewMode('comparison')
+    }
+  }, [])
+
+  useEffect(() => {
+    const unsubscribeTarget = preferencesStorage.subscribe<string>(
+      PreferenceKey.TargetLanguage,
+      ({ value }) => {
+        if (typeof value === 'string') {
+          setTargetLanguage(value)
+        }
+      }
+    )
+
+    const unsubscribeFavorites = preferencesStorage.subscribe<string[]>(
+      PreferenceKey.FavoriteLanguages,
+      ({ value }) => {
+        if (Array.isArray(value)) {
+          setFavoriteLanguages(value)
+        }
+      }
+    )
+
+    return () => {
+      unsubscribeTarget?.()
+      unsubscribeFavorites?.()
     }
   }, [])
 

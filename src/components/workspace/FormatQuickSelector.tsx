@@ -94,29 +94,22 @@ export const FormatQuickSelector = ({
   const handleFormatToggle = (type: FormatType) => {
     const isSelected = selectedFormats.includes(type)
 
-    // If toggling summary
-    if (type === 'summary') {
-      if (isSelected) {
-        // Deselecting summary - default to bullets
-        onChangeFormats(['bullets'])
-      } else {
-        // Selecting summary - replace all other formats
-        onChangeFormats(['summary'])
+    let updatedFormats: FormatType[]
+
+    if (isSelected) {
+      const next = selectedFormats.filter((format) => format !== type)
+
+      // Keep at least one format selected
+      if (next.length === 0) {
+        return
       }
+
+      updatedFormats = next
     } else {
-      // Toggling a non-summary format
-      if (isSelected) {
-        // Deselecting this format - prevent empty selection
-        const newFormats = selectedFormats.filter((f) => f !== type)
-        if (newFormats.length > 0) {
-          onChangeFormats(newFormats)
-        }
-      } else {
-        // Selecting this format - remove summary if present
-        const newFormats = selectedFormats.filter((f) => f !== 'summary')
-        onChangeFormats([...newFormats, type])
-      }
+      updatedFormats = [...selectedFormats, type]
     }
+
+    onChangeFormats(updatedFormats)
   }
 
   const handlePresetClick = (formats: FormatType[]) => {
@@ -231,23 +224,15 @@ export const FormatQuickSelector = ({
           <div className="space-y-2">
             {Object.values(FORMAT_OPTIONS).map((config) => {
               const isSelected = selectedFormats.includes(config.type)
-              const isDisabled =
-                config.type !== 'summary' &&
-                selectedFormats.includes('summary') &&
-                !isSelected
-
               return (
                 <button
                   key={config.type}
                   type="button"
                   onClick={() => handleFormatToggle(config.type)}
-                  disabled={isDisabled}
                   className={`flex w-full items-center justify-between rounded-lg border px-3 py-2 text-left transition hc-surface ${
                     isSelected
                       ? 'border-synapse-300 bg-synapse-50 dark:border-synapse-500/40 dark:bg-synapse-500/10 hc-surface--active'
-                      : isDisabled
-                        ? 'cursor-not-allowed border-neutral-100 bg-neutral-50 opacity-50 dark:border-neutral-800 dark:bg-neutral-900'
-                        : 'border-neutral-200 bg-white hover:border-neutral-300 hover:bg-neutral-50 dark:border-neutral-700 dark:bg-neutral-900 dark:hover:border-synapse-500/40 dark:hover:bg-neutral-800'
+                      : 'border-neutral-200 bg-white hover:border-neutral-300 hover:bg-neutral-50 dark:border-neutral-700 dark:bg-neutral-900 dark:hover:border-synapse-500/40 dark:hover:bg-neutral-800'
                   }`}
                   aria-pressed={isSelected}
                 >

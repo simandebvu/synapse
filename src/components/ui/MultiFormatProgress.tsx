@@ -111,7 +111,9 @@ export const MultiFormatProgress = ({
               Overall Progress
             </h4>
             <span className="text-xs text-neutral-600 dark:text-neutral-400">
-              {aggregate.completedCount} of {aggregate.totalCount} formats
+              {aggregate.currentFormat
+                ? `Format ${Math.min(aggregate.completedCount + 1, aggregate.totalCount)} of ${aggregate.totalCount}`
+                : `${aggregate.completedCount} of ${aggregate.totalCount} formats complete`}
             </span>
           </div>
           <ProgressBar

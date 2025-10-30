@@ -1515,7 +1515,11 @@ export const WorkspacePage = () => {
                 >
                   {selectedFormats.length > 1 && (
                     <p className="text-xs text-neutral-500 dark:text-neutral-400">
-                      {completedFormats.size} of {selectedFormats.length} formats finished.
+                      {aggregateProgress
+                        ? aggregateProgress.currentFormat
+                          ? `Currently processing format ${Math.min(aggregateProgress.completedCount + 1, aggregateProgress.totalCount)} of ${aggregateProgress.totalCount}.`
+                          : `${aggregateProgress.completedCount} of ${aggregateProgress.totalCount} formats finished.`
+                        : `${completedFormats.size} of ${selectedFormats.length} formats finished.`}
                     </p>
                   )}
                 </ProcessingState>

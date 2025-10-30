@@ -108,8 +108,11 @@ export function aggregateMultiFormatProgress(
       completedCount++
       totalPercentage += 100
     } else if (progress.status === 'processing') {
-      currentFormat = format
-      totalPercentage += progress.percentage
+      if (!currentFormat) {
+        currentFormat = format
+      }
+      const contribution = progress.percentage > 0 ? progress.percentage : 50
+      totalPercentage += contribution
     } else if (progress.status === 'error') {
       // Count errors as complete for progress calculation
       completedCount++

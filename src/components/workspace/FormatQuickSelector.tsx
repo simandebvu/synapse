@@ -1,4 +1,5 @@
 import { useId, useState } from 'react'
+import type { KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent } from 'react'
 import { InlineHelp } from '@/components/common/InlineHelp'
 import type { FormatType } from '@/lib/chrome-ai/types'
 import { FORMAT_OPTIONS, FORMAT_PRESETS, getFormatLabels } from '@/constants/formats'
@@ -11,18 +12,34 @@ interface PreviewTooltipProps {
 const PreviewTooltip = ({ preview, label }: PreviewTooltipProps) => {
   const [show, setShow] = useState(false)
 
+  const handleOpen = () => setShow(true)
+  const handleClose = () => setShow(false)
+  const handleToggle = (event?: ReactMouseEvent | ReactKeyboardEvent) => {
+    if (event) {
+      event.stopPropagation()
+      event.preventDefault()
+    }
+    setShow((prev) => !prev)
+  }
+
   return (
     <div className="relative">
-      <button
-        type="button"
-        onMouseEnter={() => setShow(true)}
-        onMouseLeave={() => setShow(false)}
-        onClick={(e) => {
-          e.stopPropagation()
-          setShow(!show)
+      <div
+        role="button"
+        tabIndex={0}
+        onMouseEnter={handleOpen}
+        onMouseLeave={handleClose}
+        onFocus={handleOpen}
+        onBlur={handleClose}
+        onClick={handleToggle}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            handleToggle(event)
+          }
         }}
-        className="flex h-6 w-6 items-center justify-center rounded-md border border-neutral-300 bg-white text-neutral-500 transition hover:border-neutral-400 hover:text-neutral-700 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-400 dark:hover:border-neutral-600 dark:hover:text-neutral-300"
+        className="flex h-6 w-6 items-center justify-center rounded-md border border-neutral-300 bg-white text-neutral-500 transition hover:border-neutral-400 hover:text-neutral-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-400 dark:hover:border-neutral-600 dark:hover:text-neutral-300"
         aria-label={`Preview ${label} format`}
+        aria-pressed={show}
       >
         <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path
@@ -38,7 +55,7 @@ const PreviewTooltip = ({ preview, label }: PreviewTooltipProps) => {
             d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
           />
         </svg>
-      </button>
+      </div>
       {show && (
         <div className="absolute left-0 top-full z-50 mt-2 w-80 rounded-lg border border-neutral-200 bg-white p-4 shadow-xl dark:border-neutral-700 dark:bg-neutral-900">
           <div className="mb-2 flex items-center justify-between">

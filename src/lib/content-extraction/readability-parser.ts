@@ -25,7 +25,38 @@ function countWords(text: string): number {
 /**
  * Extract images from HTML content
  */
-function extractImages(htmlContent: string): ExtractedImage[] {
+function resolveImageSource(src: string, baseUrl: string): string | null {
+  const trimmed = src.trim()
+  if (!trimmed) {
+    return null
+  }
+
+  // Allow data/blob URLs directly
+  if (/^(data:|blob:)/i.test(trimmed)) {
+    return trimmed
+  }
+
+  // Protocol-relative URLs (e.g., //cdn.example.com/image.jpg)
+  if (trimmed.startsWith('//')) {
+    return `https:${trimmed}`
+  }
+
+  try {
+    // Convert relative paths to absolute using the final page URL
+    const absoluteUrl = new URL(trimmed, baseUrl)
+    return absoluteUrl.toString()
+  } catch (error) {
+    reportError({
+      error,
+      context: { operation: 'resolveImageSource', src: trimmed, baseUrl },
+      severity: 'warning',
+      source: 'content-extraction:parser',
+    })
+    return null
+  }
+}
+
+function extractImages(htmlContent: string, baseUrl: string): ExtractedImage[] {
   const images: ExtractedImage[] = []
 
   try {
@@ -49,8 +80,13 @@ function extractImages(htmlContent: string): ExtractedImage[] {
           }
         }
 
+        const normalizedSrc = resolveImageSource(src, baseUrl)
+        if (!normalizedSrc) {
+          return
+        }
+
         images.push({
-          src: src.trim(),
+          src: normalizedSrc,
           alt: img.getAttribute('alt') || undefined,
           title: img.getAttribute('title') || undefined,
         })
@@ -147,7 +183,7 @@ export async function parseContent(
     })
 
     // Extract images if requested
-    const images: ExtractedImage[] = preserveImages ? extractImages(sanitizedContent) : []
+    const images: ExtractedImage[] = preserveImages ? extractImages(sanitizedContent, finalURL) : []
 
     // Get text content for word count
     const textContent = article.textContent || ''

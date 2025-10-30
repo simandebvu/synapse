@@ -13,6 +13,7 @@ import { LanguageSelector } from '@/components/input/LanguageSelector'
 import { LANGUAGE_OPTIONS } from '@/constants/languages'
 import { ThemeSelector } from '@/components/preferences'
 import { useTheme } from '@/hooks/useTheme'
+import { useToast } from '@/hooks/useToast'
 
 const readingLevels = getAllReadingLevels()
 const ADULT_LEVEL =
@@ -21,6 +22,7 @@ const VISIBLE_LANGUAGES = 12
 
 export const PreferencesPage = () => {
   const { theme, setTheme } = useTheme()
+  const { showSuccess, showError } = useToast()
 
   const levelSet = useMemo(
     () => new Set<ReadingLevel>(readingLevels.map((level) => level.level)),
@@ -93,10 +95,13 @@ export const PreferencesPage = () => {
     // Validate format combination before saving
     if (!isValidFormatCombination(selectedFormats)) {
       console.error('Invalid format combination, cannot save')
+      showError('Invalid format selection', {
+        message: 'Please choose at least one format before saving.',
+      })
       return
     }
 
-    persistPreferences({
+    const saved = persistPreferences({
       [PreferenceKey.ReadingLevel]: targetReadingLevel,
       [PreferenceKey.ShowComparison]: showComparison,
       [PreferenceKey.FormatSelection]: selectedFormats,
@@ -104,12 +109,23 @@ export const PreferencesPage = () => {
       [PreferenceKey.TargetLanguage]: targetLanguage,
       [PreferenceKey.FavoriteLanguages]: favoriteLanguages,
     })
+    if (!saved) {
+      showError('Preferences not saved', {
+        message: 'Something went wrong while saving. Please try again.',
+      })
+      return
+    }
     setSavedReadingLevel(targetReadingLevel)
     setSavedShowComparison(showComparison)
     setSavedFormats(selectedFormats)
     setSavedPreset(selectedPreset)
     setSavedTargetLanguage(targetLanguage)
     setSavedFavoriteLanguages(favoriteLanguages)
+
+    showSuccess('Preferences saved', {
+      message: 'Your defaults will now be used across Synapse.',
+      duration: 4000,
+    })
   }
 
   const handleReset = () => {

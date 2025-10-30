@@ -13,15 +13,30 @@ export interface ExtractedContentProps {
   onClear?: () => void
 
   /**
-   * Callback when process with AI button is clicked
+   * Callback when process with AI button is clicked (direct processing)
    */
   onProcessWithAI?: () => void
+
+  /**
+   * Callback when edit as text button is clicked (switch to text mode)
+   */
+  onEditAsText?: () => void
+
+  /**
+   * Whether the process button should be disabled
+   */
+  processDisabled?: boolean
+
+  /**
+   * Reason why processing is disabled (shown as warning message)
+   */
+  processDisabledReason?: string
 }
 
 /**
  * Display component for extracted article content
  */
-export const ExtractedContent = ({ content, onClear, onProcessWithAI }: ExtractedContentProps) => {
+export const ExtractedContent = ({ content, onClear, onProcessWithAI, onEditAsText, processDisabled, processDisabledReason }: ExtractedContentProps) => {
   const [showImages, setShowImages] = useState(true)
 
   const { title, metadata, images, textContent } = content
@@ -159,15 +174,65 @@ export const ExtractedContent = ({ content, onClear, onProcessWithAI }: Extracte
         )}
       </div>
 
-      {/* Action button */}
-      {onProcessWithAI && (
-        <button
-          type="button"
-          onClick={onProcessWithAI}
-          className="rounded-xl bg-primary-600 px-6 py-3 text-sm font-semibold text-white shadow-soft transition hover:bg-primary-700"
-        >
-          Process with Chrome AI
-        </button>
+      {/* Action buttons */}
+      {(onProcessWithAI || onEditAsText) && (
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            {onProcessWithAI && (
+              <button
+                type="button"
+                onClick={onProcessWithAI}
+                disabled={processDisabled}
+                className="flex items-center gap-2 rounded-xl bg-primary-600 px-6 py-3 text-sm font-semibold text-white shadow-soft transition hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-primary-600"
+                title={processDisabled ? processDisabledReason : 'Transform extracted content'}
+              >
+              <svg
+                className="h-5 w-5"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                aria-hidden="true"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M13 10V3L4 14h7v7l9-11h-7z"
+                />
+              </svg>
+              <span>Transform with Chrome AI</span>
+            </button>
+          )}
+          {onEditAsText && (
+            <button
+              type="button"
+              onClick={onEditAsText}
+              className="flex items-center gap-2 rounded-xl border border-primary-500 bg-white px-6 py-3 text-sm font-semibold text-primary-600 transition hover:border-primary-600 hover:bg-primary-50"
+            >
+              <svg
+                className="h-5 w-5"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                aria-hidden="true"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"
+                />
+              </svg>
+              <span>Edit as text</span>
+            </button>
+          )}
+          </div>
+          {processDisabled && processDisabledReason && (
+            <p className="text-xs text-amber-700 dark:text-amber-300">
+              ⚠️ {processDisabledReason}
+            </p>
+          )}
+        </div>
       )}
     </div>
   )

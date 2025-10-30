@@ -227,7 +227,7 @@ describe('Component Integration Tests', () => {
       expect(mockOnClear).toHaveBeenCalledTimes(1)
 
       // Test process
-      const processButton = screen.getByRole('button', { name: /process with chrome ai/i })
+      const processButton = screen.getByRole('button', { name: /transform with chrome ai/i })
       await user.click(processButton)
       expect(mockOnProcess).toHaveBeenCalledTimes(1)
     })

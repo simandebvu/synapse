@@ -3,6 +3,60 @@ import { InlineHelp } from '@/components/common/InlineHelp'
 import type { FormatType } from '@/lib/chrome-ai/types'
 import { FORMAT_OPTIONS, FORMAT_PRESETS, getFormatLabels } from '@/constants/formats'
 
+interface PreviewTooltipProps {
+  preview: string
+  label: string
+}
+
+const PreviewTooltip = ({ preview, label }: PreviewTooltipProps) => {
+  const [show, setShow] = useState(false)
+
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        onMouseEnter={() => setShow(true)}
+        onMouseLeave={() => setShow(false)}
+        onClick={(e) => {
+          e.stopPropagation()
+          setShow(!show)
+        }}
+        className="flex h-6 w-6 items-center justify-center rounded-md border border-neutral-300 bg-white text-neutral-500 transition hover:border-neutral-400 hover:text-neutral-700 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-400 dark:hover:border-neutral-600 dark:hover:text-neutral-300"
+        aria-label={`Preview ${label} format`}
+      >
+        <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={2}
+            d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+          />
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={2}
+            d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
+          />
+        </svg>
+      </button>
+      {show && (
+        <div className="absolute left-0 top-full z-50 mt-2 w-80 rounded-lg border border-neutral-200 bg-white p-4 shadow-xl dark:border-neutral-700 dark:bg-neutral-900">
+          <div className="mb-2 flex items-center justify-between">
+            <p className="text-xs font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
+              Preview: {label}
+            </p>
+          </div>
+          <div className="rounded-md border border-neutral-200 bg-neutral-50 p-3 dark:border-neutral-700 dark:bg-neutral-800">
+            <pre className="whitespace-pre-wrap text-xs leading-relaxed text-neutral-700 dark:text-neutral-300">
+              {preview}
+            </pre>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
 interface FormatQuickSelectorProps {
   selectedFormats: FormatType[]
   onChangeFormats: (formats: FormatType[]) => void
@@ -194,7 +248,7 @@ export const FormatQuickSelector = ({
                         </svg>
                       )}
                     </div>
-                    <div>
+                    <div className="flex-1">
                       <p
                         className={`text-sm font-medium ${
                           isSelected ? 'text-synapse-900 dark:text-synapse-100' : 'text-neutral-900 dark:text-neutral-100'
@@ -205,9 +259,14 @@ export const FormatQuickSelector = ({
                       <p className="text-xs text-neutral-600 dark:text-neutral-400">{config.description}</p>
                     </div>
                   </div>
-                  {!config.supportsCombination && (
-                    <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">Solo only</span>
-                  )}
+                  <div className="flex items-center gap-2">
+                    {config.preview && (
+                      <PreviewTooltip preview={config.preview} label={config.label} />
+                    )}
+                    {!config.supportsCombination && (
+                      <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">Solo only</span>
+                    )}
+                  </div>
                 </button>
               )
             })}

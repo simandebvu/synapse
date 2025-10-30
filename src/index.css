@@ -426,3 +426,48 @@ body {
 [data-theme='dark'] .hover\:border-neutral-700:hover {
   border-color: rgb(148 163 184 / 0.6) !important;
 }
+
+@layer components {
+  .progress-bar-fill {
+    @apply relative h-full;
+    transition: width 0.45s ease-out;
+  }
+
+  .progress-bar-fill::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0) 0%,
+      rgba(255, 255, 255, 0.45) 50%,
+      rgba(255, 255, 255, 0) 100%
+    );
+    transform: translateX(-100%);
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .progress-bar-fill--animated::after {
+    opacity: 0.35;
+    animation: progress-bar-sheen 1.6s ease-in-out infinite;
+  }
+}
+
+@keyframes progress-bar-sheen {
+  0% {
+    transform: translateX(-100%);
+  }
+  60% {
+    transform: translateX(100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .progress-bar-fill--animated::after {
+    animation: none;
+  }
+}

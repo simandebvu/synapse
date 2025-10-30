@@ -133,14 +133,14 @@ describe('ProgressBar', () => {
   describe('Animation', () => {
     it('should not have animation class by default', () => {
       const { container } = render(<ProgressBar value={50} />)
-      const fill = container.querySelector('.bg-synapse-600')
-      expect(fill).not.toHaveClass('animate-pulse-slow')
+      const fill = container.querySelector('.progress-bar-fill')
+      expect(fill).not.toHaveClass('progress-bar-fill--animated')
     })
 
     it('should have animation class when animated prop is true', () => {
       const { container } = render(<ProgressBar value={50} animated />)
-      const fill = container.querySelector('.bg-synapse-600')
-      expect(fill).toHaveClass('animate-pulse-slow')
+      const fill = container.querySelector('.progress-bar-fill')
+      expect(fill).toHaveClass('progress-bar-fill--animated')
     })
   })
 

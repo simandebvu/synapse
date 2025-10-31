@@ -183,9 +183,8 @@ export const ExampleContentMenu = ({
             role="menu"
             aria-orientation="vertical"
             onKeyDown={handleMenuKeyDown}
-            initial={{ opacity: 0, y: -8, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -8, scale: 0.98 }}
+            initial={{ opacity: 0, transform: 'translateY(-8px) scale(0.98)' }}
+            animate={{ opacity: 1, transform: 'translateY(0) scale(1)' }}
             transition={{ duration: 0.16, ease: 'easeOut' }}
           >
             <div className="border-b border-neutral-200 px-4 py-3 dark:border-neutral-700">
@@ -207,9 +206,8 @@ export const ExampleContentMenu = ({
                   onFocus={() => setFocusedIndex(index)}
                   className="w-full px-4 py-3 text-left transition-all duration-150 hover:bg-neutral-50 focus:bg-neutral-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:hover:bg-neutral-800/70 dark:focus:bg-neutral-800/70"
                   role="menuitem"
-                  initial={{ opacity: 0, y: 4 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: 4 }}
+                  initial={{ opacity: 0, transform: 'translateY(4px)' }}
+                  animate={{ opacity: 1, transform: 'translateY(0)' }}
                   transition={{ duration: 0.14, ease: 'easeOut' }}
                 >
                   <div className="flex items-start gap-3">

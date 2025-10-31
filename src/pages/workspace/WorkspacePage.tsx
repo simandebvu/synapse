@@ -819,7 +819,6 @@ export const WorkspacePage = () => {
               initial={{ opacity: 0, transform: 'translateY(18px)' }}
               animate={{ opacity: 1, transform: 'translateY(0)' }}
               transition={{ duration: 0.5, ease: 'easeOut', delay: 0.12 + index * 0.08 }}
-              layout
             >
               <div className="flex items-start gap-3">
                 <span
@@ -1554,7 +1553,7 @@ export const WorkspacePage = () => {
       </div>
 
       {/* History Section with Toggle */}
-      <motion.div className="space-y-4" layout transition={DEFAULT_TRANSITION}>
+      <motion.div className="space-y-4" transition={DEFAULT_TRANSITION}>
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <h2 className="font-display text-2xl font-semibold text-neutral-900 dark:text-neutral-100">
@@ -1590,16 +1589,14 @@ export const WorkspacePage = () => {
           </button>
         </div>
 
-        <AnimatePresence initial={false}>
+        <AnimatePresence>
           {historyExpanded && (
             <motion.div
               key="history-panel"
               initial={{ opacity: 0, height: 0 }}
               animate={{ opacity: 1, height: 'auto' }}
-              exit={{ opacity: 0, height: 0 }}
               transition={DEFAULT_TRANSITION}
               className="overflow-hidden"
-              layout
             >
               <ProcessingHistoryPanel
                 entries={historyEntries}
@@ -1616,7 +1613,6 @@ export const WorkspacePage = () => {
       {/* Info section */}
       <motion.section
         className="rounded-2xl border border-dashed border-synapse-200 bg-synapse-50/70 p-6 dark:border-synapse-500/30 dark:bg-neutral-900/50"
-        layout
         transition={DEFAULT_TRANSITION}
       >
         <div className="flex items-start gap-4">
@@ -1637,12 +1633,11 @@ export const WorkspacePage = () => {
             </svg>
           </div>
           <div className="flex-1">
-            <AnimatePresence mode="wait" initial={false}>
+            <AnimatePresence>
               <motion.div
                 key={inputMode}
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -8 }}
+                initial={{ opacity: 0, transform: 'translateY(8px)' }}
+                animate={{ opacity: 1, transform: 'translateY(0)' }}
                 transition={DEFAULT_TRANSITION}
               >
                 <h3 className="font-semibold text-neutral-900 dark:text-neutral-100">

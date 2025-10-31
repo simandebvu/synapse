@@ -69,21 +69,6 @@ export const DemosPage = () => {
         />
 
         <DemoCard
-          title="Summarizer API"
-          description="Generate concise summaries and key points from long-form content."
-          status="planned"
-          link="/demos/summarizer"
-          features={[
-            'Key points extraction',
-            'TL;DR summaries',
-            'Multiple summary formats',
-            'Adjustable length',
-            'Context preservation',
-          ]}
-          delay={0.1}
-        />
-
-        <DemoCard
           title="Language Detector API"
           description="Detect the language of text with confidence scores for multiple possibilities."
           status="coming-soon"
@@ -111,21 +96,6 @@ export const DemosPage = () => {
             'Context management',
           ]}
           delay={0.2}
-        />
-
-        <DemoCard
-          title="Writer & Proofreader APIs"
-          description="Generate content, check grammar, and improve writing quality with AI assistance."
-          status="planned"
-          link="/demos/writer"
-          features={[
-            'Content generation',
-            'Grammar correction',
-            'Tone adjustment',
-            'Writing suggestions',
-            'Style improvements',
-          ]}
-          delay={0.25}
         />
       </div>
 

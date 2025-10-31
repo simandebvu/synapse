@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import { AnimatePresence, motion } from 'framer-motion'
 import { exampleContents, type ExampleContent } from '@/constants/exampleContent'
 
 interface ExampleContentMenuProps {
@@ -21,10 +22,10 @@ export const ExampleContentMenu = ({
 
   const getCategoryColor = (category: ExampleContent['category']) => {
     const colors = {
-      technical: 'bg-blue-100 text-blue-700',
-      academic: 'bg-purple-100 text-purple-700',
-      news: 'bg-green-100 text-green-700',
-      legal: 'bg-amber-100 text-amber-700',
+      technical: 'bg-blue-100 text-blue-700 dark:bg-blue-500/20 dark:text-blue-200',
+      academic: 'bg-purple-100 text-purple-700 dark:bg-purple-500/20 dark:text-purple-200',
+      news: 'bg-green-100 text-green-700 dark:bg-green-500/20 dark:text-green-200',
+      legal: 'bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-200',
     }
     return colors[category]
   }
@@ -143,7 +144,7 @@ export const ExampleContentMenu = ({
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
         disabled={disabled}
-        className="flex items-center gap-2 rounded-xl border border-neutral-300 bg-white px-4 py-2.5 text-sm font-medium text-neutral-700 transition hover:border-primary-300 hover:bg-primary-50 hover:text-primary-700 focus-visible:ring-2 focus-visible:ring-primary-500 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-neutral-300 disabled:hover:bg-white disabled:hover:text-neutral-700"
+        className="flex items-center gap-2 rounded-xl border border-neutral-300 bg-white px-4 py-2.5 text-sm font-medium text-neutral-700 transition-all duration-200 hover:-translate-y-0.5 hover:border-primary-300 hover:bg-primary-50 hover:text-primary-700 focus-visible:ring-2 focus-visible:ring-primary-500 dark:border-neutral-600 dark:bg-neutral-900/70 dark:text-neutral-200 dark:hover:border-primary-400 dark:hover:bg-primary-500/10 dark:hover:text-primary-200 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0"
         aria-haspopup="menu"
         aria-expanded={isOpen}
         aria-controls={isOpen ? menuId : undefined}
@@ -164,7 +165,7 @@ export const ExampleContentMenu = ({
         </svg>
         <span>Load example</span>
         <svg
-          className={`h-4 w-4 transition-transform ${isOpen ? 'rotate-180' : ''}`}
+          className={`h-4 w-4 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`}
           fill="none"
           viewBox="0 0 24 24"
           stroke="currentColor"
@@ -174,53 +175,65 @@ export const ExampleContentMenu = ({
         </svg>
       </button>
 
-      {isOpen && (
-        <div
-          id={menuId}
-          className="absolute left-0 right-0 z-10 mt-2 min-w-[320px] rounded-xl border border-neutral-200 bg-white shadow-soft"
-          role="menu"
-          aria-orientation="vertical"
-          onKeyDown={handleMenuKeyDown}
-        >
-          <div className="border-b border-neutral-200 px-4 py-3">
-            <p className="text-xs font-semibold uppercase tracking-wide text-neutral-500">
-              Example content
-            </p>
-          </div>
+      <AnimatePresence>
+        {isOpen && (
+          <motion.div
+            id={menuId}
+            className="absolute left-0 right-0 z-10 mt-2 min-w-[320px] rounded-xl border border-neutral-200 bg-white/95 shadow-soft backdrop-blur-sm dark:border-neutral-700 dark:bg-neutral-900/95 dark:shadow-[0_20px_45px_-20px_rgba(15,23,42,0.65)]"
+            role="menu"
+            aria-orientation="vertical"
+            onKeyDown={handleMenuKeyDown}
+            initial={{ opacity: 0, y: -8, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -8, scale: 0.98 }}
+            transition={{ duration: 0.16, ease: 'easeOut' }}
+          >
+            <div className="border-b border-neutral-200 px-4 py-3 dark:border-neutral-700">
+              <p className="text-xs font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
+                Example content
+              </p>
+            </div>
 
-          <div className="max-h-[400px] overflow-y-auto py-2">
-            {exampleContents.map((example, index) => (
-              <button
-                key={example.id}
-                ref={(el) => {
-                  menuItemsRef.current[index] = el
-                }}
-                type="button"
-                tabIndex={focusedIndex === index ? 0 : -1}
-                onClick={() => handleSelectExample(example)}
-                onFocus={() => setFocusedIndex(index)}
-                className="w-full px-4 py-3 text-left transition hover:bg-neutral-50 focus:bg-neutral-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
-                role="menuitem"
-              >
-                <div className="flex items-start gap-3">
-                  <span
-                    className={`mt-1 rounded-full px-2 py-0.5 text-xs font-semibold uppercase tracking-wide ${getCategoryColor(example.category)}`}
-                  >
-                    {example.category}
-                  </span>
+            <div className="max-h-[400px] overflow-y-auto py-2">
+              {exampleContents.map((example, index) => (
+                <motion.button
+                  key={example.id}
+                  ref={(el) => {
+                    menuItemsRef.current[index] = el
+                  }}
+                  type="button"
+                  tabIndex={focusedIndex === index ? 0 : -1}
+                  onClick={() => handleSelectExample(example)}
+                  onFocus={() => setFocusedIndex(index)}
+                  className="w-full px-4 py-3 text-left transition-all duration-150 hover:bg-neutral-50 focus:bg-neutral-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:hover:bg-neutral-800/70 dark:focus:bg-neutral-800/70"
+                  role="menuitem"
+                  initial={{ opacity: 0, y: 4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: 4 }}
+                  transition={{ duration: 0.14, ease: 'easeOut' }}
+                >
+                  <div className="flex items-start gap-3">
+                    <span
+                      className={`mt-1 rounded-full px-2 py-0.5 text-xs font-semibold uppercase tracking-wide ${getCategoryColor(example.category)}`}
+                    >
+                      {example.category}
+                    </span>
 
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium text-neutral-900">{example.title}</p>
-                    <p className="mt-1 line-clamp-2 text-xs text-neutral-600">
-                      {example.description}
-                    </p>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-medium text-neutral-900 dark:text-neutral-100">
+                        {example.title}
+                      </p>
+                      <p className="mt-1 line-clamp-2 text-xs text-neutral-600 dark:text-neutral-400">
+                        {example.description}
+                      </p>
+                    </div>
                   </div>
-                </div>
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
+                </motion.button>
+              ))}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   )
 }

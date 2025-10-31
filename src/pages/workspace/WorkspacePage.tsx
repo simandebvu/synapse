@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react'
-import { motion } from 'framer-motion'
+import { motion, AnimatePresence } from 'framer-motion'
 import { TextInputPanel } from '@/components/input/TextInputPanel'
 import { FileUploadDropzone } from '@/components/input/FileUploadDropzone'
 import { FileList } from '@/components/input/FileList'
@@ -28,6 +28,7 @@ type InputMode = 'text' | 'file' | 'url' | 'writing-tools'
 type ViewMode = 'output' | 'comparison'
 
 const DEFAULT_SAMPLE_TEXT = `Chrome's built-in AI can reshape dense product guides into approachable explanations for every reader. Paste a tricky paragraph here and Synapse will reformat it for you.`
+const DEFAULT_TRANSITION = { duration: 0.2, ease: 'easeOut' } as const
 
 export const WorkspacePage = () => {
   const [inputMode, setInputMode] = useState<InputMode>('text')
@@ -366,8 +367,10 @@ export const WorkspacePage = () => {
     setViewMode('output')
     setLastSuccessMeta(null)
     setProcessingStartedAt(null)
+    setProcessingError(null)
     setStreamingResults({})
     setCompletedFormats(new Set())
+    setIsStreaming(false)
     streamingResultsRef.current = {}
     completedFormatsRef.current = new Set()
   }
@@ -623,6 +626,9 @@ export const WorkspacePage = () => {
     setProcessingStartedAt(null)
     setLastSuccessMeta(null)
     setViewMode('output')
+    setIsStreaming(false)
+    streamingResultsRef.current = {}
+    completedFormatsRef.current = new Set()
   }
 
   // Clear extracted text when switching back to file mode
@@ -634,12 +640,26 @@ export const WorkspacePage = () => {
 
   const hasFileInput = fileUpload.files.length > 0
   const hasUrlContent = Boolean(content) || isLoading
+
+  const hasExtractedFileText = fileUpload.files.some((file) => {
+    const extracted = file.result?.text
+    return file.status === 'complete' && typeof extracted === 'string' && extracted.trim().length > 0
+  })
+  const urlTextContent = content?.textContent
+  const hasUrlTextContent =
+    typeof urlTextContent === 'string' && urlTextContent.trim().length > 0
+  const hasProcessableInput =
+    hasTextInput ||
+    extractedText.trim().length > 0 ||
+    hasExtractedFileText ||
+    hasUrlTextContent
+
   const hasGeneratedOutput =
     Boolean(processedResult) ||
     Boolean(processedResults && Object.keys(processedResults).length > 0) ||
     Object.keys(streamingResults).length > 0
   const hasAnyInput =
-    hasTextInput || extractedText.trim().length > 0 || hasFileInput || hasUrlContent
+    hasProcessableInput || hasFileInput || hasUrlContent
 
   const activeStep = hasGeneratedOutput ? 3 : hasAnyInput ? 2 : 1
   const formatSummary =
@@ -799,6 +819,7 @@ export const WorkspacePage = () => {
               initial={{ opacity: 0, transform: 'translateY(18px)' }}
               animate={{ opacity: 1, transform: 'translateY(0)' }}
               transition={{ duration: 0.5, ease: 'easeOut', delay: 0.12 + index * 0.08 }}
+              layout
             >
               <div className="flex items-start gap-3">
                 <span
@@ -848,12 +869,12 @@ export const WorkspacePage = () => {
                           <span>Next: Add content</span>
                         </button>
                       )}
-                      {step.id === 2 && !hasTextInput && (
+                      {step.id === 2 && !hasAnyInput && (
                         <p className="text-xs text-amber-700 dark:text-amber-300">
                           ⚠️ Please add content in Step 1 first
                         </p>
                       )}
-                      {step.id === 2 && hasTextInput && selectedFormats.length === 0 && (
+                      {step.id === 2 && hasAnyInput && selectedFormats.length === 0 && (
                         <button
                           type="button"
                           onClick={() => {
@@ -876,7 +897,7 @@ export const WorkspacePage = () => {
                           <span>Next: Select formats</span>
                         </button>
                       )}
-                      {step.id === 2 && hasTextInput && selectedFormats.length > 0 && (
+                      {step.id === 2 && hasProcessableInput && selectedFormats.length > 0 && (
                         <p className="flex items-center gap-1.5 text-xs text-green-700 dark:text-green-300">
                           <svg className="h-3.5 w-3.5" fill="currentColor" viewBox="0 0 20 20">
                             <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
@@ -884,12 +905,12 @@ export const WorkspacePage = () => {
                           <span>Ready to process!</span>
                         </p>
                       )}
-                      {step.id === 3 && !hasTextInput && (
+                      {step.id === 3 && !hasProcessableInput && (
                         <p className="text-xs text-amber-700 dark:text-amber-300">
                           ⚠️ Complete Steps 1 & 2 first
                         </p>
                       )}
-                      {step.id === 3 && hasTextInput && (
+                      {step.id === 3 && inputMode === 'text' && hasTextInput && (
                         <button
                           type="button"
                           onClick={() => {
@@ -1073,84 +1094,30 @@ export const WorkspacePage = () => {
                   </p>
                 </div>
 
-                <FileUploadDropzone
-                  onFilesSelected={handleFilesSelected}
-                  disabled={fileUpload.isProcessing}
-                  multiple={true}
-                />
+                  <FileUploadDropzone
+                    onFilesSelected={handleFilesSelected}
+                    disabled={fileUpload.isProcessing}
+                    multiple={true}
+                  />
 
-                {fileUpload.files.length > 0 && (
-                  <>
-                    <FileList
-                      files={fileUpload.files}
-                      onRemoveFile={fileUpload.removeFile}
-                      showProgress={true}
-                    />
+                  {fileUpload.files.length > 0 && (
+                    <>
+                      <FileList
+                        files={fileUpload.files}
+                        onRemoveFile={fileUpload.removeFile}
+                        showProgress={true}
+                      />
 
-                    <div className="flex flex-wrap items-center gap-3">
-                      {!fileUpload.files.some((f) => f.status === 'complete') ? (
-                        <button
-                          type="button"
-                          onClick={handleExtractText}
-                          disabled={
-                            fileUpload.isProcessing ||
-                            fileUpload.files.every((f) => f.status !== 'pending')
-                          }
-                          className="flex items-center gap-2 rounded-xl bg-synapse-600 px-6 py-3 text-sm font-semibold text-white shadow-brand transition hover:bg-synapse-700 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-synapse-600"
-                        >
-                          <svg
-                            className="h-5 w-5"
-                            fill="none"
-                            viewBox="0 0 24 24"
-                            stroke="currentColor"
-                            aria-hidden="true"
-                          >
-                            <path
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              strokeWidth={2}
-                              d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"
-                            />
-                          </svg>
-                          <span>Extract text</span>
-                        </button>
-                      ) : (
-                        <>
-                          <div className="flex flex-col gap-2">
-                            <button
-                              type="button"
-                              onClick={handleProcessExtractedFileContent}
-                              disabled={selectedFormats.length === 0}
-                              className="flex items-center gap-2 rounded-xl bg-primary-600 px-6 py-3 text-sm font-semibold text-white shadow-brand transition hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-primary-600"
-                              title={selectedFormats.length === 0 ? 'Please select output formats first' : 'Transform extracted text'}
-                            >
-                              <svg
-                                className="h-5 w-5"
-                                fill="none"
-                                viewBox="0 0 24 24"
-                                stroke="currentColor"
-                                aria-hidden="true"
-                              >
-                                <path
-                                  strokeLinecap="round"
-                                  strokeLinejoin="round"
-                                  strokeWidth={2}
-                                  d="M13 10V3L4 14h7v7l9-11h-7z"
-                                />
-                              </svg>
-                              <span>Transform with Chrome AI</span>
-                            </button>
-                            {selectedFormats.length === 0 && (
-                              <p className="text-xs text-amber-700 dark:text-amber-300">
-                                ⚠️ Please select at least one output format above
-                              </p>
-                            )}
-                          </div>
-
+                      <div className="flex flex-wrap items-center gap-3">
+                        {!fileUpload.files.some((f) => f.status === 'complete') ? (
                           <button
                             type="button"
-                            onClick={handleUseExtractedText}
-                            className="flex items-center gap-2 rounded-xl border border-primary-500 bg-white px-6 py-3 text-sm font-semibold text-primary-600 transition hover:border-primary-600 hover:bg-primary-50"
+                            onClick={handleExtractText}
+                            disabled={
+                              fileUpload.isProcessing ||
+                              fileUpload.files.every((f) => f.status !== 'pending')
+                            }
+                            className="flex items-center gap-2 rounded-xl bg-synapse-600 px-6 py-3 text-sm font-semibold text-white shadow-brand transition hover:bg-synapse-700 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-synapse-600"
                           >
                             <svg
                               className="h-5 w-5"
@@ -1163,43 +1130,76 @@ export const WorkspacePage = () => {
                                 strokeLinecap="round"
                                 strokeLinejoin="round"
                                 strokeWidth={2}
-                                d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"
+                                d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"
                               />
                             </svg>
-                            <span>Edit as text</span>
+                            <span>Extract text</span>
                           </button>
-                        </>
-                      )}
+                        ) : (
+                          <>
+                            <div className="flex flex-col gap-2">
+                              <button
+                                type="button"
+                                onClick={handleProcessExtractedFileContent}
+                                disabled={selectedFormats.length === 0}
+                                className="flex items-center gap-2 rounded-xl bg-primary-600 px-6 py-3 text-sm font-semibold text-white shadow-brand transition hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-primary-600"
+                                title={selectedFormats.length === 0 ? 'Please select output formats first' : 'Transform extracted text'}
+                              >
+                                <svg
+                                  className="h-5 w-5"
+                                  fill="none"
+                                  viewBox="0 0 24 24"
+                                  stroke="currentColor"
+                                  aria-hidden="true"
+                                >
+                                  <path
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    strokeWidth={2}
+                                    d="M13 10V3L4 14h7v7l9-11h-7z"
+                                  />
+                                </svg>
+                                <span>Transform with Chrome AI</span>
+                              </button>
+                              {selectedFormats.length === 0 && (
+                                <p className="text-xs text-amber-700 dark:text-amber-300">
+                                  ⚠️ Please select at least one output format above
+                                </p>
+                              )}
+                            </div>
 
-                      <button
-                        type="button"
-                        onClick={fileUpload.clearFiles}
-                        disabled={fileUpload.isProcessing}
-                        className="flex items-center gap-2 rounded-xl border border-neutral-300 px-4 py-2.5 text-sm font-medium text-neutral-700 transition hover:border-neutral-400 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-neutral-300 disabled:hover:bg-white dark:border-neutral-600 dark:text-neutral-200 dark:hover:border-neutral-500 dark:hover:bg-neutral-800"
-                      >
-                        <svg
-                          className="h-5 w-5"
-                          fill="none"
-                          viewBox="0 0 24 24"
-                          stroke="currentColor"
-                          aria-hidden="true"
+                            <button
+                              type="button"
+                              onClick={handleUseExtractedText}
+                              className="flex items-center gap-2 rounded-xl border border-primary-500 bg-white px-6 py-3 text-sm font-semibold text-primary-600 transition hover:border-primary-600 hover:bg-primary-50 dark:border-primary-400 dark:bg-neutral-900/70 dark:text-primary-200 dark:hover:border-primary-300 dark:hover:bg-primary-500/10"
+                            >
+                              <svg
+                                className="h-5 w-5"
+                                fill="none"
+                                viewBox="0 0 24 24"
+                                stroke="currentColor"
+                                aria-hidden="true"
+                              >
+                                <path
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                  strokeWidth={2}
+                                  d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"
+                                />
+                              </svg>
+                              <span>Edit as text</span>
+                            </button>
+                          </>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={fileUpload.clearFiles}
+                          disabled={fileUpload.isProcessing}
+                          className="flex items-center gap-2 rounded-xl border border-neutral-300 px-4 py-2.5 text-sm font-medium text-neutral-700 transition hover:border-neutral-400 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-neutral-300 disabled:hover:bg-white dark:border-neutral-600 dark:text-neutral-200 dark:hover:border-neutral-500 dark:hover:bg-neutral-800/70"
                         >
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth={2}
-                            d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
-                          />
-                        </svg>
-                        <span>Clear all</span>
-                      </button>
-                    </div>
-
-                    {fileUpload.files.some((f) => f.status === 'complete') && (
-                      <div className="rounded-xl border border-green-200 bg-green-50 p-4 dark:border-green-500/30 dark:bg-green-500/10">
-                        <div className="flex items-start gap-3">
                           <svg
-                            className="mt-0.5 h-5 w-5 flex-shrink-0 text-green-600 dark:text-green-300"
+                            className="h-5 w-5"
                             fill="none"
                             viewBox="0 0 24 24"
                             stroke="currentColor"
@@ -1209,143 +1209,167 @@ export const WorkspacePage = () => {
                               strokeLinecap="round"
                               strokeLinejoin="round"
                               strokeWidth={2}
-                              d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
+                              d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
                             />
                           </svg>
-                          <div className="flex-1">
-                            <p className="font-semibold text-green-900 dark:text-green-100">
-                              Text extraction complete
-                            </p>
-                            <p className="mt-1 text-sm text-green-800 dark:text-green-200">
-                              Extracted {fileUpload.getAllExtractedText().length.toLocaleString()} characters from {fileUpload.files.filter((f) => f.status === 'complete').length} file(s). Click "Use extracted text" to process.
-                            </p>
+                          <span>Clear all</span>
+                        </button>
+                      </div>
+
+                      {fileUpload.files.some((f) => f.status === 'complete') && (
+                        <div className="rounded-xl border border-green-200 bg-green-50 p-4 dark:border-green-500/30 dark:bg-green-500/10">
+                          <div className="flex items-start gap-3">
+                            <svg
+                              className="mt-0.5 h-5 w-5 flex-shrink-0 text-green-600 dark:text-green-300"
+                              fill="none"
+                              viewBox="0 0 24 24"
+                              stroke="currentColor"
+                              aria-hidden="true"
+                            >
+                              <path
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                strokeWidth={2}
+                                d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
+                              />
+                            </svg>
+                            <div className="flex-1">
+                              <p className="font-semibold text-green-900 dark:text-green-100">
+                                Text extraction complete
+                              </p>
+                              <p className="mt-1 text-sm text-green-800 dark:text-green-200">
+                                Extracted {fileUpload.getAllExtractedText().length.toLocaleString()} characters from {fileUpload.files.filter((f) => f.status === 'complete').length} file(s). Click "Use extracted text" to process.
+                              </p>
+                            </div>
                           </div>
                         </div>
-                      </div>
-                    )}
-                  </>
-                )}
+                      )}
+                    </>
+                  )}
               </div>
             ) : inputMode === 'writing-tools' ? (
               <div className="grid gap-6">
-                <div>
-                  <h2 className="font-display text-2xl font-semibold text-neutral-900 dark:text-neutral-100">
-                    Chrome writing tools (preview)
-                  </h2>
-                  <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-300">
-                    Proofread drafts, adjust tone, or expand copy with Chrome's on-device AI. Pick a template or jump back into the text workspace to run a full transformation.
-                  </p>
-                </div>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  {writingToolHighlights.map((item) => (
-                    <div
-                      key={item.title}
-                      className="rounded-2xl border border-neutral-200 bg-white/80 p-4 text-sm text-neutral-600 transition hover:border-synapse-200 hover:shadow-brand dark:border-neutral-700 dark:bg-neutral-900/60 dark:text-neutral-300"
+                  <div>
+                    <h2 className="font-display text-2xl font-semibold text-neutral-900 dark:text-neutral-100">
+                      Chrome writing tools (preview)
+                    </h2>
+                    <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-300">
+                      Proofread drafts, adjust tone, or expand copy with Chrome's on-device AI. Pick a template or jump back into the text workspace to run a full transformation.
+                    </p>
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {writingToolHighlights.map((item) => (
+                      <div
+                        key={item.title}
+                        className="rounded-2xl border border-neutral-200 bg-white/80 p-4 text-sm text-neutral-600 transition hover:-translate-y-0.5 hover:border-synapse-200 hover:shadow-brand dark:border-neutral-700 dark:bg-neutral-900/60 dark:text-neutral-300 dark:hover:border-synapse-400/40 dark:hover:bg-neutral-800/80"
+                      >
+                        <h3 className="mb-1 text-base font-semibold text-neutral-900 dark:text-neutral-100">
+                          {item.title}
+                        </h3>
+                        <p>{item.description}</p>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="flex flex-wrap gap-3">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        resetWorkspaceOutputs()
+                        setInputMode('text')
+                        setExtractedText(DEFAULT_SAMPLE_TEXT)
+                        setHasTextInput(true)
+                        setTextInputKey((prev) => prev + 1)
+                      }}
+                      className="inline-flex items-center gap-2 rounded-xl bg-synapse-600 px-4 py-2 text-sm font-semibold text-white shadow-brand transition hover:-translate-y-0.5 hover:bg-synapse-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-synapse-500"
                     >
-                      <h3 className="mb-1 text-base font-semibold text-neutral-900 dark:text-neutral-100">
-                        {item.title}
-                      </h3>
-                      <p>{item.description}</p>
-                    </div>
-                  ))}
-                </div>
-                <div className="flex flex-wrap gap-3">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      resetWorkspaceOutputs()
-                      setInputMode('text')
-                      setExtractedText(DEFAULT_SAMPLE_TEXT)
-                      setHasTextInput(true)
-                      setTextInputKey((prev) => prev + 1)
-                    }}
-                    className="inline-flex items-center gap-2 rounded-xl bg-synapse-600 px-4 py-2 text-sm font-semibold text-white shadow-brand transition hover:-translate-y-0.5 hover:bg-synapse-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-synapse-500"
-                  >
-                    <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M12 6v6l4 2m4-2a9 9 0 11-18 0 9 9 0 0118 0z"
-                      />
-                    </svg>
-                    Try the sample workflow
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      resetWorkspaceOutputs()
-                      setInputMode('text')
-                      setOriginalText('')
-                      setHasTextInput(false)
-                    }}
-                    className="inline-flex items-center gap-2 rounded-xl border border-synapse-200 bg-white/80 px-4 py-2 text-sm font-semibold text-synapse-700 transition hover:-translate-y-0.5 hover:border-synapse-300 hover:bg-synapse-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-synapse-500 dark:border-synapse-500/40 dark:text-synapse-200 dark:hover:border-synapse-400/60 dark:hover:bg-neutral-900/60"
-                  >
-                    Return to workspace editor
-                  </button>
-                </div>
+                      <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth={2}
+                          d="M12 6v6l4 2m4-2a9 9 0 11-18 0 9 9 0 0118 0z"
+                        />
+                      </svg>
+                      Try the sample workflow
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        resetWorkspaceOutputs()
+                        setInputMode('text')
+                        setOriginalText('')
+                        setHasTextInput(false)
+                      }}
+                      className="inline-flex items-center gap-2 rounded-xl border border-synapse-200 bg-white/80 px-4 py-2 text-sm font-semibold text-synapse-700 transition hover:-translate-y-0.5 hover:border-synapse-300 hover:bg-synapse-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-synapse-500 dark:border-synapse-500/40 dark:text-synapse-200 dark:hover:border-synapse-400/60 dark:hover:bg-neutral-900/60"
+                    >
+                      Return to workspace editor
+                    </button>
+                  </div>
               </div>
             ) : (
               <div className="grid gap-6">
-                <div>
-                  <h2 className="font-display text-2xl font-semibold text-neutral-900 dark:text-neutral-100">
-                    Extract from URL
-                  </h2>
-                  <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-300">
-                    Enter a URL to extract and process article content
-                  </p>
-                </div>
-                <URLInput
-                  onSubmit={handleURLExtract}
-                  isLoading={isLoading}
-                  error={extractionError?.message}
-                />
-
-                {content && (
-                  <div className="mt-4">
-                    <ExtractedContent
-                      content={content}
-                      onClear={handleClearExtraction}
-                      onProcessWithAI={handleProcessExtractedURLContent}
-                      onEditAsText={handleUseExtractedURLContent}
-                      processDisabled={selectedFormats.length === 0}
-                      processDisabledReason="Please select at least one output format above"
-                    />
-                  </div>
-                )}
-
-                {!content && (
-                  <div className="mt-4 grid gap-3 border-t border-neutral-200 pt-6 dark:border-neutral-700">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
-                      What we extract
+                  <div>
+                    <h2 className="font-display text-2xl font-semibold text-neutral-900 dark:text-neutral-100">
+                      Extract from URL
+                    </h2>
+                    <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-300">
+                      Enter a URL to extract and process article content
                     </p>
-                    <ul className="grid gap-2 text-sm text-neutral-700 dark:text-neutral-300">
-                      <li className="flex items-start gap-2">
-                        <span className="mt-1 h-1.5 w-1.5 rounded-full bg-synapse-500 dark:bg-synapse-300" aria-hidden />
-                        <span>Main article text without ads or navigation</span>
-                      </li>
-                      <li className="flex items-start gap-2">
-                        <span className="mt-1 h-1.5 w-1.5 rounded-full bg-synapse-500 dark:bg-synapse-300" aria-hidden />
-                        <span>Images with alt text and captions</span>
-                      </li>
-                      <li className="flex items-start gap-2">
-                        <span className="mt-1 h-1.5 w-1.5 rounded-full bg-synapse-500 dark:bg-synapse-300" aria-hidden />
-                        <span>Article metadata (author, reading time, word count)</span>
-                      </li>
-                      <li className="flex items-start gap-2">
-                        <span className="mt-1 h-1.5 w-1.5 rounded-full bg-synapse-500 dark:bg-synapse-300" aria-hidden />
-                        <span>Cleaned and sanitized HTML for security</span>
-                      </li>
-                    </ul>
                   </div>
-                )}
+                  <URLInput
+                    onSubmit={handleURLExtract}
+                    isLoading={isLoading}
+                    error={extractionError?.message}
+                  />
+
+                  {content && (
+                    <div className="mt-4">
+                      <ExtractedContent
+                        content={content}
+                        onClear={handleClearExtraction}
+                        onProcessWithAI={handleProcessExtractedURLContent}
+                        onEditAsText={handleUseExtractedURLContent}
+                        processDisabled={selectedFormats.length === 0}
+                        processDisabledReason="Please select at least one output format above"
+                      />
+                    </div>
+                  )}
+
+                  {!content && (
+                    <div className="mt-4 grid gap-3 border-t border-neutral-200 pt-6 dark:border-neutral-700">
+                      <p className="text-xs font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
+                        What we extract
+                      </p>
+                      <ul className="grid gap-2 text-sm text-neutral-700 dark:text-neutral-300">
+                        <li className="flex items-start gap-2">
+                          <span className="mt-1 h-1.5 w-1.5 rounded-full bg-synapse-500 dark:bg-synapse-300" aria-hidden />
+                          <span>Main article text without ads or navigation</span>
+                        </li>
+                        <li className="flex items-start gap-2">
+                          <span className="mt-1 h-1.5 w-1.5 rounded-full bg-synapse-500 dark:bg-synapse-300" aria-hidden />
+                          <span>Images with alt text and captions</span>
+                        </li>
+                        <li className="flex items-start gap-2">
+                          <span className="mt-1 h-1.5 w-1.5 rounded-full bg-synapse-500 dark:bg-synapse-300" aria-hidden />
+                          <span>Article metadata (author, reading time, word count)</span>
+                        </li>
+                        <li className="flex items-start gap-2">
+                          <span className="mt-1 h-1.5 w-1.5 rounded-full bg-synapse-500 dark:bg-synapse-300" aria-hidden />
+                          <span>Cleaned and sanitized HTML for security</span>
+                        </li>
+                      </ul>
+                    </div>
+                  )}
               </div>
             )}
           </div>
         </section>
 
         {/* Output panel */}
-        <section className="rounded-3xl border border-neutral-200 bg-white/90 p-8 shadow-soft transition dark:border-neutral-700 dark:bg-neutral-900/70">
+        <motion.section
+          className="rounded-3xl border border-neutral-200 bg-white/90 p-8 shadow-soft transition dark:border-neutral-700 dark:bg-neutral-900/70"
+          transition={DEFAULT_TRANSITION}
+        >
           <div className="grid gap-6">
             <div className="flex items-start justify-between gap-4">
               <div>
@@ -1393,58 +1417,54 @@ export const WorkspacePage = () => {
               )}
             </div>
 
-            {processingError ? (
-              <ProcessingState status="error" title="Processing failed" description={processingError.message} />
-            ) : shouldShowProcessingState ? (
-              <div className="space-y-4">
-                <ProcessingState
-                  status={hasStreamingContent || isStreaming ? 'processing' : 'preparing'}
-                  description={
-                    currentlyProcessingLabel
-                      ? `Currently generating ${currentlyProcessingLabel}.`
-                      : 'Chrome is reshaping your text with the selected formats.'
-                  }
-                  progress={selectedFormats.length > 0 ? processingProgress : undefined}
-                  showProgress={selectedFormats.length === 1}
-                  operationProgress={selectedFormats.length === 1 ? operationProgress : null}
-                  showStage={selectedFormats.length === 1}
-                  showTimeRemaining={selectedFormats.length === 1}
-                >
-                  {selectedFormats.length > 1 && (
-                    <p className="text-xs text-neutral-500 dark:text-neutral-400">
-                      {completedFormats.size} of {selectedFormats.length} formats finished.
-                    </p>
+            <div className="space-y-4">
+              {processingError ? (
+                <ProcessingState status="error" title="Processing failed" description={processingError.message} />
+              ) : shouldShowProcessingState ? (
+                <>
+                  <ProcessingState
+                    status={hasStreamingContent || isStreaming ? 'processing' : 'preparing'}
+                    description={
+                      currentlyProcessingLabel
+                        ? `Currently generating ${currentlyProcessingLabel}.`
+                        : 'Chrome is reshaping your text with the selected formats.'
+                    }
+                    progress={selectedFormats.length > 0 ? processingProgress : undefined}
+                    showProgress={selectedFormats.length === 1}
+                    operationProgress={selectedFormats.length === 1 ? operationProgress : null}
+                    showStage={selectedFormats.length === 1}
+                    showTimeRemaining={selectedFormats.length === 1}
+                  >
+                    {selectedFormats.length > 1 && (
+                      <p className="text-xs text-neutral-500 dark:text-neutral-400">
+                        {completedFormats.size} of {selectedFormats.length} formats finished.
+                      </p>
+                    )}
+                  </ProcessingState>
+
+                  {selectedFormats.length > 1 && multiFormatProgressMap.size > 0 && (
+                    <MultiFormatProgress
+                      formats={multiFormatProgressMap}
+                      aggregate={aggregateProgress}
+                      variant="compact"
+                      showPartialResults={false}
+                    />
                   )}
-                </ProcessingState>
-
-                {/* Show multi-format progress when processing multiple formats */}
-                {selectedFormats.length > 1 && multiFormatProgressMap.size > 0 && (
-                  <MultiFormatProgress
-                    formats={multiFormatProgressMap}
-                    aggregate={aggregateProgress}
-                    variant="compact"
-                    showPartialResults={false}
-                  />
-                )}
-              </div>
-            ) : null}
-
-            {!processingError && !shouldShowProcessingState && lastSuccessMeta && (
-              <SuccessMessage
-                icon={
-                  <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                  </svg>
-                }
-                message="Content transformed successfully!"
-                metrics={lastSuccessMeta}
-              />
-            )}
+                </>
+              ) : !processingError && !shouldShowProcessingState && lastSuccessMeta ? (
+                <SuccessMessage
+                  icon={
+                    <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                    </svg>
+                  }
+                  message="Content transformed successfully!"
+                  metrics={lastSuccessMeta}
+                />
+              ) : null}
+            </div>
 
             <div className="transition-opacity duration-300 ease-in-out">
-              {(() => {
-                return null
-              })()}
               {hasStreamingContent ? (
                 <FormattedOutput
                   results={streamingResults}
@@ -1530,11 +1550,11 @@ export const WorkspacePage = () => {
               )}
             </div>
           </div>
-        </section>
+        </motion.section>
       </div>
 
       {/* History Section with Toggle */}
-      <div className="space-y-4">
+      <motion.div className="space-y-4" layout transition={DEFAULT_TRANSITION}>
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <h2 className="font-display text-2xl font-semibold text-neutral-900 dark:text-neutral-100">
@@ -1570,19 +1590,35 @@ export const WorkspacePage = () => {
           </button>
         </div>
 
-        {historyExpanded && (
-          <ProcessingHistoryPanel
-            entries={historyEntries}
-            onToggleFavorite={toggleHistoryFavorite}
-            onClearHistory={clearHistoryEntries}
-            onExportHistory={handleHistoryExport}
-            onRestoreEntry={handleHistoryRestore}
-          />
-        )}
-      </div>
+        <AnimatePresence initial={false}>
+          {historyExpanded && (
+            <motion.div
+              key="history-panel"
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={{ opacity: 0, height: 0 }}
+              transition={DEFAULT_TRANSITION}
+              className="overflow-hidden"
+              layout
+            >
+              <ProcessingHistoryPanel
+                entries={historyEntries}
+                onToggleFavorite={toggleHistoryFavorite}
+                onClearHistory={clearHistoryEntries}
+                onExportHistory={handleHistoryExport}
+                onRestoreEntry={handleHistoryRestore}
+              />
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </motion.div>
 
       {/* Info section */}
-      <section className="rounded-2xl border border-dashed border-synapse-200 bg-synapse-50/70 p-6 dark:border-synapse-500/30 dark:bg-neutral-900/50">
+      <motion.section
+        className="rounded-2xl border border-dashed border-synapse-200 bg-synapse-50/70 p-6 dark:border-synapse-500/30 dark:bg-neutral-900/50"
+        layout
+        transition={DEFAULT_TRANSITION}
+      >
         <div className="flex items-start gap-4">
           <div className="rounded-lg bg-synapse-100 p-2 dark:bg-synapse-500/15">
             <svg
@@ -1601,43 +1637,59 @@ export const WorkspacePage = () => {
             </svg>
           </div>
           <div className="flex-1">
-            <h3 className="font-semibold text-neutral-900">
-              {inputMode === 'text' ? 'Keyboard shortcuts' : inputMode === 'file' ? 'Supported formats' : 'Note about CORS'}
-            </h3>
-            {inputMode === 'text' ? (
-              <div className="mt-2 grid gap-2 text-sm text-neutral-700 dark:text-neutral-300 sm:grid-cols-2">
-                <div className="flex items-center gap-2">
-                  <kbd className="rounded bg-white px-2 py-1 font-mono text-xs shadow-sm">
-                    ⌘ + Enter
-                  </kbd>
-                  <span>Process text</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <kbd className="rounded bg-white px-2 py-1 font-mono text-xs shadow-sm">
-                    ⌘ + K
-                  </kbd>
-                  <span>Clear input</span>
-                </div>
-              </div>
-            ) : inputMode === 'file' ? (
-              <p className="mt-2 text-sm text-neutral-700 dark:text-neutral-300">
-                Supported: TXT, PDF, DOCX files up to 10MB. Files are processed securely with content validation and automatic retry for failed extractions.
-              </p>
-            ) : inputMode === 'writing-tools' ? (
-              <p className="mt-2 text-sm text-neutral-700 dark:text-neutral-300">
-                Writing tools seed the text workspace with guided prompts so you can run a full Chrome AI transformation.
-                Load the sample workflow or return to the editor to start with your own content.
-              </p>
-            ) : (
-              <p className="mt-2 text-sm text-neutral-700 dark:text-neutral-300">
-                Some websites may block cross-origin requests due to CORS policies. If you
-                encounter errors, you can use a CORS proxy for development or install a browser
-                extension that enables CORS.
-              </p>
-            )}
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={inputMode}
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={DEFAULT_TRANSITION}
+              >
+                <h3 className="font-semibold text-neutral-900 dark:text-neutral-100">
+                  {inputMode === 'text'
+                    ? 'Keyboard shortcuts'
+                    : inputMode === 'file'
+                      ? 'Supported formats'
+                      : inputMode === 'writing-tools'
+                        ? 'Writing tools tips'
+                        : 'Note about CORS'}
+                </h3>
+                {inputMode === 'text' ? (
+                  <div className="mt-2 grid gap-2 text-sm text-neutral-700 dark:text-neutral-300 sm:grid-cols-2">
+                    <div className="flex items-center gap-2">
+                      <kbd className="rounded bg-white px-2 py-1 font-mono text-xs shadow-sm dark:bg-neutral-900 dark:text-neutral-100">
+                        ⌘ + Enter
+                      </kbd>
+                      <span>Process text</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <kbd className="rounded bg-white px-2 py-1 font-mono text-xs shadow-sm dark:bg-neutral-900 dark:text-neutral-100">
+                        ⌘ + K
+                      </kbd>
+                      <span>Clear input</span>
+                    </div>
+                  </div>
+                ) : inputMode === 'file' ? (
+                  <p className="mt-2 text-sm text-neutral-700 dark:text-neutral-300">
+                    Supported: TXT, PDF, DOCX files up to 10MB. Files are processed securely with content validation
+                    and automatic retry for failed extractions.
+                  </p>
+                ) : inputMode === 'writing-tools' ? (
+                  <p className="mt-2 text-sm text-neutral-700 dark:text-neutral-300">
+                    Writing tools seed the text workspace with guided prompts so you can run a full Chrome AI transformation.
+                    Load the sample workflow or return to the editor to start with your own content.
+                  </p>
+                ) : (
+                  <p className="mt-2 text-sm text-neutral-700 dark:text-neutral-300">
+                    Some websites may block cross-origin requests due to CORS policies. If you encounter errors, you can
+                    use a CORS proxy for development or install a browser extension that enables CORS.
+                  </p>
+                )}
+              </motion.div>
+            </AnimatePresence>
           </div>
         </div>
-      </section>
+      </motion.section>
     </div>
   )
 }

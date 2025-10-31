@@ -97,8 +97,8 @@ describe('Component Integration Tests', () => {
       )
 
       // Should show progress indicator
-      expect(screen.getByText(/Generating Formats \(/)).toBeInTheDocument()
-      expect(screen.getByText(/1\/3/)).toBeInTheDocument()
+      expect(screen.getByText(/Generating Formats \(Format/)).toBeInTheDocument()
+      expect(screen.getByText(/Format 1 of 3/)).toBeInTheDocument()
 
       // Should show currently processing format
       expect(screen.getByText(/Currently processing: paragraphs/)).toBeInTheDocument()

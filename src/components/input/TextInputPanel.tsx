@@ -249,12 +249,8 @@ export const TextInputPanel = ({
           text,
           selectedFormats,
           (format, content, isComplete) => {
-            console.log('[TextInputPanel] Streaming callback:', format, 'isComplete:', isComplete, 'content length:', content.length)
             if (isComplete) {
               aggregatedResults[format] = content
-              console.log('[TextInputPanel] ✅ Format SAVED to aggregatedResults:', format, 'Content length:', content.length)
-            } else {
-              console.log('[TextInputPanel] ⏳ Format streaming (not saved yet):', format)
             }
             // Pass streaming updates to parent
             onStreamingUpdate?.(format, content, isComplete)
@@ -518,13 +514,12 @@ export const TextInputPanel = ({
           <div className="ml-auto flex flex-col items-end gap-1">
             <div className="flex items-center gap-2 text-sm text-neutral-600">
               <span
-                className={`h-2.5 w-2.5 rounded-full ${
-                  formatTransform.availability === 'available' || formatTransform.availability === 'readily'
-                    ? 'bg-green-500'
-                    : formatTransform.availability === 'downloadable'
-                      ? 'bg-yellow-500 animate-pulse'
-                      : 'bg-red-500'
-                }`}
+                className={`h-2.5 w-2.5 rounded-full ${formatTransform.availability === 'available' || formatTransform.availability === 'readily'
+                  ? 'bg-green-500'
+                  : formatTransform.availability === 'downloadable'
+                    ? 'bg-yellow-500 animate-pulse'
+                    : 'bg-red-500'
+                  }`}
                 aria-hidden="true"
               />
               <span>

@@ -409,8 +409,6 @@ export const FormattedOutput = ({
           const isFormatLoading = isLoading?.get(format) ?? false
           const isFormatExpanded = expandedFormats.has(format)
 
-          console.log(`[FormattedOutput RENDER FormatSection] format: ${format}, content length: ${content.length}, isLoading: ${isFormatLoading}, isExpanded: ${isFormatExpanded}`)
-
           return (
             <FormatSection
               key={format}

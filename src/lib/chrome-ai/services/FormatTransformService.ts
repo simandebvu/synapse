@@ -354,9 +354,6 @@ export class FormatTransformService {
       for await (const chunk of this.transformToFormatStreaming(content, format, options)) {
         fullContent += chunk
         chunkCount++
-
-        console.log(`[FormatTransform] ${format} chunk ${chunkCount}: length=${chunk.length}, total=${fullContent.length}`)
-
         // Always split chunks for consistent streaming (more aggressive)
         // Even small chunks get split for smooth progressive display
         if (chunk.length > 20) {
@@ -378,7 +375,6 @@ export class FormatTransformService {
         }
       }
 
-      console.log(`[FormatTransform] ${format} complete: ${chunkCount} chunks, ${fullContent.length} chars total`)
       yield { format, content: fullContent, isComplete: true }
     }
   }

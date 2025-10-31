@@ -150,7 +150,7 @@ export const ExampleContentMenu = ({
         aria-controls={isOpen ? menuId : undefined}
       >
         <svg
-          className="h-5 w-5"
+          className="h-5 w-5 text-current"
           fill="none"
           viewBox="0 0 24 24"
           stroke="currentColor"
@@ -163,7 +163,7 @@ export const ExampleContentMenu = ({
             d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
           />
         </svg>
-        <span>Load example</span>
+        <span className="text-current">Load example</span>
         <svg
           className={`h-4 w-4 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`}
           fill="none"

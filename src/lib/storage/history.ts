@@ -16,6 +16,7 @@ export interface ProcessingHistoryEntry {
   favorite: boolean
   metadata?: {
     readingLevel?: string
+    targetLanguage?: string
     notes?: string
   }
 }

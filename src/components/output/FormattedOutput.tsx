@@ -161,13 +161,18 @@ export const FormattedOutput = ({
 
     const hasLoadingInfo = Boolean(isLoading && isLoading.size > 0)
     const isInProgress = hasLoadingInfo && completed < total
-    const percent = total > 0 ? (completed / total) * 100 : 0
+    const partialStep = isInProgress && active ? 0.5 : 0
+    const percent = total > 0 ? ((completed + partialStep) / total) * 100 : 0
+    const currentPosition = isInProgress
+      ? Math.min(completed + 1, total)
+      : total
 
     return {
       total,
       completed,
       active: isInProgress ? active : undefined,
       isInProgress,
+      currentPosition,
       percent,
     }
   }, [formats, isLoading, results])
@@ -175,7 +180,7 @@ export const FormattedOutput = ({
   const formatCountLabel = useMemo(() => {
     const suffix = progress.total !== 1 ? 's' : ''
     if (progress.isInProgress) {
-      return `${progress.completed} of ${progress.total} format${suffix} complete`
+      return `Currently processing format ${progress.currentPosition} of ${progress.total}`
     }
     return `${progress.total} format${suffix} generated`
   }, [progress])
@@ -207,7 +212,7 @@ export const FormattedOutput = ({
             </svg>
             <div className="flex-1">
               <p className="font-semibold text-blue-900 dark:text-blue-200">
-                Generating Formats ({progress.completed}/{progress.total})
+                Generating Formats (Format {progress.currentPosition} of {progress.total})
               </p>
               <p className="mt-1 text-sm text-blue-800 dark:text-blue-200/80">
                 {progress.active && `Currently processing: ${getFormatLabels([progress.active])}`}
@@ -403,8 +408,6 @@ export const FormattedOutput = ({
           const content = results[format] ?? ''
           const isFormatLoading = isLoading?.get(format) ?? false
           const isFormatExpanded = expandedFormats.has(format)
-
-          console.log(`[FormattedOutput RENDER FormatSection] format: ${format}, content length: ${content.length}, isLoading: ${isFormatLoading}, isExpanded: ${isFormatExpanded}`)
 
           return (
             <FormatSection

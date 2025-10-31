@@ -1,6 +1,7 @@
 import type { FormatType } from '../types'
 import { PromptService, type PromptServiceConfig } from './PromptService'
 import { getFormatConfig, isValidFormatCombination } from '@/constants/formats'
+import { findLanguageByCode } from '@/constants/languages'
 import {
   validateTextInput,
   sanitizeText,
@@ -16,6 +17,11 @@ export interface FormatTransformConfig extends Omit<PromptServiceConfig, 'initia
    * Reading level for the output (optional)
    */
   readingLevel?: string
+
+  /**
+   * Target language for the output (optional)
+   */
+  targetLanguage?: string
 }
 
 export interface TransformOptions {
@@ -28,6 +34,11 @@ export interface TransformOptions {
    * Override reading level for this specific transformation
    */
   readingLevel?: string
+
+  /**
+   * Override target language for this specific transformation
+   */
+  targetLanguage?: string
 }
 
 interface ChunkPromptContext {
@@ -82,9 +93,16 @@ export class FormatTransformService {
     }
 
     const readingLevel = options?.readingLevel || this.config.readingLevel
+    const targetLanguage = options?.targetLanguage || this.config.targetLanguage
 
     if (needsChunking(sanitizedContent)) {
-      return this.transformToFormatChunked(sanitizedContent, format, readingLevel, options)
+      return this.transformToFormatChunked(
+        sanitizedContent,
+        format,
+        readingLevel,
+        targetLanguage,
+        options
+      )
     }
 
     const validation = validateTextInput(sanitizedContent)
@@ -96,7 +114,12 @@ export class FormatTransformService {
       )
     }
 
-    const prompt = this.buildFormatPrompt(sanitizedContent, format, readingLevel)
+    const prompt = this.buildFormatPrompt(
+      sanitizedContent,
+      format,
+      readingLevel,
+      targetLanguage
+    )
 
     const result = await this.promptService.prompt(prompt, {
       signal: options?.signal,
@@ -125,12 +148,14 @@ export class FormatTransformService {
     }
 
     const readingLevel = options?.readingLevel || this.config.readingLevel
+    const targetLanguage = options?.targetLanguage || this.config.targetLanguage
 
     if (needsChunking(sanitizedContent)) {
       yield* this.transformToFormatStreamingChunked(
         sanitizedContent,
         format,
         readingLevel,
+        targetLanguage,
         options
       )
       return
@@ -145,7 +170,12 @@ export class FormatTransformService {
       )
     }
 
-    const prompt = this.buildFormatPrompt(sanitizedContent, format, readingLevel)
+    const prompt = this.buildFormatPrompt(
+      sanitizedContent,
+      format,
+      readingLevel,
+      targetLanguage
+    )
 
     yield* this.promptService.promptStream(prompt, {
       signal: options?.signal,
@@ -156,6 +186,7 @@ export class FormatTransformService {
     content: string,
     format: FormatType,
     readingLevel: string | undefined,
+    targetLanguage: string | undefined,
     options?: TransformOptions
   ): Promise<string> {
     const chunks = chunkText(content)
@@ -180,7 +211,7 @@ export class FormatTransformService {
         )
       }
 
-      const prompt = this.buildFormatPrompt(chunk.text, format, readingLevel, {
+      const prompt = this.buildFormatPrompt(chunk.text, format, readingLevel, targetLanguage, {
         index: chunk.index,
         total: chunks.length,
         previousContext: chunk.context,
@@ -203,6 +234,7 @@ export class FormatTransformService {
     content: string,
     format: FormatType,
     readingLevel: string | undefined,
+    targetLanguage: string | undefined,
     options?: TransformOptions
   ): AsyncIterable<string> {
     const chunks = chunkText(content)
@@ -228,7 +260,7 @@ export class FormatTransformService {
         )
       }
 
-      const prompt = this.buildFormatPrompt(chunk.text, format, readingLevel, {
+      const prompt = this.buildFormatPrompt(chunk.text, format, readingLevel, targetLanguage, {
         index: chunk.index,
         total: chunks.length,
         previousContext: chunk.context,
@@ -317,14 +349,9 @@ export class FormatTransformService {
       }
 
       let fullContent = ''
-      let chunkCount = 0
 
       for await (const chunk of this.transformToFormatStreaming(content, format, options)) {
         fullContent += chunk
-        chunkCount++
-
-        console.log(`[FormatTransform] ${format} chunk ${chunkCount}: length=${chunk.length}, total=${fullContent.length}`)
-
         // Always split chunks for consistent streaming (more aggressive)
         // Even small chunks get split for smooth progressive display
         if (chunk.length > 20) {
@@ -346,7 +373,6 @@ export class FormatTransformService {
         }
       }
 
-      console.log(`[FormatTransform] ${format} complete: ${chunkCount} chunks, ${fullContent.length} chars total`)
       yield { format, content: fullContent, isComplete: true }
     }
   }
@@ -358,6 +384,7 @@ export class FormatTransformService {
     content: string,
     format: FormatType,
     readingLevel?: string,
+    targetLanguage?: string,
     chunkContext?: ChunkPromptContext
   ): string {
     const formatConfig = getFormatConfig(format)
@@ -369,6 +396,14 @@ export class FormatTransformService {
 
     if (readingLevel) {
       guidanceSegments.push(`IMPORTANT: Adapt the language to a ${readingLevel} reading level.`)
+    }
+
+    if (targetLanguage) {
+      const languageDetails = findLanguageByCode(targetLanguage)
+      const languageLabel = languageDetails?.name ?? targetLanguage
+      guidanceSegments.push(
+        `IMPORTANT: Produce the output in ${languageLabel} (language code: ${targetLanguage}).`
+      )
     }
 
     if (chunkContext) {

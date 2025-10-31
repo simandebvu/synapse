@@ -25,6 +25,7 @@ interface TextInputPanelProps {
   onProcessingError?: (error: Error) => void
   initialText?: string
   selectedFormats?: FormatType[]
+  targetLanguage?: string
   onInputStateChange?: (hasText: boolean) => void
   onProcessingStart?: () => void
   onOperationProgress?: (progress: OperationProgress | null) => void
@@ -41,6 +42,7 @@ export const TextInputPanel = ({
   onProcessingError,
   initialText = '',
   selectedFormats: propSelectedFormats,
+  targetLanguage,
   onInputStateChange,
   onProcessingStart,
   onOperationProgress,
@@ -97,9 +99,12 @@ export const TextInputPanel = ({
     onInputStateChange?.(text.trim().length > 0)
   }, [text, onInputStateChange])
 
+  const preferenceSnapshot = loadPreferences()
+
   // Format transform hook - auto-initialize with reading level
   const formatTransform = useFormatTransform(true, {
-    readingLevel: loadPreferences().readingLevel || undefined,
+    readingLevel: preferenceSnapshot.readingLevel || undefined,
+    targetLanguage: targetLanguage || preferenceSnapshot.targetLanguage || undefined,
   })
 
   // Pass progress updates to parent
@@ -203,13 +208,18 @@ export const TextInputPanel = ({
 
     // Store the original text before processing
     const originalTextSnapshot = text
+    const preferences = loadPreferences()
+    const readingLevelPreference = preferences.readingLevel || undefined
+    const effectiveTargetLanguage =
+      targetLanguage || preferences.targetLanguage || undefined
 
     try {
       // Check if format transform service is ready
       if (!formatTransform.isReady) {
         setStatus('initializing')
         await formatTransform.initialize({
-          readingLevel: loadPreferences().readingLevel || undefined,
+          readingLevel: readingLevelPreference,
+          targetLanguage: effectiveTargetLanguage,
         })
       }
 
@@ -223,7 +233,8 @@ export const TextInputPanel = ({
           text,
           selectedFormats[0],
           {
-            readingLevel: loadPreferences().readingLevel || undefined,
+            readingLevel: readingLevelPreference,
+            targetLanguage: effectiveTargetLanguage,
           }
         )
 
@@ -238,18 +249,15 @@ export const TextInputPanel = ({
           text,
           selectedFormats,
           (format, content, isComplete) => {
-            console.log('[TextInputPanel] Streaming callback:', format, 'isComplete:', isComplete, 'content length:', content.length)
             if (isComplete) {
               aggregatedResults[format] = content
-              console.log('[TextInputPanel] ✅ Format SAVED to aggregatedResults:', format, 'Content length:', content.length)
-            } else {
-              console.log('[TextInputPanel] ⏳ Format streaming (not saved yet):', format)
             }
             // Pass streaming updates to parent
             onStreamingUpdate?.(format, content, isComplete)
           },
           {
-            readingLevel: loadPreferences().readingLevel || undefined,
+            readingLevel: readingLevelPreference,
+            targetLanguage: effectiveTargetLanguage,
           }
         )
 
@@ -506,13 +514,12 @@ export const TextInputPanel = ({
           <div className="ml-auto flex flex-col items-end gap-1">
             <div className="flex items-center gap-2 text-sm text-neutral-600">
               <span
-                className={`h-2.5 w-2.5 rounded-full ${
-                  formatTransform.availability === 'available' || formatTransform.availability === 'readily'
-                    ? 'bg-green-500'
-                    : formatTransform.availability === 'downloadable'
-                      ? 'bg-yellow-500 animate-pulse'
-                      : 'bg-red-500'
-                }`}
+                className={`h-2.5 w-2.5 rounded-full ${formatTransform.availability === 'available' || formatTransform.availability === 'readily'
+                  ? 'bg-green-500'
+                  : formatTransform.availability === 'downloadable'
+                    ? 'bg-yellow-500 animate-pulse'
+                    : 'bg-red-500'
+                  }`}
                 aria-hidden="true"
               />
               <span>

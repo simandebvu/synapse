@@ -215,7 +215,7 @@ describe('ProgressComponents', () => {
       render(<MultiFormatProgress formats={formats} aggregate={aggregate} />)
 
       expect(screen.getByText('Overall Progress')).toBeInTheDocument()
-      expect(screen.getByText('1 of 3 formats')).toBeInTheDocument()
+      expect(screen.getByText('Format 2 of 3')).toBeInTheDocument()
       expect(screen.getByText(/currently processing: bullet points/i)).toBeInTheDocument()
     })
 

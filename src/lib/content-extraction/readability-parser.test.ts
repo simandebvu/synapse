@@ -194,6 +194,26 @@ describe('readability-parser', () => {
       expect(Array.isArray(result.images)).toBe(true)
     })
 
+    it('should resolve relative image sources against the final URL', async () => {
+      const html = `
+        <html>
+          <body>
+            <article>
+              <h1>Relative Image Test</h1>
+              <img src="/assets/relative-image.jpg" width="600" height="400" alt="Relative image" />
+            </article>
+          </body>
+        </html>
+      `
+
+      const fetchResult = createFetchResult(html, 'https://example.com/posts/test-article')
+      const result = await parseContent(fetchResult)
+
+      const relativeImage = result.images.find((img) => img.alt === 'Relative image')
+      expect(relativeImage).toBeDefined()
+      expect(relativeImage?.src).toBe('https://example.com/assets/relative-image.jpg')
+    })
+
     it('should handle articles with no images', async () => {
       const fetchResult = createFetchResult(articleWithNoImages)
       const result = await parseContent(fetchResult)

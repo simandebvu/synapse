@@ -64,8 +64,8 @@ export const FormatPreviewCard = ({
       disabled={disabled}
       className={`flex h-full flex-col items-start rounded-2xl border px-5 py-4 text-left transition hc-surface ${
         isSelected
-          ? 'border-primary-600 bg-primary-50 shadow-[0_0_0_4px_rgba(59,130,246,0.15)] hc-surface--active'
-          : 'border-neutral-200 hover:border-neutral-300 hover:bg-neutral-50'
+          ? 'border-primary-600 bg-primary-50 shadow-[0_0_0_4px_rgba(59,130,246,0.15)] hc-surface--active dark:border-primary-400 dark:bg-primary-900/30 dark:shadow-[0_0_0_4px_rgba(56,189,248,0.25)]'
+          : 'border-neutral-200 hover:border-neutral-300 hover:bg-neutral-50 dark:border-neutral-700 dark:hover:border-neutral-500 dark:hover:bg-neutral-800/60'
       } ${disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}
       aria-pressed={isSelected}
     >
@@ -76,13 +76,15 @@ export const FormatPreviewCard = ({
           <div
             className={`rounded-lg p-2 ${
               isSelected
-                ? 'bg-primary-100 hc-chip hc-chip--fill'
-                : 'bg-neutral-100 hc-chip'
+                ? 'bg-primary-100 hc-chip hc-chip--fill dark:bg-primary-900/50'
+                : 'bg-neutral-100 hc-chip dark:bg-neutral-800/70'
             }`}
           >
             <svg
               className={`h-5 w-5 ${
-                isSelected ? 'text-primary-600 hc-icon-accent' : 'text-neutral-600'
+                isSelected
+                  ? 'text-primary-600 hc-icon-accent dark:text-primary-200'
+                  : 'text-neutral-600 dark:text-neutral-300'
               }`}
               fill="none"
               viewBox="0 0 24 24"
@@ -93,9 +95,9 @@ export const FormatPreviewCard = ({
             </svg>
           </div>
           <div>
-            <h3 className="text-base font-semibold text-neutral-900">{config.label}</h3>
+            <h3 className="text-base font-semibold text-neutral-900 dark:text-neutral-100">{config.label}</h3>
             {isSelected && (
-              <span className="text-xs font-medium text-primary-600 hc-text-accent">
+              <span className="text-xs font-medium text-primary-600 hc-text-accent dark:text-primary-200">
                 Selected
               </span>
             )}
@@ -119,14 +121,14 @@ export const FormatPreviewCard = ({
       </div>
 
       {/* Description */}
-      <p className="mt-3 text-sm text-neutral-600">{config.description}</p>
+      <p className="mt-3 text-sm text-neutral-600 dark:text-neutral-300">{config.description}</p>
 
       {/* Preview */}
-      <div className="mt-4 w-full rounded-lg border border-neutral-200 bg-white p-3 hc-surface-subtle">
-        <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-neutral-500 hc-text-accent">
+      <div className="mt-4 w-full rounded-lg border border-neutral-200 bg-white p-3 hc-surface-subtle dark:border-neutral-700 dark:bg-neutral-900/40">
+        <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-neutral-500 hc-text-accent dark:text-neutral-400">
           Preview
         </p>
-        <pre className="whitespace-pre-wrap font-sans text-xs text-neutral-700">
+        <pre className="whitespace-pre-wrap font-sans text-xs text-neutral-700 dark:text-neutral-200">
           {config.preview}
         </pre>
       </div>

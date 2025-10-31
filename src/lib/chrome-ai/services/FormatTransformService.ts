@@ -349,11 +349,9 @@ export class FormatTransformService {
       }
 
       let fullContent = ''
-      let chunkCount = 0
 
       for await (const chunk of this.transformToFormatStreaming(content, format, options)) {
         fullContent += chunk
-        chunkCount++
         // Always split chunks for consistent streaming (more aggressive)
         // Even small chunks get split for smooth progressive display
         if (chunk.length > 20) {

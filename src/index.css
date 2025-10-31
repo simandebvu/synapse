@@ -2,6 +2,10 @@
 @tailwind components;
 @tailwind utilities;
 
+html {
+  overflow-y: scroll; /* Force scrollbar to always show, preventing flicker during streaming */
+}
+
 :root {
   color-scheme: light dark;
   font-family: 'Inter Variable', system-ui, -apple-system, BlinkMacSystemFont,

@@ -113,7 +113,8 @@ describe('FormattedOutput', () => {
           isLoading={isLoading}
         />
       )
-      expect(screen.getByText(/1\/3/)).toBeInTheDocument()
+      // 1 complete, so showing Format 2 of 3
+      expect(screen.getByText(/Format 2 of 3/)).toBeInTheDocument()
     })
 
     it('should show currently processing format', () => {

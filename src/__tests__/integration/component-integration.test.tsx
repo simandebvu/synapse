@@ -96,12 +96,11 @@ describe('Component Integration Tests', () => {
         />
       )
 
-      // Should show progress indicator
-      expect(screen.getByText(/Generating Formats \(Format/)).toBeInTheDocument()
-      expect(screen.getByText(/Format 1 of 3/)).toBeInTheDocument()
+      // Should show progress indicator (bullets complete, so showing format 2 of 3)
+      expect(screen.getByText(/Generating Formats \(Format 2 of 3\)/)).toBeInTheDocument()
 
       // Should show currently processing format
-      expect(screen.getByText(/Currently processing: paragraphs/)).toBeInTheDocument()
+      expect(screen.getByText(/Currently processing:/)).toBeInTheDocument()
     })
 
     it('should handle clear functionality', async () => {

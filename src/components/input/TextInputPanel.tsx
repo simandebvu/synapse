@@ -296,12 +296,12 @@ export const TextInputPanel = ({
   // Get border color based on validation state
   const getBorderColor = () => {
     if (validation && !validation.isValid && text.length > 0) {
-      return 'border-red-300 focus:border-red-500 focus:ring-red-500'
+      return 'border-red-300 focus:border-red-500 focus:ring-red-500 dark:border-red-500/70 dark:focus:border-red-400 dark:focus:ring-red-400'
     }
     if (warningMessage) {
-      return 'border-orange-300 focus:border-orange-500 focus:ring-orange-500'
+      return 'border-orange-300 focus:border-orange-500 focus:ring-orange-500 dark:border-orange-500/60 dark:focus:border-orange-400 dark:focus:ring-orange-400'
     }
-    return 'border-neutral-300 focus:border-primary-500 focus:ring-primary-500'
+    return 'border-neutral-300 focus:border-primary-500 focus:ring-primary-500 dark:border-neutral-700 dark:focus:border-primary-400 dark:focus:ring-primary-400'
   }
 
   return (
@@ -310,14 +310,16 @@ export const TextInputPanel = ({
       <div className="flex items-start justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <h2 className="font-display text-2xl font-semibold text-neutral-900">Input text</h2>
+            <h2 className="font-display text-2xl font-semibold text-neutral-900 dark:text-neutral-100">
+              Input text
+            </h2>
             <InlineHelp label="What can I do in the text input panel?">
               Paste or type text that you want to rewrite or translate. Use ⌘/Ctrl + Enter to
               process and ⌘/Ctrl + K to clear. Synapse sanitizes pasted content to remove stray
               control characters automatically.
             </InlineHelp>
           </div>
-          <p className="mt-1 text-sm text-neutral-600">
+          <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-300">
             Paste or type the text you want to process. Maximum 10,000 words.
           </p>
         </div>
@@ -400,7 +402,7 @@ export const TextInputPanel = ({
           onChange={(e) => setText(e.target.value)}
           disabled={isDisabled}
           placeholder="Paste or type your text here..."
-          className={`w-full rounded-xl border bg-white px-4 py-3 text-neutral-900 placeholder-neutral-400 transition focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:bg-neutral-50 disabled:text-neutral-500 ${getBorderColor()}`}
+          className={`w-full rounded-xl border bg-white px-4 py-3 text-neutral-900 placeholder-neutral-400 transition focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:bg-neutral-50 disabled:text-neutral-500 dark:bg-neutral-900/70 dark:text-neutral-100 dark:placeholder-neutral-500 dark:disabled:bg-neutral-900/40 dark:disabled:text-neutral-500 ${getBorderColor()}`}
           rows={12}
           aria-label="Text input"
           aria-invalid={validation && !validation.isValid ? 'true' : 'false'}

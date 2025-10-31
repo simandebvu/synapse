@@ -5,8 +5,10 @@ import {
   useEffect,
   useMemo,
   useState,
+  type ButtonHTMLAttributes,
   type CSSProperties,
   type HTMLAttributes,
+  type MouseEvent as ReactMouseEvent,
   type ReactNode,
 } from 'react'
 import type { JSX } from 'react'
@@ -20,7 +22,11 @@ type TransitionConfig = {
 type VariantStyles = CSSProperties
 type Variants = Record<string, VariantStyles>
 
-type MotionProps<T> = HTMLAttributes<T> & {
+type BaseElementProps<T extends HTMLElement> = T extends HTMLButtonElement
+  ? ButtonHTMLAttributes<T>
+  : HTMLAttributes<T>
+
+type MotionProps<T extends HTMLElement> = BaseElementProps<T> & {
   initial?: VariantStyles | string
   animate?: VariantStyles | string
   whileHover?: VariantStyles
@@ -97,8 +103,10 @@ const createMotionComponent = <T extends HTMLElement>(element: keyof JSX.Intrins
         } as CSSProperties
       }, [transition?.duration, transition?.delay, transition?.ease])
 
-      const handleMouseEnter: typeof onMouseEnter = (event) => {
-        onMouseEnter?.(event)
+      const handleMouseEnter = (event: ReactMouseEvent<T>) => {
+        if (onMouseEnter) {
+          onMouseEnter(event as never)
+        }
         if (whileHover) {
           setCurrentStyle((prev) => ({
             ...prev,
@@ -107,8 +115,10 @@ const createMotionComponent = <T extends HTMLElement>(element: keyof JSX.Intrins
         }
       }
 
-      const handleMouseLeave: typeof onMouseLeave = (event) => {
-        onMouseLeave?.(event)
+      const handleMouseLeave = (event: ReactMouseEvent<T>) => {
+        if (onMouseLeave) {
+          onMouseLeave(event as never)
+        }
         if (whileHover && resolvedAnimate) {
           setCurrentStyle((prev) => ({
             ...prev,
